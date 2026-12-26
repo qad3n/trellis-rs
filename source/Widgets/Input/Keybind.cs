@@ -18,18 +18,14 @@ namespace Trellis
 		internal const string kKeybindTooltip = "Bind a key, mouse button or combo like Ctrl + I. Right click to clear.";
 		private const float kKeybindGap = 10f;
 
-		// a chord label allocates every draw
 		private static readonly Dictionary<KeyChord, string> kChordNames = new Dictionary<KeyChord, string>();
 
-		// keys held so far in a capture which commits when the first of them is released
 		private static readonly KeyCode[] kCaptureKeys = new KeyCode[KeyChord.kMaxKeys];
-		// the host names every bind sharing a chord so both key caps warn wherever they are drawn
 		internal static Func<KeyChord, string> m_keyConflict;
 		private static string m_keybindId;
 		private static int m_captureCount;
 		private static string m_captureLabel = Widgets.kKeybindCapturing;
 
-		// a key pressed to bind must not fire its current bind
 		internal static bool capturingKeybind => Widgets.m_keybindId != null;
 		internal static void closeKeybind() => Widgets.armKeybind(null);
 
@@ -66,7 +62,6 @@ namespace Trellis
 			return value;
 		}
 
-		// the key stays editable while the feature is off so it can be bound ahead
 		internal static bool toggleKey(ref float y, float w, bool value, string label, ref KeyChord key, string tooltip = null, string keyTooltip = Widgets.kKeybindTooltip)
 		{
 			RowFlow.Scope row = Widgets.beginRow(ref y, RowPrefix.kToggle, label);
@@ -164,14 +159,13 @@ namespace Trellis
 				value = Widgets.commitKeybind(label);
 			}
 
-			// an armed capture off screen eats the next key meant for the game
+			// off screen captures eat the next key
 			bool away = wasCapturing && capturing && MenuHost.rawDown0 && !RectMath.contains(buttonRect, MenuHost.scrollMouse);
 			if (away)
 				Widgets.armKeybind(null);
 			return value;
 		}
 
-		// true once the first held key is released and the capture is ready to commit
 		private static bool captureKey()
 		{
 			Event current = Event.current;
@@ -231,7 +225,6 @@ namespace Trellis
 			Theme.drawTint(buttonRect, ColorMath.fade(Theme.m_accent, ThemeConstants.Chrome.kCaptureAlpha * captureT));
 		}
 
-		// drawn after the row tooltip so the conflict owns the hover
 		private static void drawConflict(Rect buttonRect, KeyChord value)
 		{
 			string conflict = Widgets.m_keyConflict?.Invoke(value);

@@ -32,7 +32,7 @@ namespace Trellis
 		internal static readonly Quaternion kIdentityRotation = VectorMath.identityRotation();
 		internal static readonly Matrix4x4 kIdentityMatrix = VectorMath.identityMatrix();
 
-		// unity Vector3 operators are interop invoke stubs while x y z are real fields
+		// unity Vector3 operators are interop stubs
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		internal static Vector3 v3(float x, float y, float z)
 		{
@@ -74,7 +74,7 @@ namespace Trellis
 			return q;
 		}
 
-		// unity Vector2 equality is an interop invoke and approximate
+		// unity Vector2 equality is approximate
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		internal static bool zero(in Vector2 v) => v.x == 0f && v.y == 0f;
 
@@ -90,7 +90,6 @@ namespace Trellis
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		internal static Vector3 div(in Vector3 a, float s) => s == 0f ? default : VectorMath.mul(a, 1f / s);
 
-		// zero divisor gives infinity like the engine
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		internal static Vector3 divide(in Vector3 a, float d) => VectorMath.v3(a.x / d, a.y / d, a.z / d);
 
@@ -167,7 +166,6 @@ namespace Trellis
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		internal static float distance(in Vector3 a, in Vector3 b) => FastMath.sqrt(VectorMath.sqrDistance(a, b));
 
-		// returns zero for short or NaN like Vector3.normalized
 		internal static Vector3 normalized(in Vector3 v)
 		{
 			float magnitude = VectorMath.magnitude(v);
@@ -238,7 +236,7 @@ namespace Trellis
 		}
 
 		internal static Quaternion multiply(in Quaternion lhs, in Quaternion rhs) => VectorMath.q(lhs.w * rhs.x + lhs.x * rhs.w + lhs.y * rhs.z - lhs.z * rhs.y, lhs.w * rhs.y + lhs.y * rhs.w + lhs.z * rhs.x - lhs.x * rhs.z, lhs.w * rhs.z + lhs.z * rhs.w + lhs.x * rhs.y - lhs.y * rhs.x, lhs.w * rhs.w - lhs.x * rhs.x - lhs.y * rhs.y - lhs.z * rhs.z);
-		// the engine inverse is the conjugate and never divides by the norm
+		// conjugate like the engine inverse
 		internal static Quaternion inverse(in Quaternion q) => VectorMath.q(-q.x, -q.y, -q.z, q.w);
 
 		internal static Quaternion angleAxis(float degrees, in Vector3 unitAxis)
@@ -250,7 +248,7 @@ namespace Trellis
 		}
 
 		internal static float yawDeg(in Vector3 direction) => FastMath.repeat(FastMath.atan2(direction.x, direction.z) * FastMath.kRad2Deg, Engine.kFullTurn);
-		// breaks near plus or minus 90 pitch where roll and yaw merge
+		// breaks near 90 pitch either way
 		internal static float rollDeg(in Quaternion q) => FastMath.atan2(2f * (q.w * q.z + q.x * q.y), 1f - 2f * (q.x * q.x + q.z * q.z)) * FastMath.kRad2Deg;
 		internal static Quaternion yawRoll(float yawDeg, float rollDeg) => VectorMath.multiply(VectorMath.angleAxis(yawDeg, VectorMath.kUp), VectorMath.angleAxis(rollDeg, VectorMath.kForward));
 
@@ -300,7 +298,6 @@ namespace Trellis
 			return VectorMath.q(x * inverseLength, y * inverseLength, z * inverseLength, w * inverseLength);
 		}
 
-		// the game only writes this on receive so exact compare is fine
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		internal static bool bitEquals(in Vector3 a, in Vector3 b) => a.x == b.x && a.y == b.y && a.z == b.z;
 
@@ -372,7 +369,7 @@ namespace Trellis
 
 					Vector3 normal = VectorMath.cross(spanA, spanB);
 
-					// the determinant sqrA times sqrB minus cross squared cancels to noise on short or nearly parallel spans
+					// determinant cancels to noise on near parallel spans
 					float normalSqr = VectorMath.dot(normal, normal);
 
 					s = normalSqr > VectorMath.kParallelSqr * sqrA * sqrB ? FastMath.clamp01(VectorMath.dot(VectorMath.cross(spanB, offset), normal) / normalSqr) : 0f;

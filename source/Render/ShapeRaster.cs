@@ -16,7 +16,7 @@ namespace Trellis
 
 			float expand = outline ? geometry.m_outlineThickness : 0f;
 
-			// a managed array into SetPixels32 is weakly held and can get collected mid copy
+			// SetPixels32 holds managed arrays weakly
 			Il2CppStructArray<Color32> buffer = new Il2CppStructArray<Color32>(size * size);
 
 			Span<Color32> pixels = buffer.AsSpan();

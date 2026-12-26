@@ -43,7 +43,7 @@ namespace Trellis
 			internal const float kNoSaturation = 0f;
 			internal const float kSaturationDecay = 0.5f;
 			internal const float kMinSaturation = 0.01f;
-			// wcag flare term that keeps the ratio finite on pure black
+			// wcag flare term
 			internal const float kFlare = 0.05f;
 		}
 
@@ -133,7 +133,6 @@ namespace Trellis
 		internal static float linearLuminance(float red, float green, float blue) => Luminance.kRedWeight * red + Luminance.kGreenWeight * green + Luminance.kBlueWeight * blue;
 		internal static float relativeLuminance(Color color) => Luminance.kRedWeight * ColorMath.toLinear(color.r) + Luminance.kGreenWeight * ColorMath.toLinear(color.g) + Luminance.kBlueWeight * ColorMath.toLinear(color.b);
 
-		// full alpha when even an opaque top falls short of the ratio
 		internal static float contrastAlpha(Color top, Color bottom, float ratio)
 		{
 			Color opaqueBottom = ColorMath.withAlpha(bottom, 1f);
@@ -372,7 +371,6 @@ namespace Trellis
 
 		internal static Color glow(Color color, float multiplier = 2f) => ColorMath.rgba(FastMath.min(color.r * multiplier, 1f), FastMath.min(color.g * multiplier, 1f), FastMath.min(color.b * multiplier, 1f), color.a);
 
-		// scales down instead of clipping a channel so a bright tint keeps its hue
 		internal static Color boost(Color color, float multiplier)
 		{
 			Color scaled = ColorMath.shade(color, multiplier);

@@ -56,7 +56,7 @@ namespace Trellis
 
 		internal static bool linear => GraphicsInfo.m_colorSpace == ColorSpace.Linear;
 		internal static int correctionVersion => GraphicsInfo.linearGui ? 1 : 0;
-		// with srgb write off nothing encodes a decoded srgb texel back so gui textures must load linear
+		// textures load linear with sRGBWrite off
 		internal static bool linearTextures => GraphicsInfo.srgbWrite;
 
 		private static ColorMode resolvedMode
@@ -75,7 +75,7 @@ namespace Trellis
 				if (GraphicsInfo.m_deviceType == GraphicsDeviceType.Vulkan)
 					return ColorMode.Colors;
 
-				// imgui sends 8 bit vertex colours so dark linear tones turn blue
+				// linear 8 bit colours turn dark tones blue
 				return ColorMode.SrgbWrite;
 			}
 		}
@@ -96,7 +96,7 @@ namespace Trellis
 			UiLog.debug($"[GraphicsInfo.detect] api={GraphicsInfo.m_deviceType} colorSpace={GraphicsInfo.m_colorSpace} uvTop={GraphicsInfo.m_uvTop} device={GraphicsInfo.m_deviceName}");
 		}
 
-		// unity RenderTexture.active only means anything mid render
+		// RenderTexture.active is only valid mid render
 		internal static void sampleGui()
 		{
 			if (GraphicsInfo.m_guiSampled)

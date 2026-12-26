@@ -4,7 +4,6 @@ using UnityEngine;
 
 namespace Trellis
 {
-	// measuring and drawing and formatting text with every result cached per theme layout
 	internal static class UiText
 	{
 		private static class Limits
@@ -253,7 +252,6 @@ namespace Trellis
 		internal static string count(int value, string unit) => Widgets.countText(value, unit);
 		internal static string integer(int value) => Widgets.intDisplay(value);
 
-		// callers keep their own cache so one markup shape never evicts another
 		internal static string cachedMarkup(Dictionary<string, string> cache, string text, string open, string close, bool upper)
 		{
 			if (cache.TryGetValue(text, out string markup))
@@ -459,7 +457,7 @@ namespace Trellis
 			return best;
 		}
 
-		// the rainbow resolved colour would mint a new widget identity every frame
+		// resolved rainbow colour changes every frame
 		private static string toned(string text, ThemeSlot slot) => UiText.tinted(text, ThemeConfig.SlotColor[(int)slot]);
 	}
 }

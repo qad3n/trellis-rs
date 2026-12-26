@@ -151,7 +151,6 @@ namespace Trellis
 					if (hovered)
 						MenuHost.showTooltip(hint.m_tooltip);
 
-					// hover bg must land before the checkbox or it paints on top of it
 					Widgets.drawItem(itemRect, unchecked(animHash * Widgets.kKeyMix) ^ i, hovered, false);
 
 					Rect checkRect = RectMath.create(RectMath.x(itemRect) + Widgets.kMultiGap, RectMath.y(itemRect) + LayoutMath.centerOffset(MenuHost.kItemH, Widgets.kMultiCheck), Widgets.kMultiCheck, Widgets.kMultiCheck);
@@ -392,7 +391,6 @@ namespace Trellis
 
 			Widgets.m_multiToggled = -1;
 
-			// a saved selection can be shorter than a table that grew since
 			if (index >= selected.Length)
 				return;
 

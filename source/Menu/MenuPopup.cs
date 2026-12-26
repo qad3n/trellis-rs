@@ -132,7 +132,6 @@ namespace Trellis
 			MenuHost.cancelPopup();
 		}
 
-		// a focused field or an armed keybind capture owns the keyboard and the menu toggle key always wins
 		private static bool pollKeys()
 		{
 			Event current = Event.current;

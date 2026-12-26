@@ -15,7 +15,6 @@ namespace Trellis
 
 		internal static int drawSubs(float x, float y, float w, string[] names, int selected, string animKey = null) => Widgets.drawSubs(x, y, w, names, selected, animKey, MenuHost.mousePosition);
 
-		// a strip inside a scroll region or sheet passes the mouse it maps so hover and clicks and the marker origin line up
 		internal static int drawSubs(float x, float y, float w, string[] names, int selected, string animKey, Vector2 mouse)
 		{
 			const float kGap = MenuHost.kContentMargin;

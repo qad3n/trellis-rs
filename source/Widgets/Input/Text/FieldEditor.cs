@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Trellis
 {
-	// unity TextEditor keys state to draw order control ids which is where the Substring throw came from
+	// unity TextEditor state keys on draw order
 	internal static class FieldEditor
 	{
 		private static class Caret
@@ -21,7 +21,7 @@ namespace Trellis
 			internal const int kAreaMax = FieldEditor.kMaxLength;
 		}
 
-		// prefix measurement is quadratic so pastes need a ceiling
+		// prefix measurement is quadratic
 		internal const int kMaxLength = 4096;
 		private const char kMinPrintable = ' ';
 		private const char kDelChar = '\x7f';
@@ -591,7 +591,7 @@ namespace Trellis
 			}
 			finally
 			{
-				// unity BeginGroup writes GUI.color behind the shadow
+				// unity BeginGroup writes GUI.color
 				Gui.endGroup();
 
 				Gui.reapplyColor();
@@ -783,7 +783,7 @@ namespace Trellis
 			FieldEditor.m_measuredText = display;
 		}
 
-		// a second break would put glyphs past any caret
+		// a second break outruns the caret
 		private static GUIStyle plainStyle(GUIStyle source)
 		{
 			if (FieldEditor.m_stylesVersion != Theme.layoutVersion)

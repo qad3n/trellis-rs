@@ -5,7 +5,6 @@ using UnityEngine;
 
 namespace Trellis
 {
-	// chips the host fills with its own badge rows drawn right to left in a header or a row
 	internal static class Badges
 	{
 		private struct CachedMarkup
@@ -17,7 +16,6 @@ namespace Trellis
 		internal const float kHeight = 18f;
 		internal const float kGap = ThemeConstants.Space.kSnug;
 		private const float kTextPad = 14f;
-		// a counting row reads "ADMIN +3" up to this many extras
 		private const int kMaxExtra = 13;
 		private const string kGroupSeparator = ", ";
 
@@ -82,7 +80,6 @@ namespace Trellis
 			return rightAligned ? drawX - Badges.kGap : drawX + width + Badges.kGap;
 		}
 
-		// the row ends at rightX and grows leftwards so the last badge sits furthest out
 		internal static float drawRow<TBadge>(float rightX, float y, List<TBadge> badges, int extra = 0) where TBadge : unmanaged, Enum
 		{
 			float x = rightX;
@@ -119,7 +116,6 @@ namespace Trellis
 			}
 		}
 
-		// the title reflows to whatever room the chips leave
 		internal static void drawHeader<TBadge>(Rect popupRect, float headerH, float pad, float accentH, string title, GUIStyle titleStyle, List<TBadge> badges, int extra = 0) where TBadge : unmanaged, Enum
 		{
 			Rect headerRect = UiAt.popupBand(popupRect, headerH, accentH);
@@ -131,7 +127,6 @@ namespace Trellis
 			UiAt.popupTitle(headerRect, pad, badgesLeft, title, titleStyle);
 		}
 
-		// a raw texture fill stayed unsnapped while the shader border snapped
 		internal static void drawChip(Rect rect, Color color) => Theme.drawBox(rect, ColorMath.shade(color, ThemeConstants.Chrome.kChipShade), ColorMath.rgba(0f, 0f, 0f, ThemeConstants.Chrome.kChipBorder), Theme.controlR, Theme.borderWidth);
 
 		private static bool known(int badge) => badge >= 0 && badge < Badges.m_rows.Length;
@@ -139,7 +134,6 @@ namespace Trellis
 
 		private static string prefix(int group) => group >= 0 && group < Badges.m_groups.Length ? Badges.m_groups[group].m_prefix : string.Empty;
 
-		// a group merges into the bracket of its first badge and every part keeps its own colour
 		private static void appendGrouped<TBadge>(List<string> segments, List<TBadge> badges, int extra) where TBadge : unmanaged, Enum
 		{
 			for (int i = 0; i < badges.Count; i++)
@@ -185,7 +179,6 @@ namespace Trellis
 			return $"<b>{Theme.tag(text.ToString(), Badges.color(MenuHost.key(badges[start])))}</b>";
 		}
 
-		// every badge shares one neutral bracket and only the colour tells codes apart
 		private static string codesMarkup<TBadge>(List<TBadge> badges, int extra) where TBadge : unmanaged, Enum
 		{
 			StringBuilder text = Badges.kGroupText.Clear();

@@ -64,12 +64,10 @@ namespace Trellis
 		private static string m_editText;
 		private static DoubleClick m_labelClick;
 
-		// a drag holds the mouse so every other control would light up as it passes underneath
 		internal static bool dragActive => MenuHost.mouseHeld0 && (Widgets.m_activeSlider != null || Widgets.barDragged);
 
 		internal static bool hovering(Rect rect) => Gui.enabled && !Widgets.dragActive && RectMath.contains(rect, MenuHost.scrollMouse);
 
-		// parts must occlude not composite under a fade
 		internal static void sliderVisual(Rect area, float ratio, bool hovered, bool dragging, int animKey)
 		{
 			float shownRatio = MenuAnimation.displayed(animKey, FastMath.clamp01(ratio), dragging, RectMath.w(area));

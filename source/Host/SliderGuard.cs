@@ -2,7 +2,6 @@
 
 namespace Trellis
 {
-	// typed values past a slider range are the host's to keep or clamp on save
 	internal static class SliderGuard
 	{
 		internal static Action m_flush;

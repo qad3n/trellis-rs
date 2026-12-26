@@ -7,7 +7,7 @@ namespace Trellis
 		private static class Arc
 		{
 			internal const float kMinPx = 3f;
-			// a ring with no inner curve fills its corner pixel solid
+			// smaller inner curves fill the corner solid
 			internal const float kMinInner = 2f;
 		}
 
@@ -26,7 +26,6 @@ namespace Trellis
 		internal Rect inner => RectMath.inset(m_outer, m_border);
 		internal float innerRadius => FastMath.max(0f, m_radius - m_border);
 
-		// a border that isnt whole device pixels reads thicker at the corners
 		internal static BoxMetrics measure(Rect rect, float radius, float borderWidth)
 		{
 			Rect snapped = Gui.snap(rect);
@@ -39,7 +38,7 @@ namespace Trellis
 			return new BoxMetrics(snapped, snappedBorder, heldRadius);
 		}
 
-		// the shader only ramps one pixel across an arc so a tiny radius renders as a chipped corner
+		// shader ramps one pixel across an arc
 		private static float arcRadius(float radius, float border)
 		{
 			float pixel = Gui.devicePixel;

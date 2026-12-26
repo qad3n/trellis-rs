@@ -48,7 +48,6 @@ namespace Trellis
 			return clicked;
 		}
 
-		// no card sits behind it so the content sits centred in the area it is handed and the caller draws the row of actions inside the fade
 		internal static void emptyRow(Rect area, string title, string message, float actionsH, Action<Rect> drawActions)
 		{
 			Color prev = Widgets.fadeEmpty(title);
@@ -68,10 +67,8 @@ namespace Trellis
 			}
 		}
 
-		// a filling card is as wide as its area
 		internal static float emptyInner(float areaW) => areaW - EmptyCard.kPadX * 2f;
 
-		// the area width at which a filling card is wide enough for a row of actions of this width
 		internal static float emptyWidth(float actionsW) => FastMath.max(EmptyCard.kMinW, actionsW + EmptyCard.kPadX * 2f);
 
 		internal static float emptyHeight(float areaW, string message, float actionsH)
@@ -92,14 +89,12 @@ namespace Trellis
 			return prev;
 		}
 
-		// fill takes the whole area with no card behind the content and centres it and shift is how far the content moved down
 		private static void emptyCard(Rect area, string title, string message, float extraH, bool fill, out Rect cardRect, out float shift)
 		{
 			float cardW = fill ? RectMath.w(area) : Widgets.cardWidth(RectMath.w(area));
 
 			float innerW = cardW - EmptyCard.kPadX * 2f;
 
-			// a wrapping copy so the shared value style is never flipped mid pass
 			GUIStyle messageStyle = UiText.wrapStyle(Theme.valueLabel);
 
 			bool anyMessage = !string.IsNullOrEmpty(message);

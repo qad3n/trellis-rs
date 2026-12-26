@@ -66,7 +66,7 @@ namespace Trellis
 		internal static float DpiScale = 1f;
 
 		internal static bool repainting => Gui.m_repainting;
-		// unity runs one OnGUI pass per queued input event plus a Layout each
+		// one pass per input event plus layout
 		internal static bool passRedundant => Gui.m_passRedundant;
 		internal static int passToken => Gui.m_passToken;
 		internal static int frameCount => Gui.m_frameCount;
@@ -115,13 +115,12 @@ namespace Trellis
 
 		internal static int clipDepth => Gui.kClips.Count;
 		internal static float devicePixel => Gui.m_matrixScale > 0f ? 1f / Gui.m_matrixScale : 1f;
-		// the unity property is an invoke on every read
+		// unity property is an invoke per read
 		internal static Texture2D whiteTexture => Gui.m_whiteTexture ??= Texture2D.whiteTexture;
 		internal static float spaceWidth => Gui.m_matrixScale > 0f ? Gui.m_screenWidth / Gui.m_matrixScale : Gui.m_screenWidth;
 		internal static float spaceHeight => Gui.m_matrixScale > 0f ? Gui.m_screenHeight / Gui.m_matrixScale : Gui.m_screenHeight;
 		internal static float screenWidth => Gui.m_screenWidth;
 		internal static float screenHeight => Gui.m_screenHeight;
-		// a design unit offset lands between device pixels and smears the glyph
 		private static float offsetStep => Gui.snapThickness(TextOffset.kPx);
 		private static float phaseX => Gui.m_clipX + Gui.m_matrixShadow.m03 / Gui.m_matrixScale;
 		private static float phaseY => Gui.m_clipY + Gui.m_matrixShadow.m13 / Gui.m_matrixScale;
@@ -151,10 +150,10 @@ namespace Trellis
 		}
 
 		internal static void setColor(GUIStyle style, Color color) => style.normal.textColor = GraphicsInfo.shaderColor(color);
-		// the setter short circuits on an unchanged shadow so a native GUI.color write desyncs them forever
+		// native GUI.color writes desync the shadow
 		internal static void reapplyColor() => GUI.color = GraphicsInfo.shaderColor(Gui.m_colorShadow);
 
-		// unity ScaleAroundPivot writes GUI.matrix directly so hand the shadow back
+		// unity ScaleAroundPivot writes GUI.matrix directly
 		internal static void resyncMatrix()
 		{
 			Gui.m_matrixShadow = GUI.matrix;
@@ -212,7 +211,7 @@ namespace Trellis
 			return RectMath.minMax(PixelGrid.snap(x, scale, phaseX), top, PixelGrid.snap(x + width, scale, phaseX), top + thick);
 		}
 
-		// snapping the stroke alone drifts it a pixel off the edge
+		// stroke alone drifts a pixel off
 		internal static Rect topEdge(Rect rect, float thickness)
 		{
 			Rect snapped = Gui.snap(rect);
@@ -233,7 +232,6 @@ namespace Trellis
 			return RectMath.create(RectMath.x(snapped), RectMath.y(snapped), Gui.edgeThickness(RectMath.w(snapped), thickness), RectMath.h(snapped));
 		}
 
-		// every clip moves the local origin and snapping must follow it onto the device grid
 		internal static void beginClip(Rect rect)
 		{
 			GUI.BeginClip(rect);
@@ -264,8 +262,7 @@ namespace Trellis
 			Gui.popOrigin();
 		}
 
-		// unity own bar is an 8px strip with no hit padding so both bars stay hidden
-		// unity rounds the content offset half to even before it pushes the clip
+		// unity rounds the content offset half to even
 		internal static Vector2 beginScroll(Rect viewRect, Vector2 scrollPosition, Rect virtualRect)
 		{
 			Vector2 applied = GUI.BeginScrollView(viewRect, scrollPosition, virtualRect, GUIStyle.none, GUIStyle.none);
@@ -281,7 +278,6 @@ namespace Trellis
 
 		internal static GuiState capture() => new GuiState(Gui.kClips.Count, Widgets.disabledDepth, Gui.m_colorShadow, Gui.m_enabledShadow, Gui.m_matrixShadow);
 
-		// a clip left on the gui stack corrupts every later control
 		internal static void unwind(in GuiState state)
 		{
 			ContentClip.unwind(state.m_clips);
@@ -396,7 +392,7 @@ namespace Trellis
 			GUI.DrawTexture(rect, texture);
 		}
 
-		// blending a camera texture punches holes where meshes wrote low alpha
+		// blending punches holes at low alpha
 		internal static void drawOpaque(Rect rect, Texture texture)
 		{
 			if (!Gui.m_repainting || !Live.alive(texture))
@@ -405,7 +401,7 @@ namespace Trellis
 			GUI.DrawTexture(rect, texture, ScaleMode.StretchToFill, false);
 		}
 
-		// unity DrawTextureWithTexCoords crashes natively in this build so emulate it with a clip lol
+		// unity DrawTextureWithTexCoords crashes natively here
 		internal static void drawUv(Rect rect, Texture texture, Rect textureCoords)
 		{
 			if (!Gui.m_repainting)
@@ -419,7 +415,7 @@ namespace Trellis
 
 			float fullHeight = RectMath.h(rect) / RectMath.h(textureCoords);
 
-			// gui rects run top down and uv runs bottom up
+			// gui rects run down and uv runs up
 			float offsetX = -RectMath.x(textureCoords) * fullWidth;
 
 			float offsetY = -(1f - (RectMath.y(textureCoords) + RectMath.h(textureCoords))) * fullHeight;
@@ -501,7 +497,6 @@ namespace Trellis
 
 		internal static void shadowLabel(Rect rect, string text, GUIStyle style, int depth = 1) => Gui.shadowLabel(rect, Gui.content(text), style, depth);
 
-		// the shadow font carries a softened sdf material so the blur costs no extra draw
 		internal static void shadowLabel(Rect rect, GUIContent content, GUIStyle style, int depth = 1)
 		{
 			if (!Gui.m_repainting)

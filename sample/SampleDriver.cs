@@ -3,7 +3,6 @@ using UnityEngine;
 
 namespace TrellisSample
 {
-	// unity calls the host and only the host calls the menu
 	public class SampleDriver : MonoBehaviour
 	{
 		public SampleDriver(IntPtr pointer) : base(pointer)

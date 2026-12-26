@@ -14,7 +14,6 @@ namespace TrellisSample
 
 		private static readonly string[] kModes = new[] { "Calm", "Busy" };
 
-		// blocks pack into as many columns as the window fits
 		private static readonly Page kMain = Ui.page(SampleMenu.drawWelcome, SampleMenu.drawOptions, SampleMenu.drawDanger);
 
 		private static bool m_enabled = true;

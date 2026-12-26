@@ -48,7 +48,7 @@ namespace Trellis
 		internal static bool digit(char c) => ColorHex.nibble(c) != ColorHex.kInvalid;
 		internal static bool valid(string value) => value != null && ColorHex.valid(value.AsSpan());
 
-		// legacy Text and IMGUI only render 6 and 8 digit hex
+		// imgui renders only 6 and 8 digit hex
 		internal static bool tryExpand(string value, out string digits)
 		{
 			digits = null;
@@ -132,7 +132,7 @@ namespace Trellis
 			return result.Count > 0 ? result.ToArray() : ColorHex.kDefaultRainbow;
 		}
 
-		// clamp or an hdr value prints a third digit and breaks the markup
+		// unclamped hdr values print a third digit
 		internal static string of(Color color)
 		{
 			byte r = ColorMath.toByte(color.r);

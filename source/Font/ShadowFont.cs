@@ -6,12 +6,12 @@ using UnityEngine.TextCore.Text;
 
 namespace Trellis
 {
-	// imgui binds one sdf material per font instance so a clone carries a softened shadow material of its own
+	// imgui binds one sdf material per font
 	internal static class ShadowFont
 	{
 		private static class Shape
 		{
-			// past about 0.8 combined the blur overruns the glyph quad padding and draws boxes
+			// past 0.8 combined the blur draws boxes
 			internal const float kSoftness = 0.35f;
 			internal const float kDilate = 0.2f;
 		}
@@ -24,10 +24,10 @@ namespace Trellis
 
 		private static readonly Dictionary<IntPtr, Font> kClones = new Dictionary<IntPtr, Font>();
 
-		// unity 6 dropped the shader parameter and a direct call to the missing overload aborts the jit
+		// unity 6 dropped the shader parameter
 		private static readonly MethodInfo kCachedAsset = typeof(TextSettings).GetMethod(ShadowFont.kAssetMethod, new[] { typeof(Font), typeof(Shader) }) ?? typeof(TextSettings).GetMethod(ShadowFont.kAssetMethod, new[] { typeof(Font) });
 
-		// the clone is never destroyed because imgui keeps its font asset cached and a stale text handle would draw a dead material
+		// clones are never destroyed
 		internal static Font of(Font source)
 		{
 			if (!Live.alive(source))
@@ -78,7 +78,7 @@ namespace Trellis
 			}
 		}
 
-		// same cache key imgui uses so this is the asset its text handles draw with
+		// same cache key imgui uses
 		private static FontAsset asset(Font font, Shader shader)
 		{
 			if (ShadowFont.kCachedAsset == null)

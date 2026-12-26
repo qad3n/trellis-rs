@@ -42,7 +42,7 @@ namespace Trellis
 		internal float padRight { get; private set; }
 		internal float padBottom { get; private set; }
 
-		// calcsize drops trailing spaces so they are added back by count
+		// calcsize drops trailing spaces
 		internal static float measure(string text, int start, int count, GUIStyle style, float spaceWidth)
 		{
 			int trimmed = count;

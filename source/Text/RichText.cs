@@ -71,7 +71,7 @@ namespace Trellis
 		private const string kResetCapture = "-";
 		private const int kCacheMax = 256;
 
-		// the hash covers TMP shorthand colour tags
+		// the hash covers tmp shorthand colour tags
 		private static readonly Regex kTagRegex = new Regex(@"</?[a-zA-Z#][^>]*>", RegexOptions.Compiled);
 		private static readonly Regex kColorTag = new Regex(@"</?color[^>]*>", RegexOptions.Compiled);
 		private static readonly Regex kColorOpen = new Regex(@"<color=([^>]*)>", RegexOptions.Compiled);
@@ -92,8 +92,7 @@ namespace Trellis
 		private static int m_nameMarkup = int.MaxValue;
 		private static int m_nameVisible = int.MaxValue;
 
-		// maps a string index to the same spot in the text imgui lays out once its tags are parsed away
-		// imgui eats every tag shaped token including ones it cannot draw like link so all of them count
+		// imgui eats every tag shaped token
 		internal static int visibleIndex(string text, int rawIndex)
 		{
 			int skipped = 0;
@@ -297,7 +296,6 @@ namespace Trellis
 			return RichText.stripTags(RichText.fromGame(text));
 		}
 
-		// player names stay uncapped until the host sets its caps
 		internal static void nameLimits(int maxMarkup, int maxVisible)
 		{
 			RichText.m_nameMarkup = maxMarkup;
@@ -481,7 +479,7 @@ namespace Trellis
 			return count;
 		}
 
-		// vanilla HexColor ends a span at the next bracket so flat siblings are what it sends
+		// vanilla HexColor ends a span at next bracket
 		private static string expandBrackets(string text)
 		{
 			bool spanOpen = false;
@@ -501,7 +499,6 @@ namespace Trellis
 			});
 		}
 
-		// cutting between a surrogate pair leaves a lone half the font cant draw
 		private static int safeTake(string text, int start, int take)
 		{
 			if (take <= 0)

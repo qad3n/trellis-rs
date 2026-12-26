@@ -16,7 +16,6 @@ namespace Trellis
 			internal const float kOpaqueAlpha = 0.999f;
 		}
 
-		// a key that moves with the rects mints a new entry every frame
 		private static int m_scrollIds;
 		private static int m_dragFrame = int.MinValue;
 
@@ -53,7 +52,7 @@ namespace Trellis
 			Widgets.easeScroll(ref state, scrollMax);
 		}
 
-		// first scrollable area to take the wheel consumes it so inner areas have to run before outer ones
+		// inner areas must run before outer ones
 		internal static void applyWheel(Rect viewRect, ref ScrollState state, float scrollMax, float scrollSpeed, Vector2 mousePosition)
 		{
 			if (!RectMath.contains(viewRect, mousePosition))
@@ -208,7 +207,6 @@ namespace Trellis
 			}
 			Gui.color = prev;
 
-			// a track no taller than its thumb has no travel to map the mouse onto
 			if (!scrollable || scrollRange <= 0f)
 			{
 				state.m_dragging = false;

@@ -2,7 +2,6 @@
 
 namespace Trellis
 {
-	// the host owns every sink so the framework never writes a log of its own
 	internal static class UiLog
 	{
 		internal static Action<string> m_debug;

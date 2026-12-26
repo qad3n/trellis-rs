@@ -81,7 +81,6 @@
 
 		internal void vent(float goal, in MotionProfile profile) => ventAfter(goal, profile, 0f);
 
-		// a vent already pending keeps its original release step
 		internal void ventAfter(float goal, in MotionProfile profile, float delaySeconds)
 		{
 			if (profile.m_instant)

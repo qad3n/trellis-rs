@@ -3,7 +3,6 @@ using UnityEngine;
 
 namespace Trellis
 {
-	// the colour is read back every time so a theme rebuild reaches the chip
 	internal readonly struct BadgeRow
 	{
 		internal readonly string m_label;

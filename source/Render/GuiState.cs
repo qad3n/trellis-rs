@@ -2,7 +2,6 @@
 
 namespace Trellis
 {
-	// what a draw that throws can leave behind
 	internal readonly struct GuiState
 	{
 		internal readonly int m_clips;

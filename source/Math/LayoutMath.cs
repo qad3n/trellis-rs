@@ -100,7 +100,7 @@ namespace Trellis
 
 		internal static Vector2 unscaleAt(float x, float y, float scale, float pivotX, float pivotY) => VectorMath.v2(pivotX + (x - pivotX) / scale, pivotY + (y - pivotY) / scale);
 
-		// unity TRS and the multiply operator are interop invokes so expanded by hand
+		// unity TRS and multiply are interop invokes
 		internal static Matrix4x4 scaleAt(in Matrix4x4 prev, float scale, float pivotX, float pivotY)
 		{
 			float offsetX = pivotX * (1f - scale);

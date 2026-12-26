@@ -3,7 +3,6 @@ using UnityEngine;
 
 namespace Trellis
 {
-	// widgets placed at a rect the caller owns for overlays and popups and panels
 	internal static class UiAt
 	{
 		internal const int kThirdButton = Widgets.kThirdButton;
@@ -13,7 +12,6 @@ namespace Trellis
 		internal static float tabsHeight => Widgets.kSubBar;
 		internal static float endReserve => Widgets.kEndReserve;
 		internal static float toggleGap => Widgets.toggleGap;
-		// the mouse in list row space for controls drawn inside a list row
 		internal static Vector2 listMouse => Widgets.listMouse;
 
 		internal static float toggleWidth(string label) => Widgets.toggleWidth(label);

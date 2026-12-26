@@ -3,7 +3,6 @@ using UnityEngine;
 
 namespace Trellis
 {
-	// one severity the host logs at as the toast paints it
 	internal readonly struct NotifyLevel
 	{
 		internal readonly Func<Color> m_accent;

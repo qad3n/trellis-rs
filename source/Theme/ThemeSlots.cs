@@ -2,7 +2,7 @@
 {
 	internal static class ThemeSlots
 	{
-		// update with the last enum member since persisted arrays are sized off it
+		// update with the last enum member
 		internal const int kCount = (int)ThemeSlot.HoverText + 1;
 		private const string kPickerPrefix = "theme_slot_";
 

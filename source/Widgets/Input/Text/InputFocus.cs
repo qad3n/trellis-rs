@@ -15,7 +15,6 @@ namespace Trellis
 		private static int m_missedFrames;
 		private static bool m_resyncTraced;
 		private static Il2CppSystem.Type m_editorType;
-		// two lists swap so the last full pass stays readable while the current one fills
 		private static List<string> m_order = new List<string>();
 		private static List<string> m_lastOrder = new List<string>();
 		private static int m_orderPass = -1;
@@ -69,7 +68,6 @@ namespace Trellis
 			FieldEditor.onFocusChanged();
 		}
 
-		// fields enlist in draw order so tab walks the last full pass and wraps
 		internal static bool traverse(int direction)
 		{
 			List<string> order = InputFocus.m_lastOrder;
@@ -107,7 +105,7 @@ namespace Trellis
 			GUIUtility.keyboardControl = InputFocus.kNoControl;
 		}
 
-		// unity DoTextField overwrites text but not cursorIndex so a shrunk value throws on the next edit
+		// unity DoTextField leaves cursorIndex stale
 		internal static void syncEditor(string controlName, string text)
 		{
 			if (GUI.GetNameOfFocusedControl() != controlName)
@@ -150,7 +148,7 @@ namespace Trellis
 			editor.selectIndex = current.Length;
 		}
 
-		// event based claims miss real clicks depending on draw order
+		// event based claims miss real clicks
 		private static bool claim(Rect rect, string controlName)
 		{
 			if (InputFocus.m_activeName == controlName)
@@ -209,7 +207,7 @@ namespace Trellis
 			return true;
 		}
 
-		// unity GetStateObject returns a plain wrapper so a managed cast to TextEditor always fails
+		// unity GetStateObject returns a plain wrapper
 		private static TextEditor focusedEditor()
 		{
 			int controlId = GUIUtility.keyboardControl;

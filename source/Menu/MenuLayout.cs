@@ -158,7 +158,6 @@ namespace Trellis
 		private static readonly Dictionary<int, int> kStickyCaps = new Dictionary<int, int>();
 		private static readonly Dictionary<int, DrawnPartition> kDrawnPartitions = new Dictionary<int, DrawnPartition>();
 
-		// keyed on the static table reference so it stays as small as the set of pinned pages
 		private static readonly List<BlockDraw> kPageDrawers = new List<BlockDraw>();
 		private static readonly Dictionary<(int[][] columns, int cols), PinnedLayout> kPinnedLayouts = new Dictionary<(int[][] columns, int cols), PinnedLayout>();
 
@@ -166,7 +165,7 @@ namespace Trellis
 		private static float m_viewBottom;
 		private static bool m_cullAllowed;
 
-		// several pages resolve a layout in one frame so a per call flag stranded all but the first
+		// several pages resolve layout per frame
 		private static bool m_wasResizing;
 		private static bool m_resizeSettled;
 		private static int m_resizeFrame = -1;
@@ -177,7 +176,6 @@ namespace Trellis
 		internal static int m_block;
 		internal static bool m_inBlock;
 
-		// page blocks get ids far above any host enum so the two never collide
 		internal static int addBlock(BlockDraw draw)
 		{
 			MenuHost.kPageDrawers.Add(draw);
@@ -191,7 +189,7 @@ namespace Trellis
 
 		internal static ViewportScope beginViewport(float top, float bottom, bool allow) => new ViewportScope(top, bottom, allow);
 
-		// imgui doesnt skip clipped content so still advance the cursor past a culled row
+		// imgui doesnt skip clipped content
 		internal static bool rowCullable(float top, float height)
 		{
 			if (!MenuHost.m_cullAllowed)
@@ -346,8 +344,6 @@ namespace Trellis
 			};
 		}
 
-		// columns that do not fit drop each block onto the shortest column instead of piling onto the last one
-		// a block only looks at earlier blocks so opening a drawer never moves its own block
 		private static int[] placeOverflow(int[] blocks, int[] declared, int cols)
 		{
 			int[] colAssignments = new int[blocks.Length];

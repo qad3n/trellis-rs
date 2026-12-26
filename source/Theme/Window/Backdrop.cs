@@ -31,7 +31,6 @@ namespace Trellis
 		private static Color dimmedTint => ColorMath.withAlpha(GraphicsInfo.guiOver(Backdrop.scrim, ColorMath.withAlpha(ThemeConfig.BackgroundTint, 1f)), ThemeConfig.BackgroundTint.a);
 		private static float scrimAlpha => FastMath.clamp(ThemeConfig.BackgroundDim, ThemeConfig.Limits.kMinDim, ThemeConfig.Limits.kMaxDim);
 
-		// what the window shows at a gui point including the image letterbox
 		internal static Color backdropAt(Rect windowRect, float x, float y)
 		{
 			if (!Backdrop.active)
@@ -76,7 +75,6 @@ namespace Trellis
 			if (!Gui.repainting)
 				return true;
 
-			// the dim is folded into each layer so the window fades as one surface instead of a stack
 			if (ThemeConfig.BackgroundFit == BackdropFit.Fit)
 				Theme.fillWindow(rect, GraphicsInfo.guiOver(Backdrop.scrim, Theme.Surfaces.m_base));
 

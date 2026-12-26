@@ -176,7 +176,6 @@ namespace Trellis
 			}
 		}
 
-		// the scroll mouse is offscreen outside the menu view and under popups
 		private static void hoverPreview(Rect rect, string text, string controlName)
 		{
 			if (text.Length == 0 || !RectMath.contains(rect, MenuHost.scrollMouse))
@@ -190,7 +189,6 @@ namespace Trellis
 			if (Widgets.kPreviewMarkups.tryFind(text, out string cached))
 				return cached;
 
-			// null when uncoloured so plain text never echoes itself in a tooltip
 			string markup = RichText.fromGame(text);
 			if (!RichText.colored(markup))
 				markup = null;

@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 
 namespace Trellis
 {
-	// mathf goes through interop and boxes while MathF is a jit intrinsic
+	// mathf boxes through interop
 	internal static class FastMath
 	{
 		internal const float kPI = 3.14159274f;
@@ -82,7 +82,7 @@ namespace Trellis
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		internal static float inverseLerp(float a, float b, float value) => a == b ? 0f : FastMath.clamp01((value - a) / (b - a));
 
-		// managed MathF.Sign throws on NaN where Mathf.Sign gives minus one
+		// MathF.Sign throws on NaN
 		internal static float moveTowards(float current, float target, float maxDelta)
 		{
 			float delta = target - current;

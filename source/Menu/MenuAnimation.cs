@@ -136,7 +136,6 @@ namespace Trellis
 			internal MotionValue m_payout;
 			internal bool m_targetOpen;
 			internal float m_lastTouched;
-			// the drawn sheet size sets how long its light takes
 			internal float m_extent;
 			internal OpenKind m_kind;
 		}
@@ -444,7 +443,6 @@ namespace Trellis
 			return true;
 		}
 
-		// open keeps a sheet drawing even when reset dropped its entry under a live window
 		internal static bool sheetShown(string id, bool open, out bool interactive)
 		{
 			interactive = false;
@@ -605,7 +603,6 @@ namespace Trellis
 
 			Vector2 savedMouse = MenuHost.scrollMouse;
 
-			// a fading ghost must not take the wheel from the live content drawn after it
 			Gui.color = ColorMath.fade(prev, alpha);
 			Gui.enabled = false;
 			MenuHost.scrollMouse = MenuHost.kOffscreenMouse;
@@ -738,7 +735,6 @@ namespace Trellis
 			return scope;
 		}
 
-		// the body has not drawn yet so this is the last pass height
 		internal static float fullHeight(in SectionScope scope)
 		{
 			MenuAnimation.kFullHeights.TryGetValue(scope.m_animId.GetHashCode(), out float fullHeight);
@@ -977,7 +973,6 @@ namespace Trellis
 			return Fade.cut(ref entry.m_value, on, animate);
 		}
 
-		// a toggle shows its real value on first draw
 		private static float sampleToggle(int id, bool on, bool animate)
 		{
 			ref LightEntry entry = ref MenuAnimation.touchLight(MenuAnimation.kToggleState, id, on ? 1f : 0f);
@@ -1020,14 +1015,12 @@ namespace Trellis
 			return ref entry;
 		}
 
-		// popups and windows light over their own size while sections and fade ins carry the anchor light
 		private static MotionProfile sheetLight(ref OpenEntry entry)
 		{
 			bool animate = MenuAnimation.kindEnabled(entry.m_kind);
 			return entry.m_kind == OpenKind.Popup || entry.m_kind == OpenKind.Window ? MotionProfile.frameLight(entry.m_extent, animate) : MotionProfile.light(animate);
 		}
 
-		// the size is only known once the sheet lays out so the light is retuned in flight without losing where it is
 		private static void sizeSheet(ref OpenEntry entry, float extentPx)
 		{
 			if (entry.m_extent == extentPx)
@@ -1071,7 +1064,6 @@ namespace Trellis
 			}
 		}
 
-		// these maps reseed on redraw like a new control so dropping them lit replays nothing new
 		private static void gcLights(Dictionary<int, LightEntry> states, float now, bool purgeLit)
 		{
 			if (states.Count == 0)
@@ -1164,7 +1156,7 @@ namespace Trellis
 				states.Remove(MenuAnimation.kGcScratch[i]);
 		}
 
-		// outside a block the rect moves with its window so same text buttons are told apart by draw order
+		// same text buttons differ by draw order
 		private static int buttonId(string text)
 		{
 			if (MenuAnimation.m_buttonPass != Gui.passToken)

@@ -2,8 +2,7 @@
 
 namespace Trellis
 {
-	// the key is the saved identity so the host can rename or move the field without a lookup by name
-	// the host build stamps it from Owner.Field and a renamed field pins its old Owner.Field
+	// renamed fields must pin their old key
 	[AttributeUsage(AttributeTargets.Field)]
 	internal sealed class ConfigAttribute : Attribute
 	{

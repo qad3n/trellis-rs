@@ -4,7 +4,6 @@ using System.Runtime.InteropServices;
 
 namespace Trellis
 {
-	// insertion ordered so a hit doesnt move the key
 	internal sealed class EvictingCache<TKey, TValue>
 	{
 		private readonly Dictionary<TKey, TValue> m_entries;
@@ -21,7 +20,7 @@ namespace Trellis
 		}
 
 		internal bool tryFind(TKey key, out TValue value) => m_entries.TryGetValue(key, out value);
-		// the ref is only valid until the next Set
+		// ref is valid until the next set
 		internal ref TValue find(TKey key) => ref CollectionsMarshal.GetValueRefOrNullRef(m_entries, key);
 
 		internal void set(TKey key, TValue value)

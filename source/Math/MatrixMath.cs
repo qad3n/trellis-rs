@@ -2,7 +2,7 @@
 
 namespace Trellis
 {
-	// operand order follows the engine so it matches bit for bit
+	// operand order matches the engine bit for bit
 	internal static class MatrixMath
 	{
 		internal static Matrix4x4 multiply(in Matrix4x4 lhs, in Matrix4x4 rhs)

@@ -15,7 +15,7 @@ namespace Trellis
 
 		private readonly record struct RequestKey(IntPtr font, int fontSize, FontStyle style, string text);
 
-		// verdana covers ascii and the legacy Font API is char based so surrogates cant be tested
+		// verdana covers ascii
 		private const char kFirstTested = '\u0080';
 		private const string kCodepointFormat = "X4";
 		private const int kScanMax = 1 << 8;
@@ -24,7 +24,7 @@ namespace Trellis
 
 		private static readonly EvictingCache<string, bool> kScannedText = new EvictingCache<string, bool>(GlyphCache.kScanMax);
 
-		// unity 6 passes the text through a span wrapper the interop layer generates broken so imgui fills its own glyphs there
+		// span overload is broken through unity 6 interop
 		private static readonly Action<Font, string, int, FontStyle> kRequestCharacters = GlyphCache.bindRequest();
 
 		private static readonly EvictingCache<RequestKey, int> kRequestedFrame = new EvictingCache<RequestKey, int>(Requests.kCacheMax);
@@ -53,7 +53,6 @@ namespace Trellis
 			GlyphCache.request(font, text, fontSize, FontStyle.Bold);
 		}
 
-		// tofu copied out of the game arrives as 25A1 which the font covers lol
 		internal static void logMissing(string text, string ctx)
 		{
 			if (!UiLog.debugEnabled)

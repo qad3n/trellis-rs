@@ -4,7 +4,7 @@ namespace Trellis
 {
 	internal static class PixelGrid
 	{
-		// half to even gives equal spans different pixel counts
+		// half to even makes equal spans uneven
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		internal static float round(float value) => FastMath.floor(value + 0.5f);
 
@@ -17,7 +17,6 @@ namespace Trellis
 			return PixelGrid.round(value * density) / density;
 		}
 
-		// the phase is where the local origin sits on the device grid in units
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		internal static float snap(float value, float density, float phase) => PixelGrid.snap(value + phase, density) - phase;
 

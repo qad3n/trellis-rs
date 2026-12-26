@@ -13,7 +13,6 @@ namespace Trellis
 			internal const int kHoverSalt = 0x0C41;
 		}
 
-		// returns the clicked chip index or -1
 		internal static int drawChips(ref float y, float w, IReadOnlyList<string> labels, Color color, string tooltip = null)
 		{
 			RowFlow.Scope row = Widgets.beginRow(ref y, RowPrefix.kChips, null);

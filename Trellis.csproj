@@ -1,6 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- proves the library compiles without a host since hosts compile source directly -->
   <PropertyGroup>
     <TargetFramework>net6.0</TargetFramework>
     <AssemblyName>Trellis</AssemblyName>
@@ -9,7 +8,7 @@
     <BaseOutputPath>build/bin</BaseOutputPath>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <GenerateDependencyFile>false</GenerateDependencyFile>
-    <!-- [Config] fields are written by the host config loader through reflection -->
+    <!-- config fields are written through reflection -->
     <NoWarn>$(NoWarn);CS0649</NoWarn>
     <UnityRefs Condition="'$(UnityRefs)' == ''">$(MSBuildThisFileDirectory)refs</UnityRefs>
   </PropertyGroup>

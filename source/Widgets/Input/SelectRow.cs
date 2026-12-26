@@ -14,7 +14,6 @@ namespace Trellis
 			internal const float kTitleH = 18f;
 			internal const float kDetailH = 16f;
 			internal const float kChipGap = 8f;
-			// the title keeps at least this much room before chips stop being added
 			internal const float kTitleMin = 80f;
 			internal const int kMaxVisible = 6;
 			internal const int kMaxCompact = 8;
@@ -24,13 +23,11 @@ namespace Trellis
 		private static readonly Func<int, float> kCompactHeight = _ => SelectLayout.kCompactH;
 		private static readonly Action<int, Rect, float> kSelectDraw = Widgets.selectAt;
 
-		// the list draws inside a clip so the row callback reads what it needs from here
 		private static Func<int, SelectItem> m_selectItems;
 		private static string[] m_selectChips;
 		private static int m_selectSelected;
 		private static bool m_selectCompact;
 
-		// a compact list drops the detail line
 		internal static int drawSelect(ref float y, float w, ref ScrollState scroll, int count, int selected, Func<int, SelectItem> items, string[] chips, bool compact, out int toggled)
 		{
 			toggled = -1;
@@ -48,7 +45,6 @@ namespace Trellis
 			if (clicked < 0 || clicked >= count)
 				return -1;
 
-			// the switch column takes the click instead of the row
 			if (MenuHost.scrollMouse.x < MenuHost.m_blockOffset.x + SelectLayout.kPadX + Widgets.kToggleSize + Widgets.kToggleGap * 0.5f)
 			{
 				toggled = clicked;
@@ -57,7 +53,6 @@ namespace Trellis
 			return clicked;
 		}
 
-		// keeps a row the code just picked inside the visible window
 		internal static void revealSelect(ref ScrollState scroll, int count, int index, bool compact)
 		{
 			if (index < 0 || index >= count)
@@ -102,7 +97,7 @@ namespace Trellis
 
 			float rightX = x + contentW - SelectLayout.kPadX;
 
-			// dimmed rather than disabled because a disabled scope would shift every widget id after the list
+			// a disabled scope would shift later ids
 			Color prevColor = Gui.color;
 			if (!item.m_enabled)
 				Gui.color = ColorMath.fade(prevColor, ThemeConstants.Chrome.kInactiveAlpha);
@@ -117,7 +112,6 @@ namespace Trellis
 			Gui.color = prevColor;
 		}
 
-		// returns the left edge the right aligned chips reached
 		private static float rowChips(float rightX, float chipY, string[] chips, int mask, float minLeft)
 		{
 			float x = rightX;

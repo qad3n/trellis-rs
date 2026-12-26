@@ -2,14 +2,13 @@
 {
 	internal static class MotionTokens
 	{
-		// wire rope stretches about 2 percent under shock
+		// wire rope stretches 2 percent under shock
 		internal static readonly LineToken kCable = new LineToken(0.02f);
 		internal static readonly LineToken kHand = new LineToken(0f);
 		internal static readonly LineToken kLight = new LineToken(0f);
 
 		internal static readonly LoadToken kAnchorLoad = new LoadToken(16f, 0.1f, 0.05f);
 
-		// light fades out as slowly as it fades in or the 50 ms body vent reads as a pop
 		internal static readonly LoadToken kLightLoad = new LoadToken(16f, 0.1f, 0.1f);
 
 		internal static readonly SolverToken kSolver = new SolverToken(1f / 360f, 1f, 0.5f, 1f / 510f);

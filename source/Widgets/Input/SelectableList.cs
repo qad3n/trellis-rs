@@ -15,7 +15,6 @@ namespace Trellis
 
 		private static Vector2 m_listMouse;
 
-		// the mouse in clip local space is offscreen when the list is not interactive
 		internal static Vector2 listMouse => Widgets.m_listMouse;
 
 		internal static int drawSelectable(float x, float y, float w, float listH, ref ScrollState scroll, int count, Func<int, float> rowHeight, float barW, float gutter, float scrollSpeed, bool interactive, Action<int, Rect, float> drawRow, bool reserveBar = false)
@@ -90,7 +89,6 @@ namespace Trellis
 			return clicked;
 		}
 
-		// a list inside the block flow that shrinks to its rows and scrolls past maxH
 		internal static int drawPane(ref float y, float w, float maxH, ref ScrollState scroll, int count, Func<int, float> rowHeight, Action<int, Rect, float> drawRow, out int hovered)
 		{
 			RowFlow.Scope row = Widgets.beginRow(ref y, RowPrefix.kList, null);
@@ -99,7 +97,6 @@ namespace Trellis
 			for (int i = 0; i < count; i++)
 				contentH += rowHeight(i) + ListLayout.kRowGap;
 
-			// the background bleeds past the list so pull the list in to keep the box on the column
 			float inset = ListLayout.kBgInset;
 			Rect pane = RectMath.create(MenuHost.m_blockOffset.x + inset, MenuHost.m_blockOffset.y + y + inset, w - inset, FastMath.clamp(contentH, 0f, maxH));
 

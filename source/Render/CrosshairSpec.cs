@@ -1,6 +1,5 @@
 ﻿namespace Trellis
 {
-	// one crosshair in whole pixels with the texture it rasterizes into
 	internal readonly struct CrosshairSpec
 	{
 		private static class Raster

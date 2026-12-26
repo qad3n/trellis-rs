@@ -3,7 +3,6 @@ using UnityEngine;
 
 namespace Trellis
 {
-	// the host owns where background images live so the framework never touches the disk
 	internal static class UiImages
 	{
 		internal static Func<string[]> m_list;

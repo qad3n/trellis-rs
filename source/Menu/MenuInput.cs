@@ -11,9 +11,9 @@ namespace Trellis
 		private const int kLastExtra = 6;
 		private const int kMaxHeld = 8;
 
-		// an imgui window doesnt stop a ugui raycast so one click hits both
+		// imgui does not stop ugui raycasts
 		private static readonly List<Func<bool>> kClaims = new List<Func<bool>>();
-		// disabling the current system promotes the next one and a host ui may spawn one while none is current
+		// disabling the current system promotes the next
 		private static readonly List<EventSystem> kHeldEvents = new List<EventSystem>();
 		private static int m_inputFrame = -1;
 		private static int m_mouseFrame = -1;
@@ -144,7 +144,6 @@ namespace Trellis
 
 		private static void restoreInput() => MenuHost.setClaim(false);
 
-		// held order puts the original system back in front as current
 		private static void enableEvents()
 		{
 			if (MenuHost.kHeldEvents.Count == 0)

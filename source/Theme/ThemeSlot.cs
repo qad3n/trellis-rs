@@ -1,6 +1,6 @@
 ﻿namespace Trellis
 {
-	// config array indices so append only
+	// append only config array indices
 	internal enum ThemeSlot
 	{
 		Window,

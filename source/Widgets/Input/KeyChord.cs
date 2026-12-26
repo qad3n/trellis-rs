@@ -4,7 +4,6 @@ using UnityEngine;
 
 namespace Trellis
 {
-	// keys held together in press order and compared as a set so Ctrl + I equals I + Ctrl
 	internal readonly struct KeyChord : IEquatable<KeyChord>
 	{
 		internal const int kMaxKeys = 4;

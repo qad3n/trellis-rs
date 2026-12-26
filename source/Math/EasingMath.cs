@@ -14,7 +14,6 @@
 			return t * t * (FastMath.kHermite - 2f * t);
 		}
 
-		// 1 at the edge with a long tail and no slope where it ends
 		internal static float cubicFalloff(float t)
 		{
 			if (t <= 0f)

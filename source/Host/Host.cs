@@ -3,10 +3,8 @@ using UnityEngine;
 
 namespace Trellis
 {
-	// the whole host contract in one place bound once before the first OnGUI
 	internal static class Host
 	{
-		// a null sink is ignored so a host only fills what it has
 		internal sealed class Bindings
 		{
 			internal Action<string> m_debug;

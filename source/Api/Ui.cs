@@ -5,7 +5,6 @@ using UnityEngine;
 
 namespace Trellis
 {
-	// a block is a plain method and each widget moves the cursor down on its own
 	internal static partial class Ui
 	{
 		internal readonly struct Reveal : IDisposable
@@ -54,7 +53,6 @@ namespace Trellis
 			}
 		}
 
-		// brackets a run of custom drawing so the row still animates in and out
 		internal readonly struct Group : IDisposable
 		{
 			private readonly RowFlow.Scope m_scope;
@@ -68,7 +66,6 @@ namespace Trellis
 			}
 		}
 
-		// narrows the row width while something else sits beside the rows
 		internal readonly struct Inset : IDisposable
 		{
 			private readonly float m_width;
@@ -99,13 +96,11 @@ namespace Trellis
 		private static float m_y;
 		private static float m_w;
 
-		// the cursor for widgets that have no short form here
 		internal static ref float y => ref Ui.m_y;
 		internal static float width => Ui.m_w;
 
 		internal static Page page(params Action[] blocks) => new Page(Ui.blockKeys(blocks));
 
-		// each column keeps its blocks and extra columns fold onto the shortest one
 		internal static Page columns(params Action[][] columns)
 		{
 			int[][] keys = new int[columns.Length][];
@@ -114,10 +109,8 @@ namespace Trellis
 			return new Page(keys);
 		}
 
-		// draws a stack of rows outside a block at the caller's own cursor
 		internal static void push(float y, float w) => Ui.push(y, w, MenuHost.m_blockOffset);
 
-		// an absolute origin for an overlay that owns its own screen position
 		internal static void push(float x, float y, float w) => Ui.push(y, w, VectorMath.v2(x, 0f));
 
 		internal static float pop()
@@ -135,13 +128,11 @@ namespace Trellis
 			return advanced;
 		}
 
-		// no hover lights while a slider or scrollbar drag holds the mouse
 		internal static bool hovering(Rect rect, Vector2 mouse) => !Widgets.dragActive && RectMath.contains(rect, mouse);
 
-		// pass a key when the same call runs more than once in a block
+		// repeated calls in a block need a key
 		internal static Reveal reveal(bool visible, string key = null, [CallerLineNumber] int line = 0) => new Reveal(MenuAnimation.beginSection(ref Ui.m_y, key ?? Ui.lineKey(line), visible));
 
-		// a header row that folds its indented body open and shut and the trailing text shows state while folded
 		internal static Reveal disclosure(string title, ref bool expanded, string animId, string bodyKey, bool locked = false, string trailing = null) => new Reveal(Widgets.beginDisclosure(ref Ui.m_y, ref Ui.m_w, animId, title, ref expanded, bodyKey, locked, trailing), true);
 
 		internal static Disabled disabled(bool disabled)
@@ -197,7 +188,6 @@ namespace Trellis
 			return key;
 		}
 
-		// blocks can nest so the outer cursor is put back afterwards
 		private static void run(Action draw, ref float y, float w)
 		{
 			float savedY = Ui.m_y;
@@ -213,7 +203,6 @@ namespace Trellis
 			}
 			finally
 			{
-				// a block that throws between push and pop leaves its cursors behind
 				if (Ui.kCursors.Count > savedCursors)
 					Ui.kCursors.RemoveRange(savedCursors, Ui.kCursors.Count - savedCursors);
 

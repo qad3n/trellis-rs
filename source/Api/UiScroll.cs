@@ -3,7 +3,6 @@ using UnityEngine;
 
 namespace Trellis
 {
-	// scroll state and bars and the lists built on them
 	internal static class UiScroll
 	{
 		internal static float gutter => Widgets.ScrollLayout.kGutter;

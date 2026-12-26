@@ -15,7 +15,7 @@ namespace Trellis
 
 		private static readonly List<Frame> kStack = new List<Frame>();
 
-		// hit rects dont line up mid reveal so drop input
+		// hit rects dont line up mid reveal
 		internal static void push(float y, float revealH)
 		{
 			Vector2 offset = MenuHost.m_blockOffset;
@@ -52,7 +52,6 @@ namespace Trellis
 			ContentClip.restore(frame);
 		}
 
-		// drops the frames opened past this clip depth and Gui.unwind ends the clips themselves
 		internal static void unwind(int depth)
 		{
 			for (int top = ContentClip.kStack.Count - 1; top >= 0 && ContentClip.kStack[top].m_depth >= depth; top--)

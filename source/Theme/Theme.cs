@@ -34,7 +34,7 @@ namespace Trellis
 			internal const int kFieldTop = 3;
 		}
 
-		// accent colour stays on Theme since its config id hashes the owner name
+		// accent config id hashes the owner name
 		internal static class Surfaces
 		{
 			internal static readonly Color kTransparent = ColorMath.rgba(0, 0, 0, 0);
@@ -56,7 +56,7 @@ namespace Trellis
 			internal static Color m_secondary;
 		}
 
-		// rewritten every rebake so never capture one in a static initializer
+		// never capture in a static initializer
 		internal static class Status
 		{
 			internal static Color m_green = ColorHex.parse(BaseHex.kPositive);
@@ -94,7 +94,7 @@ namespace Trellis
 			}
 		}
 
-		// equal channels linearize to one 8 bit code so vulkan cant give them a navy cast
+		// equal channels keep vulkan free of navy
 		private static class BaseHex
 		{
 			internal const string kBase = "1B1B1B";
@@ -139,7 +139,6 @@ namespace Trellis
 
 		private static class ControlArc
 		{
-			// any positive radius rises to the smallest arc BoxMetrics draws cleanly
 			internal const float kFloor = 1f;
 		}
 
@@ -181,7 +180,6 @@ namespace Trellis
 			internal const int kWidth = EdgeFade.kEndTexels * 2 + EdgeFade.kMidTexels;
 			internal const int kHeight = 64;
 			internal const float kEndFraction = (float)EdgeFade.kEndTexels / EdgeFade.kWidth;
-			// opaque core so the clipped row edge never shows through the ramp
 			internal const float kCoreFraction = 0.12f;
 			private const int kMidTexels = 2;
 		}
@@ -212,7 +210,7 @@ namespace Trellis
 		private const int kFlatSize = 2;
 
 		internal static readonly Color kSelectionTint = ColorMath.rgba(0.55f, 0.55f, 0.55f, 0.28f);
-		// verdana caps sit half a pixel under the imgui line centre and snapping rounds them a pixel low
+		// verdana caps sit half a pixel low
 		private static readonly Vector2 kTextLift = VectorMath.v2(0f, -1f);
 		private static readonly WidgetChrome kButtonChrome = new WidgetChrome();
 		private static readonly WidgetChrome kDangerChrome = new WidgetChrome();
@@ -352,10 +350,8 @@ namespace Trellis
 
 		internal static string tag(string text, Color color) => RichText.wrapColor(text, color);
 
-		// runs after every colour rebake so host palettes follow the theme
 		internal static void addRebuild(Action hook) => Theme.kRebuildHooks.Add(hook);
 
-		// runs on cleanup since every texture the theme made is destroyed with it
 		internal static void addCleanup(Action hook) => Theme.kCleanupHooks.Add(hook);
 
 		internal static Texture2D horizontalFade(Func<Color> source) => Theme.createHorizontal(source, Theme.kFadeWidth);
@@ -389,7 +385,6 @@ namespace Trellis
 			{
 				UiLog.exception("Theme.init", ex);
 
-				// a half built theme leaks its textures into the next attempt
 				Theme.cleanup();
 				throw;
 			}
@@ -582,7 +577,6 @@ namespace Trellis
 			if (!framed)
 				return;
 
-			// the frame ring carries the fill under it so a fade composites one layer there not two
 			Color ring = fill.a > 0f ? GraphicsInfo.guiOver(border, fill) : border;
 			Theme.drawFrame(box.m_outer, ring, box.m_border, box.m_radius);
 		}
@@ -661,7 +655,7 @@ namespace Trellis
 			Theme.drawSlices(snapped, texture, vertical, EdgeLine.kCapLength, EdgeLine.kCapFraction);
 		}
 
-		// unity RotateAroundPivot pivots wrong under the menu scale so the sweep is baked
+		// unity RotateAroundPivot is wrong under menu scale
 		internal static Texture2D disclosureCaret(float progress, bool hovered)
 		{
 			Texture2D[] frames = hovered ? Theme.m_hoverFrames : Theme.m_caretFrames;
@@ -694,7 +688,6 @@ namespace Trellis
 			Gui.drawStroke(RectMath.minMax(RectMath.x(box.m_outer) + inset, top, RectMath.xMax(box.m_outer) - inset, bottom), ColorMath.shade(surface, ThemeConstants.Chrome.kShadowShade));
 		}
 
-		// the next init builds everything again so this is safe to call at any time
 		internal static void release()
 		{
 			Theme.cleanup();
@@ -926,7 +919,6 @@ namespace Trellis
 			Theme.controlR = Theme.controlRadius();
 		}
 
-		// a control sits a block pad inside its block so its arc has to nest inside the block arc
 		private static float controlRadius()
 		{
 			if (Theme.cornerR <= 0f)
@@ -940,7 +932,6 @@ namespace Trellis
 		{
 			Color clear = Surfaces.kTransparent;
 
-			// neutral chrome has no frame since a border lighter than its fill reads as an inner glow
 			Theme.kButtonChrome.set(Surfaces.m_surface1, clear, Surfaces.m_surface2, clear, Surfaces.m_surface0, clear);
 
 			Theme.kDangerChrome.set(Status.m_red, Status.m_red, Status.m_redHover, Status.m_redHover, ColorMath.shade(Status.m_red, Theme.kPressShade), Status.m_red);
@@ -957,15 +948,13 @@ namespace Trellis
 
 			Theme.kDropdownChrome.set(Surfaces.m_surface1, clear, Surfaces.m_surface2, Theme.m_accent, Surfaces.m_surface1, Theme.m_accentDim);
 
-			// not activeTab since bolding reflows the label under the cursor
+			// activeTab bolding reflows the label
 			Theme.kDropdownOpen.set(Surfaces.m_surface2, Theme.m_accent, Surfaces.m_surface2, Theme.m_accentHover, Surfaces.m_surface1, Theme.m_accentDim);
 
-			// an armed keybind brightens on press since a darker press read as disarmed
 			Theme.kKeybindCapture.set(Theme.captureFill(ThemeConstants.CaptureTint.kRest), Theme.m_accentHover, Theme.captureFill(ThemeConstants.CaptureTint.kHover), Theme.m_accentHover, Theme.captureFill(ThemeConstants.CaptureTint.kPress), Theme.m_accentHover);
 
 			Theme.kFieldChrome.set(Surfaces.m_surface1, clear, Surfaces.m_surface2, clear, Surfaces.m_surface2, ColorMath.lerp(Surfaces.m_subtleBorder, Theme.m_accent, ThemeConstants.kFocusTint));
 
-			// opaque accent washed out the light item text so hover only tints the row
 			Color itemHover = ColorMath.fade(Theme.m_accent, Theme.accentAlpha(ThemeConstants.kAlphaHover));
 			Theme.kItemChrome.set(clear, clear, itemHover, Theme.m_accentDim, itemHover, Theme.m_accentDim);
 
@@ -974,7 +963,6 @@ namespace Trellis
 			Color checkDim = Theme.shaded(Theme.m_checkColor, ThemeConstants.kDim);
 			Theme.kCheckOn.set(Theme.m_checkColor, checkDim, Theme.shaded(Theme.m_checkColor, ThemeConstants.kHover), Theme.m_checkColor, Theme.m_checkColor, checkDim);
 
-			// no frame since a 1 px ring on a circle this small reads as dark stairs
 			Theme.kThumbChrome.set(Theme.m_sliderFill, clear, Theme.shaded(Theme.m_sliderFill, ThemeConstants.kHover), clear, Theme.m_sliderFill, clear);
 		}
 
@@ -1062,7 +1050,6 @@ namespace Trellis
 			UiLog.debug("[Theme.initCore] complete");
 		}
 
-		// light text vanishes on a pale accent fill
 		private static Color onAccent() => ColorMath.relativeLuminance(Theme.m_accent) > OnAccent.kLightLuminance ? Surfaces.m_base : Text.m_primary;
 		private static Color scrollHover() => ColorMath.fade(Theme.m_scrollFill, ThemeConstants.kAlphaHover);
 		private static Color scrollGlow() => ColorMath.fade(Theme.m_scrollFill, ThemeConstants.kAlphaGlow);
@@ -1136,7 +1123,7 @@ namespace Trellis
 			Theme.subHeader.fontStyle = FontStyle.Bold;
 			Theme.subHeader.richText = true;
 			Theme.subHeader.clipping = TextClipping.Clip;
-			// two styles because GUI.color can only darken text
+			// GUI.color can only darken text
 			Theme.tacticalHeader = Theme.createStyle(font, FontSizes.kCompact, () => Theme.m_sectionTitle);
 			Theme.tacticalHeader.fontStyle = FontStyle.Bold;
 			Theme.tacticalHeader.richText = true;
@@ -1300,7 +1287,6 @@ namespace Trellis
 			Gui.drawStroke(Theme.accentRect(box, insetX, thickness), color);
 		}
 
-		// the stripe lays over the frame top run between the arcs so the box keeps one top line
 		private static Rect accentRect(in BoxMetrics box, float insetX, float thickness)
 		{
 			float inset = FastMath.max(insetX, box.m_radius);
@@ -1332,10 +1318,8 @@ namespace Trellis
 			Theme.drawShape(fillRect, fill, VectorMath.v4(0f, 0f, 0f, 0f), Theme.uniformRadii(fillRadius));
 		}
 
-		// a region paints after the frame so it stays inside it at every alpha
 		private static void regionShape(in BoxMetrics box, out Rect rect, out float radius) => Theme.fillShape(box, box.m_border > 0f, out rect, out radius);
 
-		// the trimmed radius tucks the fill under the frame arc so no seam opens
 		private static void innerShape(in BoxMetrics box, out Rect rect, out float radius)
 		{
 			rect = box.inner;
@@ -1356,7 +1340,6 @@ namespace Trellis
 			Theme.innerShape(box, out rect, out radius);
 		}
 
-		// a tint sits over the frame so it reaches the outer edge minus the antialiased rim
 		private static void tintShape(in BoxMetrics box, out Rect rect, out float radius)
 		{
 			if (box.m_radius <= 0f)
@@ -1374,7 +1357,7 @@ namespace Trellis
 		}
 
 		private static void drawFrame(Rect rect, Color color, float borderWidth, float radius) => Theme.drawShape(rect, color, VectorMath.v4(borderWidth, borderWidth, borderWidth, borderWidth), Theme.uniformRadii(radius));
-		// the colour overload of DrawTexture never reads GUI.color
+		// DrawTexture colour overload never reads GUI.color
 		private static void drawShape(Rect rect, Color color, Vector4 borderWidths, Vector4 radii) => Gui.drawRounded(rect, ColorMath.modulate(color, Gui.color), borderWidths, radii);
 		private static Vector4 uniformRadii(float radius) => VectorMath.v4(radius, radius, radius, radius);
 
@@ -1385,7 +1368,7 @@ namespace Trellis
 			return style;
 		}
 
-		// editors place their caret from the line box so their text keeps the plain imgui position
+		// caret placement needs the plain position
 		private static GUIStyle createEditStyle(Font font, int size, Func<Color> textColor)
 		{
 			GUIStyle style = new GUIStyle();
@@ -1495,7 +1478,6 @@ namespace Trellis
 			float cap = FastMath.min(capLength, (vertical ? y1 - y0 : x1 - x0) * 0.5f);
 
 			float midFraction = 1f - capFraction * 2f;
-			// texture rows run bottom up
 			if (vertical)
 			{
 				Theme.drawSlice(RectMath.minMax(x0, y0, x1, y0 + cap), texture, RectMath.create(0f, 1f - capFraction, 1f, capFraction));

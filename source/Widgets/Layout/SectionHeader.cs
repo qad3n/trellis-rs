@@ -32,7 +32,6 @@ namespace Trellis
 
 		private static float disclosureHeight => DisclosureLayout.kH + DisclosureLayout.kBottomGap;
 
-		// the trailing text names what the block edits
 		internal static void drawSection(ref float y, float w, string text, string tooltip = null, string trailing = null)
 		{
 			RowFlow.Scope row = Widgets.beginRow(ref y, RowPrefix.kHeader, null);
@@ -89,7 +88,7 @@ namespace Trellis
 			return body;
 		}
 
-		// the indent comes off before the section pops its clip so the restored offset stays exact
+		// indent comes off before the clip pops
 		internal static void endDisclosure(ref float y, ref float w, MenuAnimation.SectionScope body)
 		{
 			if (body.m_render)
@@ -101,7 +100,7 @@ namespace Trellis
 			MenuAnimation.endSection(ref y, body);
 		}
 
-		// a widgetId outside a block pass advances every pass and never eases
+		// widgetId outside a block pass never eases
 		internal static bool drawCollapsible(Rect rect, string animId, string text, bool expanded, string trailing = null)
 		{
 			Rect row = RectMath.create(RectMath.x(rect), RectMath.y(rect), RectMath.w(rect), DisclosureLayout.kH);
@@ -116,7 +115,6 @@ namespace Trellis
 			return hovered && MenuHost.mouseDown0;
 		}
 
-		// the label brightens while open or hovered so a folded header stays quiet
 		private static void drawDisclosure(Rect row, string text, string trailing, float open, float hoverT)
 		{
 			if (hoverT > DisclosureLayout.kHoverEpsilon)
@@ -150,7 +148,6 @@ namespace Trellis
 				UiText.ellipsizedLabel(RectMath.create(RectMath.xMax(row) - trailingW + DisclosureLayout.kTrailingGap, RectMath.y(row), trailingW - DisclosureLayout.kTrailingGap, RectMath.h(row)), trailing, Theme.valueLabel, TextAnchor.MiddleRight);
 		}
 
-		// the trailing field gap sits inside the section so it eases with the body but outside the inset
 		private static void beginInset(float y, ref float w, in MenuAnimation.SectionScope body)
 		{
 			float insetH = MenuAnimation.fullHeight(body) - Widgets.kFieldGap;
@@ -173,7 +170,6 @@ namespace Trellis
 			w -= indent;
 		}
 
-		// the title and rule line stop short of this so the trailing text never overlaps them
 		private static float trailingWidth(Rect rect, string trailing)
 		{
 			if (string.IsNullOrEmpty(trailing))

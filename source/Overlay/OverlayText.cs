@@ -2,7 +2,6 @@
 
 namespace Trellis
 {
-	// screen space labels with a shadow clamped so nothing walks off the edge
 	internal static class OverlayText
 	{
 		internal static readonly Color kShadow = ColorMath.rgba(0f, 0f, 0f, 0.85f);
@@ -10,7 +9,6 @@ namespace Trellis
 		private static readonly GUIContent kScratch = new GUIContent();
 		private static readonly GUIContent kShadowScratch = new GUIContent();
 
-		// clamping parks every off screen label on the same edge where they stack
 		internal static void drawTracked(Rect rect, string text, GUIStyle style, Color color, Color shadow)
 		{
 			bool hidden = !Gui.repainting || string.IsNullOrEmpty(text) || !OverlayText.touchesScreen(rect);

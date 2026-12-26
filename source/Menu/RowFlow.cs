@@ -376,7 +376,6 @@ namespace Trellis
 			}
 		}
 
-		// a row back before its ghost closed reopens from the ghost height instead of from zero
 		private static void adoptGhost(BlockRows rows, int key)
 		{
 			for (int i = 0; i < rows.m_ghosts.Count; i++)

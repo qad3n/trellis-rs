@@ -3,7 +3,6 @@ using UnityEngine;
 
 namespace Trellis
 {
-	// borrows the menu input state so every widget works unchanged
 	internal static class WindowHost
 	{
 		internal static class Layout
@@ -101,7 +100,6 @@ namespace Trellis
 			return Gui.snap(RectMath.create((spaceW - w) * 0.5f, (spaceH - h) * 0.5f, w, h));
 		}
 
-		// a null title leaves the band empty for the caller
 		internal static MenuAnimation.SheetScope begin(string animId, Rect window, string title, out Rect content)
 		{
 			UiAt.scrim(Gui.spaceWidth, Gui.spaceHeight, MenuAnimation.alphaOf(animId));
@@ -110,7 +108,6 @@ namespace Trellis
 
 			MenuAnimation.SheetScope sheet = MenuAnimation.beginSheet(animId, MotionMath.extent(RectMath.w(window), RectMath.h(window)));
 
-			// same opacity knob as the menu window
 			Gui.color = ColorMath.fade(Gui.color, Theme.menuAlpha);
 
 			Theme.drawWindow(window);
@@ -125,13 +122,10 @@ namespace Trellis
 			return sheet;
 		}
 
-		// sizes are vanilla popup sizes in design units that the ui scale scales like the menu
 		internal static Rect inner(Rect content) => RectMath.inset(content, Layout.kPad);
 
-		// window width that wraps a body of this width
 		internal static float widthFor(float bodyW) => bodyW + Layout.kPad * 2f + Theme.borderWidth * 2f;
 
-		// window height that wraps a body of this height under the title band
 		internal static float heightFor(float bodyH) => Layout.kTitleH + bodyH + Layout.kPad * 2f + Theme.borderWidth;
 	}
 }

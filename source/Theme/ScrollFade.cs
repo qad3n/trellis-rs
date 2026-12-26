@@ -4,14 +4,12 @@ using UnityEngine;
 
 namespace Trellis
 {
-	// an image backdrop changes colour under the band so the fade bakes what it covers
 	internal static class ScrollFade
 	{
 		private static class Bake
 		{
 			internal const int kWidth = 256;
 			internal const int kHeight = 16;
-			// sub pixel drift while the window moves must not rebake
 			internal const float kKeySlack = 0.05f;
 		}
 
@@ -106,7 +104,6 @@ namespace Trellis
 			band.m_endWidth = endWidth;
 		}
 
-		// texture rows run bottom up
 		private static void fill(Il2CppStructArray<Color32> pixels, Rect windowRect, Rect rect, bool top, float endWidth)
 		{
 			Color panel = Theme.panelFill;

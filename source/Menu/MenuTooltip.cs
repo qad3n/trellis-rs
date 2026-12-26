@@ -15,7 +15,6 @@ namespace Trellis
 			internal const float kSectionGap = 4f;
 		}
 
-		// owner is what the dwell keys on so typing into a hovered field updates the preview without restarting it
 		private struct TooltipFrame
 		{
 			internal string m_text;
@@ -55,7 +54,6 @@ namespace Trellis
 			MenuHost.m_tooltipPosition = MenuHost.mousePosition;
 		}
 
-		// the row description keeps ownership so moving from label onto field only grows the tooltip
 		internal static void showPreview(string markup, string owner)
 		{
 			if (string.IsNullOrEmpty(markup))

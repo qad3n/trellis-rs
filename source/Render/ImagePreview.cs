@@ -4,7 +4,6 @@ using UnityEngine;
 
 namespace Trellis
 {
-	// cpu copy of a small mip so overlays can match what the image shows under them
 	internal sealed class ImagePreview
 	{
 		private const float kChannelScale = 255f;
@@ -74,7 +73,6 @@ namespace Trellis
 			return level;
 		}
 
-		// uv is in texture space with v up and clamps edges like the bilinear sampler
 		internal Color sample(float u, float v)
 		{
 			float x = FastMath.clamp(u * m_width - 0.5f, 0f, m_width - 1);

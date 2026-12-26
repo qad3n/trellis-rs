@@ -30,10 +30,8 @@ namespace Trellis
 			internal const float kSpeedLabel = 56f;
 			internal const float kSpeedValue = 48f;
 			internal const float kSwatchSize = 22f;
-			// toggle rows draw their content one pixel down
 			internal const float kSwatchY = 1f;
 			internal const float kLabelW = 110f;
-			// same pitch as a toggle row so stacked swatches keep the gap under a toggle swatch
 			internal const float kRowH = 30f;
 			internal const float kHashW = 14f;
 			internal const float kSwatchGap = 8f;
@@ -167,11 +165,10 @@ namespace Trellis
 
 		internal static bool popupOpen => ColorPicker.m_activeId != null;
 		internal static string activeAnim => ColorPicker.m_activeAnim;
-		// inline swatches cant rely on buildTextures having run
 		private static Texture2D checkerTexture => ColorPicker.m_checkerTexture ??= ColorPicker.buildChecker();
 		internal static bool popupContains(Vector2 point) => ColorPicker.m_activeId != null && RectMath.contains(ColorPicker.m_lastRect, point);
 
-		// bulk writers must clear this or the cycling hue overrides them
+		// bulk writers must clear this
 		internal static void clearRainbow(string id)
 		{
 			if (id == null)
@@ -182,7 +179,6 @@ namespace Trellis
 			ColorPicker.kRainbowSpeeds.Remove(id);
 		}
 
-		// a colour that moved to a new picker id keeps its saved rainbow
 		internal static void renameRainbow(string from, string to) => ColorPicker.rainbowState = ColorPicker.kEntryRegex.Replace(ColorPicker.rainbowState ?? string.Empty, (Match match) => match.Groups["id"].Value == from ? to + match.Value.Substring(from.Length) : match.Value);
 
 		internal static string captureRainbow(string[] ids)
@@ -785,7 +781,7 @@ namespace Trellis
 
 			string controlName = state.m_hexControl;
 
-			// native focus lookup is a frame stale and one stale false shrinks the string under the cursor
+			// native focus lookup is a frame stale
 			bool focused = InputFocus.activeName == controlName;
 
 			string hex = ColorPicker.hexFor(state, current);
@@ -816,14 +812,13 @@ namespace Trellis
 			string sanitized = ColorPicker.sanitizeHex(input);
 			state.m_hexInput = sanitized;
 
-			// a paste skips the keystroke filter
 			if (sanitized.Length != input.Length)
 				FieldEditor.moveEnd(sanitized);
 
 			ColorPicker.applyHex(state);
 		}
 
-		// unity GUI.TextField inserts Event.current.character verbatim so filtering after shrinks it behind the cursor
+		// unity GUI.TextField inserts the character verbatim
 		private static void filterHex()
 		{
 			Event current = Event.current;

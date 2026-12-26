@@ -24,7 +24,6 @@ namespace Trellis
 		{
 			Theme.drawBlock(cardRect);
 
-			// a see through stripe would split into border and fill rows so it carries the border under it
 			Theme.drawAccent(cardRect, GraphicsInfo.guiOver(accentColor, Theme.blockBorder));
 		}
 

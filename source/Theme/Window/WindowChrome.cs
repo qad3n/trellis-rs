@@ -18,7 +18,6 @@ namespace Trellis
 		// the menu window holds the first slot
 		private static readonly List<int> kLastEdges = new List<int> { 0 };
 
-		// every resizable window takes its own id so the edge highlights fade apart
 		internal static int register()
 		{
 			WindowChrome.kLastEdges.Add(0);

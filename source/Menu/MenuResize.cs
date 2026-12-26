@@ -6,7 +6,6 @@ namespace Trellis
 	{
 		private const float kMinDpi = 0.0001f;
 
-		// the minimum yields to the screen so a high scale never pushes the window past it
 		private static float minW => FastMath.min(MenuHost.kMinW, MenuHost.designW);
 		private static float minH => FastMath.min(MenuHost.kMinH, MenuHost.designH);
 
@@ -53,14 +52,12 @@ namespace Trellis
 
 			Gui.DpiScale = scale;
 
-			// design space is unknown until the first gui pass
 			if (Gui.screenHeight <= 0f)
 				return;
 
 			MenuHost.recenter(previous / scale);
 		}
 
-		// design units shrink as the scale grows so the window keeps its screen centre and fits whole
 		private static void recenter(float ratio)
 		{
 			float centerX = (MenuHost.m_winX + MenuHost.winW * 0.5f) * ratio;

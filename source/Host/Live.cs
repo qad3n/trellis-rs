@@ -4,7 +4,6 @@ using UnityEngine;
 
 namespace Trellis
 {
-	// native layout fast paths stay off until the host has self tested them against the engine
 	internal static class Live
 	{
 		private static int m_ptrOffset;
@@ -33,7 +32,7 @@ namespace Trellis
 			Live.m_fastFrames = frames;
 		}
 
-		// wrapper liveness only since a destroyed object keeps its pointer
+		// wrapper liveness only
 		internal static bool valid(Il2CppObjectBase obj) => obj != null && !obj.WasCollected;
 
 		internal static bool alive(UnityEngine.Object obj)
@@ -103,7 +102,7 @@ namespace Trellis
 			}
 		}
 
-		// the engine zeroes this when the native object dies
+		// zeroed when the native object dies
 		internal static unsafe IntPtr cachedPtr(UnityEngine.Object obj) => *(IntPtr*)(obj.Pointer + Live.m_ptrOffset);
 
 		internal static unsafe int readId(UnityEngine.Object obj)

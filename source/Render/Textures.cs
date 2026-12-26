@@ -13,7 +13,7 @@ namespace Trellis
 		internal static void destroy(ref Texture2D texture) => Live.destroy(ref texture);
 		internal static void destroy(ref Texture3D texture) => Live.destroy(ref texture);
 
-		// il2cpp arrays into SetPixels32 are weakly held and a 1MB one got collected before the copy so pin a managed one
+		// SetPixels32 holds il2cpp arrays weakly
 		internal static unsafe Texture3D createVolume(int width, int height, int depth, Color32[] pixels, string name)
 		{
 			Texture3D texture = new Texture3D(width, height, depth, TextureFormat.RGBA32, false)
@@ -39,7 +39,7 @@ namespace Trellis
 
 		internal static void destroy(Texture2D texture) => Live.destroy(ref texture);
 
-		// a shared evicting cache destroyed textures out from under live materials
+		// never share these through an evicting cache
 		internal static Texture2D createSolid(Color color)
 		{
 			Texture2D texture = new Texture2D(1, 1, TextureFormat.RGBA32, false);
@@ -60,7 +60,7 @@ namespace Trellis
 			};
 		}
 
-		// gui bakes only since scene materials must stay raw
+		// gui bakes only
 		internal static Texture2D createPixel(int width, int height, FilterMode filterMode, PixelShader shade)
 		{
 			Texture2D texture = new Texture2D(width, height, TextureFormat.RGBA32, false);

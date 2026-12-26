@@ -2,7 +2,6 @@
 
 namespace Trellis
 {
-	// one per selectable surface so claiming focus can clear whoever held it
 	internal sealed class SelectionOwner
 	{
 		private readonly Action m_clear;

@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Trellis
 {
-	// every Rect property and the ctor are boxing interop stubs
+	// Rect properties and ctor box through interop
 	internal static class RectMath
 	{
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -56,7 +56,6 @@ namespace Trellis
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		internal static Rect inflate(in Rect rect, float amount) => RectMath.inset(rect, -amount);
 
-		// matches Rect.Contains closed min open max
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		private static bool contains(in Rect rect, float px, float py) => px >= rect.m_XMin && px < rect.m_XMin + rect.m_Width && py >= rect.m_YMin && py < rect.m_YMin + rect.m_Height;
 	}

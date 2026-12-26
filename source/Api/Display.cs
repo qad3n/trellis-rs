@@ -3,7 +3,6 @@ using UnityEngine;
 
 namespace Trellis
 {
-	// rows that only read state
 	internal static partial class Ui
 	{
 		internal static void header(string text, string tooltip = null, string trailing = null) => Widgets.drawSection(ref Ui.m_y, Ui.m_w, text, tooltip, trailing);

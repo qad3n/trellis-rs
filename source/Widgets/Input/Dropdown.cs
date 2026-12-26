@@ -27,7 +27,6 @@ namespace Trellis
 		private static string m_dropdownId;
 		internal static string m_dropdownAnim;
 		internal static int m_dropdownFrame = -1;
-		// set while an overlay window draws so its dropdown never surfaces in the menu pass
 		internal static bool m_overlayPass;
 		private static Rect m_dropdownAnchor;
 		private static Vector2 m_dropdownOffset;
@@ -40,7 +39,6 @@ namespace Trellis
 		private static bool m_dropdownOverlay;
 		private static int m_widthsVersion = -1;
 
-		// the menu pass only answers for its own dropdowns so an overlay one survives the hidden menu snapping popups
 		internal static bool dropdownOpen => Widgets.m_dropdownId != null && !Widgets.m_dropdownOverlay;
 		internal static bool menuLayered => !Widgets.m_dropdownOverlay && (Widgets.m_dropdownId != null || Live.frameCount == Widgets.m_dropdownFrame);
 		internal static bool overlayLayered => Widgets.m_dropdownOverlay && (Widgets.m_dropdownId != null || Live.frameCount == Widgets.m_dropdownFrame);
@@ -166,7 +164,6 @@ namespace Trellis
 			return result;
 		}
 
-		// overlay windows have no block so the id must be stable across passes
 		internal static int dropdownAt(float x, float y, float w, string id, string label, string[] options, int selectedIndex, string tooltip = null)
 		{
 			Vector2 prevOffset = MenuHost.m_blockOffset;
@@ -189,7 +186,6 @@ namespace Trellis
 				Widgets.snapDropdown();
 		}
 
-		// width a dropdown row needs before its label starts shrinking
 		internal static float dropdownWidth(string label, string[] options) => UiText.measuredWidth(Theme.label, UiText.bold(label)) + DropdownLayout.kLabelGap + FastMath.max(MenuHost.kDropdownW, Widgets.measureOptions(options));
 
 		private static Rect dropdownLabel(float y, float w, string label, string[] options, float reserveRight, string tooltip, out float buttonW, out float anchorX)

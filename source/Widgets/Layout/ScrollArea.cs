@@ -64,7 +64,6 @@ namespace Trellis
 				MenuHost.scrollMouse = savedMouse;
 			}
 
-			// wheel applies after the content so nested views get it first
 			if (interactive)
 				Widgets.applyWheel(area, ref state, scrollMax, scrollSpeed, MenuHost.scrollMouse);
 

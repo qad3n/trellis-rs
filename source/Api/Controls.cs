@@ -4,7 +4,6 @@ using UnityEngine;
 
 namespace Trellis
 {
-	// every widget takes the value by ref and returns true on the frame it changes
 	internal static partial class Ui
 	{
 		internal static bool toggle(ref bool value, string label, string tooltip = null, bool disabled = false, float reserveRight = 0f) => Ui.set(ref value, Widgets.drawToggle(ref Ui.m_y, Ui.m_w, value, label, reserveRight, tooltip, disabled));
@@ -31,7 +30,7 @@ namespace Trellis
 
 		internal static bool dropdown(ref int index, string label, string[] options, string tooltip = null, float reserveRight = 0f) => Ui.set(ref index, Widgets.drawDropdown(ref Ui.m_y, Ui.m_w, label, options, index, reserveRight, tooltip));
 
-		// the enum must count up from zero in the same order as the option labels
+		// enum counts from zero in label order
 		internal static bool dropdown<TEnum>(ref TEnum value, string label, string[] options, string tooltip = null) where TEnum : unmanaged, Enum
 		{
 			int index = MenuHost.key(value);
@@ -42,7 +41,6 @@ namespace Trellis
 			return true;
 		}
 
-		// the array is read and written in place so keep one per widget
 		internal static bool[] multiSelect(string label, string[] options, bool[] selected, bool requireOne = false, string tooltip = null, OptionHint[] hints = null, float reserveRight = 0f) => Widgets.drawMulti(ref Ui.m_y, Ui.m_w, label, options, selected, reserveRight, requireOne, tooltip, hints);
 
 		internal static bool keybind(ref KeyChord key, string label, string tooltip = null) => Ui.set(ref key, Widgets.drawKeybind(ref Ui.m_y, Ui.m_w, label, key, tooltip));

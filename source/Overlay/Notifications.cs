@@ -36,7 +36,6 @@ namespace Trellis
 			internal const float kEdgeClearance = 24f;
 		}
 
-		// what a host hands over for one toast
 		private readonly struct Pending
 		{
 			internal readonly int m_level;
@@ -100,7 +99,7 @@ namespace Trellis
 
 		internal static void levels(NotifyLevel[] rows) => Notifications.m_levels = rows;
 
-		// callable from any thread since the host logs off the main thread
+		// callable from any thread
 		internal static void push(int level, string tag, string message, int count = 1)
 		{
 			if (string.IsNullOrEmpty(message))
@@ -317,7 +316,6 @@ namespace Trellis
 			notif.m_slide.vent(1f, MotionProfile.body(Notifications.m_cardExtent, Notifications.slideDistance, Notifications.animate));
 		}
 
-		// colour tags override the shadow tint
 		private static void setBody(Entry notif, string body)
 		{
 			notif.m_body = body;

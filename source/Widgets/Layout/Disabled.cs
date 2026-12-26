@@ -17,7 +17,6 @@ namespace Trellis
 
 		internal static int disabledDepth => Widgets.kDisabledStack.Count;
 
-		// a reveal clip or a covered window only switches input off for a frame and is not a scope
 		internal static bool disabledScoped => Widgets.m_disabledScopes > 0;
 
 		internal static void beginDisabled(bool disabled)
@@ -53,7 +52,6 @@ namespace Trellis
 				Widgets.m_disabledScopes--;
 		}
 
-		// a block that throws leaves its scopes open and the caller restores the gui state itself
 		internal static void trimDisabled(int depth)
 		{
 			while (Widgets.kDisabledStack.Count > depth)

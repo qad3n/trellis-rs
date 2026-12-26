@@ -9,7 +9,7 @@ namespace Trellis
 		{
 			internal const float kRowHeight = 22f;
 			internal const float kRowAdvance = 24f;
-			// verdana line box is 1.215 em so 14px needs 18
+			// verdana line box is 1.215 em
 			internal const float kSubHeight = 18f;
 			internal const float kSubAdvance = 22f;
 			internal const float kSubGap = 14f;
@@ -87,7 +87,6 @@ namespace Trellis
 		{
 			RowFlow.Scope row = Widgets.beginRow(ref y, RowPrefix.kSubHeader, null);
 
-			// the gap splits a subsection from the rows above but a block that opens on one needs none
 			if (y > 0f)
 				y += InfoLayout.kSubGap;
 

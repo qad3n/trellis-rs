@@ -87,7 +87,6 @@ namespace Trellis
 		private static bool layeredPopup => MenuHost.m_popupActive || Widgets.menuLayered || Widgets.m_multiId != null || ColorPicker.popupOpen;
 		private static Rect windowRect => RectMath.create(MenuHost.m_winX, MenuHost.m_winY, MenuHost.winW, MenuHost.winH);
 
-		// row order is the sidebar order so a tab index is a row index
 		internal static void setTabs(TabRow[] tabs)
 		{
 			MenuHost.m_tabs = tabs;
@@ -106,7 +105,6 @@ namespace Trellis
 
 		internal static void setFailure(Action notify) => MenuHost.m_onFailure = notify;
 
-		// text fields let the menu key through so typing never eats the close
 		internal static void setToggle(Func<KeyCode, bool> togglesMenu) => MenuHost.m_toggleKey = togglesMenu;
 
 		internal static bool toggles(KeyCode key) => MenuHost.m_toggleKey != null && MenuHost.m_toggleKey(key);
@@ -127,7 +125,6 @@ namespace Trellis
 			return MenuHost.m_visible;
 		}
 
-		// true while the open window holds the game's input
 		internal static bool update(bool captureInput)
 		{
 			if (!MenuHost.windowShown)
@@ -139,7 +136,7 @@ namespace Trellis
 				return false;
 			}
 
-			// the game relocks during the close fade and fighting it spins the camera
+			// the game relocks during the close fade
 			if (MenuHost.m_visible)
 			{
 				Cursor.visible = true;
@@ -254,7 +251,6 @@ namespace Trellis
 				popup.m_close?.Invoke();
 		}
 
-		// a tab strip inside a host popup closes only these or it would close the popup it sits in
 		internal static void closeFloats()
 		{
 			InputFocus.clear();
@@ -297,7 +293,6 @@ namespace Trellis
 			MenuHost.closePopups();
 		}
 
-		// runs after the window snaps so screen clamping never sees the animated scale
 		private static void applyMotion(float fade)
 		{
 			float remaining = 1f - fade;
@@ -323,7 +318,6 @@ namespace Trellis
 			MenuHost.mousePosition = LayoutMath.unscaleAt(mouse.x - shiftX, mouse.y - shiftY, scale, pivotX, pivotY);
 		}
 
-		// a widget that throws mid draw leaves scroll views and groups half wound
 		private static void noteFailure(Exception ex)
 		{
 			UiLog.exception("MenuHost.draw", ex);
@@ -460,7 +454,7 @@ namespace Trellis
 
 			float maxScroll = LayoutMath.scrollMax(virtualH, RectMath.h(viewRect));
 
-			// unity scroll view eats an unused wheel event and moves on its own
+			// unity scroll view eats unused wheel events
 			bool wheel = Event.current.type == EventType.ScrollWheel && (popupOpen || RectMath.contains(viewRect, MenuHost.mousePosition));
 			if (wheel)
 				Event.current.Use();
@@ -508,7 +502,6 @@ namespace Trellis
 
 			Widgets.syncDrag(ref MenuHost.m_tabScroll[tabIndex], scrollResult.y);
 
-			// page takes the wheel last so any scroll area under the cursor wins it
 			if (!popupOpen)
 				Widgets.applyWheel(viewRect, ref MenuHost.m_tabScroll[tabIndex], maxScroll, MenuHost.kScrollSpeed, MenuHost.mousePosition);
 
@@ -649,7 +642,6 @@ namespace Trellis
 
 			Color prevColor = Gui.color;
 
-			// a band over a see through window also hides the game so it thins faster than the window while fading
 			float fade = MenuHost.displayFade;
 
 			float bandShare = fade * fade;

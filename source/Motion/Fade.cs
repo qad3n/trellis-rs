@@ -2,10 +2,8 @@
 {
 	internal static class Fade
 	{
-		// user took it away so it is cut fast
 		internal static float cut(ref MotionValue light, bool on, bool animate) => Fade.drive(ref light, on, MotionProfile.light(animate), MotionProfile.light(animate));
 
-		// system let it go so it fades over the size of what it lit
 		internal static float release(ref MotionValue light, bool on, float extentPx, bool animate) => Fade.drive(ref light, on, MotionProfile.light(animate), MotionProfile.release(extentPx, animate));
 
 		internal static float frame(ref MotionValue light, bool on, float extentPx, bool animate)
@@ -14,7 +12,6 @@
 			return Fade.drive(ref light, on, profile, profile);
 		}
 
-		// occlusion flickers so it only dims once the change outlasts a reading fixation
 		internal static float settle(ref MotionValue light, bool on, float level, bool animate)
 		{
 			if (on)
