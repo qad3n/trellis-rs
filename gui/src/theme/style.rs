@@ -428,6 +428,7 @@ sections! {
     }
     touch: TouchStyle {
         lift: f32 = 1.0,
+        reach: f32 = 5.0,
         sink: f32 = 1.0,
         film: f32 = 0.25,
     }

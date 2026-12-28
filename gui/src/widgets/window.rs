@@ -1,3 +1,4 @@
+use super::edges::Edges;
 use super::scroll::Scroll;
 use super::{Look, glyph};
 use crate::context::{Exit, Id, Ui};
@@ -8,6 +9,7 @@ use crate::motion::Part;
 use crate::paint::{BoxMetrics, Painter};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
+use crate::theme::style::WindowStyle;
 use crate::theme::{Slot, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
@@ -18,10 +20,17 @@ struct Placement {
     m_rect: Option<Rect>,
 }
 
-// the rect moved and resized by this frame's drags and kept inside the screen
-pub(crate) fn settle(rect: Rect, moved: Vec2, grown: Vec2, least: Vec2, screen: Rect) -> Rect {
-    let size: Vec2 = (rect.size() + grown).max(least).min(screen.size());
-    Rect::fromPosSize(rect.pos() + moved, size).keptInside(&screen)
+// a resize held since its press
+#[derive(Clone, Copy, Debug, Default)]
+struct Resize {
+    m_edges: Edges,
+    m_from: Vec2,
+    m_start: Rect,
+}
+
+// never larger than the screen and always inside it
+fn settle(rect: Rect, screen: Rect) -> Rect {
+    Rect::fromPosSize(rect.pos(), rect.size().min(screen.size())).keptInside(&screen)
 }
 
 // where the close cross sits at the end of a title band
@@ -40,7 +49,7 @@ pub(crate) fn closeMark(painter: &mut Painter, theme: &Theme, band: Rect, danger
 }
 
 impl<'f> Ui<'f> {
-    // a floating window with a title band, moved by the band and resized by its corner, open false closes it,
+    // a floating window with a title band, moved by the band and resized by its sides, open false closes it,
     // and so does its cross or an escape no other widget took while it is the window in front
     pub fn window(&mut self, title: &str, open: &mut bool, add: impl FnOnce(&mut Self)) -> Response<'_, 'f> {
         let theme: Theme = *self.theme();
@@ -81,15 +90,12 @@ impl<'f> Ui<'f> {
         open: &mut bool,
         add: impl FnOnce(&mut Self),
     ) -> ItemState {
-        let skin: Style = self.theme().style;
         let theme: Theme = *self.theme();
         let screen: Rect = self.screen();
         let band: Rect = Rect::new(rect.x, rect.y, rect.w, theme.sizes.title_band);
-        let corner: f32 = theme.sizes.grip * skin.window.corner;
-        let grip: Rect = Rect::new(rect.right() - corner, rect.bottom() - corner, corner, corner);
 
         let closed: ItemState = self.interact(id.with("close"), closeRect(band), Sense::click());
-        let resize: ItemState = self.interact(id.with("grip"), grip, Sense::drag());
+        let resized: Option<Rect> = self.resizeWindow(id, rect);
         let state: ItemState = self.interact(id.with("band"), band, Sense::drag());
 
         self.m_gui.m_windows.push(id);
@@ -99,15 +105,12 @@ impl<'f> Ui<'f> {
             *open = false;
         }
 
-        if resize.m_hovered || resize.m_dragged {
-            self.setCursor(Cursor::ResizeRow);
-        }
-
-        let delta: Vec2 = self.events().delta();
-        let moved: Vec2 = if state.m_dragged { delta } else { Vec2::ZERO };
-        let grown: Vec2 = if resize.m_dragged { delta } else { Vec2::ZERO };
-        let least: Vec2 = Vec2::splat(theme.sizes.window_min);
-        let next: Rect = settle(rect, moved, grown, least, screen);
+        let moved: Vec2 = if state.m_dragged {
+            self.events().delta()
+        } else {
+            Vec2::ZERO
+        };
+        let next: Rect = settle(resized.unwrap_or(rect.translated(moved)), screen);
         self.kept::<Placement>(id).m_rect = Some(next);
 
         let danger: f32 = self.lightOf(Part::Hover, closed.m_id.with(super::lights::HOVER), closed.m_hovered);
@@ -122,6 +125,48 @@ impl<'f> Ui<'f> {
 
         self.block(next);
         state
+    }
+
+    // the rect a held side or corner drags the window to
+    fn resizeWindow(&mut self, id: Id, rect: Rect) -> Option<Rect> {
+        let theme: Theme = *self.theme();
+        let style: WindowStyle = theme.style.window;
+        let corner: f32 = theme.sizes.grip * style.corner;
+        let grip: Rect = Rect::new(rect.right() - corner, rect.bottom() - corner, corner, corner);
+        let edges: Edges = match self.events().pointer() {
+            Some(point) if grip.contains(point) => Edges { m_right: true, m_bottom: true, ..Edges::default() },
+            Some(point) if rect.contains(point) => Edges::at(rect, point, style.reach),
+            _ => Edges::default(),
+        };
+        let grab: Id = id.with("edges");
+        let held: Resize = *self.kept::<Resize>(grab);
+        if !edges.any() && !held.m_edges.any() {
+            return None;
+        }
+
+        let state: ItemState = self.interact(grab, rect, Sense::drag());
+        let point: Vec2 = self.events().pointer().unwrap_or(held.m_from);
+        let hold: Resize = match (state.m_pressed, held.m_edges.any()) {
+            (true, true) => held,
+            (true, false) => Resize { m_edges: edges, m_from: point, m_start: rect },
+            (false, _) => Resize::default(),
+        };
+        *self.kept::<Resize>(grab) = hold;
+
+        let shown: Edges = if hold.m_edges.any() {
+            hold.m_edges
+        } else {
+            edges
+        };
+        self.setCursor(if shown.m_left || shown.m_right {
+            Cursor::ResizeColumn
+        } else {
+            Cursor::ResizeRow
+        });
+
+        hold.m_edges
+            .any()
+            .then(|| hold.m_edges.resize(hold.m_start, point - hold.m_from, Vec2::splat(theme.sizes.window_min)))
     }
 
     // the window background, band with its accent rule, title, close cross and resize mark
@@ -161,11 +206,9 @@ mod tests {
     const SCREEN: Rect = Rect::new(0.0, 0.0, 40.0, 30.0);
 
     #[test]
-    fn windowsStayOnScreenAndAboveTheirLeastSize() {
-        let rect: Rect = Rect::new(5.0, 5.0, 20.0, 10.0);
-        let least: Vec2 = Vec2::splat(8.0);
-        assert_eq!(settle(rect, Vec2::new(2.0, 1.0), Vec2::ZERO, least, SCREEN), Rect::new(7.0, 6.0, 20.0, 10.0));
-        assert_eq!(settle(rect, Vec2::new(30.0, 0.0), Vec2::ZERO, least, SCREEN).x, 20.0);
-        assert_eq!(settle(rect, Vec2::ZERO, Vec2::new(-30.0, -30.0), least, SCREEN).size(), least);
+    fn windowsStayOnScreen() {
+        assert_eq!(settle(Rect::new(7.0, 6.0, 20.0, 10.0), SCREEN), Rect::new(7.0, 6.0, 20.0, 10.0));
+        assert_eq!(settle(Rect::new(35.0, 5.0, 20.0, 10.0), SCREEN).x, 20.0);
+        assert_eq!(settle(Rect::new(5.0, 5.0, 90.0, 90.0), SCREEN), SCREEN);
     }
 }

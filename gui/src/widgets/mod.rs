@@ -57,6 +57,7 @@ mod check;
 mod chips;
 mod chord;
 mod color;
+pub(crate) mod edges;
 mod dropdown;
 mod empty;
 mod entry;

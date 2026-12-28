@@ -1,6 +1,6 @@
 use super::Menu;
 use super::backdrop::Backdrop;
-use super::geometry::{Edges, clamped, least, rescaled, snapped};
+use super::geometry::{clamped, least, rescaled, snapped};
 use crate::context::{Id, Ui};
 use crate::host::PointerButton;
 use crate::input::Button;
@@ -11,16 +11,10 @@ use crate::response::{ItemState, Sense};
 use crate::text::{Face, TextStyle};
 use crate::theme::style::MenuStyle;
 use crate::theme::{Slot, Style, Theme};
+use crate::widgets::edges::{Edges, drawEdges};
 use crate::widgets::titleBand;
 use trellis_core::Vec2;
-use trellis_core::math::easing::smoothStep;
-use trellis_core::math::{Color, Rect};
-
-mod layout {
-    pub mod edge {
-        pub const SLICES: usize = 12;
-    }
-}
+use trellis_core::math::Rect;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Grab {
@@ -82,7 +76,7 @@ impl Frame {
         let resized: bool = self.resizing();
         let reach: Rect = self.m_rect.inset(-skin.menu.reach);
         let over: Option<Vec2> = ui.events().pointer().filter(|point| ui.reaches(reach, *point));
-        let edges: Edges = over.map_or(Edges::default(), |point| Edges::at(self.m_rect, point, &skin));
+        let edges: Edges = over.map_or(Edges::default(), |point| Edges::at(self.m_rect, point, skin.menu.reach));
         let band: Rect = Rect::new(
             self.m_rect.x + skin.menu.title_pad,
             self.m_rect.y,
@@ -193,57 +187,5 @@ impl Menu {
         self.m_frame.draw(ui, self.m_backdrop.as_ref());
 
         self.m_frame.caption(ui, &self.m_title, &self.m_meta);
-    }
-}
-
-fn drawEdges(painter: &mut Painter, rect: Rect, edges: Edges, color: Color, skin: &Style) {
-    if color.m_a <= 0.0 {
-        return;
-    }
-
-    let thick: f32 = skin.menu.edge;
-    let left: f32 = if edges.m_left { thick } else { 0.0 };
-    let right: f32 = if edges.m_right { thick } else { 0.0 };
-    let across: f32 = rect.w - left - right;
-    let sides: [(bool, Rect); 4] = [
-        (edges.m_left, Rect::new(rect.x, rect.y, thick, rect.h)),
-        (edges.m_right, Rect::new(rect.right() - thick, rect.y, thick, rect.h)),
-        (edges.m_top, Rect::new(rect.x + left, rect.y, across, thick)),
-        (edges.m_bottom, Rect::new(rect.x + left, rect.bottom() - thick, across, thick)),
-    ];
-    for (_, side) in sides.into_iter().filter(|(lit, _)| *lit) {
-        drawEdge(painter, side, color, skin);
-    }
-}
-
-// line thinning out at both ends
-fn drawEdge(painter: &mut Painter, side: Rect, color: Color, skin: &Style) {
-    let upright: bool = side.h > side.w;
-    let long: f32 = side.w.max(side.h);
-    let cap: f32 = skin.menu.edge_taper.min(long * 0.5);
-    let part = |from: f32, length: f32| {
-        if upright {
-            Rect::new(side.x, side.y + from, side.w, length)
-        } else {
-            Rect::new(side.x + from, side.y, length, side.h)
-        }
-    };
-    let blend = |from: f32, to: f32| {
-        let (from, to): (Color, Color) = (color.faded(from), color.faded(to));
-        if upright {
-            [from, from, to, to]
-        } else {
-            [from, to, to, from]
-        }
-    };
-    painter.rect(part(cap, long - cap * 2.0), color);
-
-    let step: f32 = cap / layout::edge::SLICES as f32;
-    for index in 0..layout::edge::SLICES {
-        let share = |place: usize| smoothStep(place as f32 / layout::edge::SLICES as f32);
-        let (thin, thick): (f32, f32) = (share(index), share(index + 1));
-        let away: f32 = step * index as f32;
-        painter.gradient(part(away, step), blend(thin, thick));
-        painter.gradient(part(long - away - step, step), blend(thick, thin));
     }
 }

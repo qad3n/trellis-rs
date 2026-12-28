@@ -35,51 +35,6 @@ impl Layout {
     }
 }
 
-// window sides under pointer
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Edges {
-    pub(crate) m_left: bool,
-    pub(crate) m_right: bool,
-    pub(crate) m_top: bool,
-    pub(crate) m_bottom: bool,
-}
-
-impl Edges {
-    pub(crate) fn at(rect: Rect, point: Vec2, skin: &Style) -> Self {
-        if !rect.inset(-skin.menu.reach).contains(point) || rect.inset(skin.menu.reach).contains(point) {
-            return Self::default();
-        }
-
-        Self {
-            m_left: point.x < rect.x + skin.menu.reach,
-            m_right: point.x > rect.right() - skin.menu.reach,
-            m_top: point.y < rect.y + skin.menu.reach,
-            m_bottom: point.y > rect.bottom() - skin.menu.reach,
-        }
-    }
-
-    pub(crate) fn any(self) -> bool { self != Self::default() }
-
-    // opposite sides stay in place
-    pub(crate) fn resize(self, start: Rect, delta: Vec2, least: Vec2) -> Rect {
-        let (x, w): (f32, f32) = side(start.x, start.w, delta.x, least.x, [self.m_left, self.m_right]);
-        let (y, h): (f32, f32) = side(start.y, start.h, delta.y, least.y, [self.m_top, self.m_bottom]);
-        Rect::new(x, y, w, h)
-    }
-}
-
-fn side(start: f32, size: f32, delta: f32, least: f32, held: [bool; 2]) -> (f32, f32) {
-    match held {
-        [true, _] => {
-            let grown: f32 = (size - delta).max(least);
-            (start + size - grown, grown)
-        }
-
-        [false, true] => (start, (size + delta).max(least)),
-        [false, false] => (start, size),
-    }
-}
-
 pub(crate) fn least(screen: Vec2, skin: &Style) -> Vec2 { Vec2::new(skin.menu.width, skin.menu.height).min(screen) }
 
 pub(crate) fn clamped(rect: Rect, screen: Vec2, skin: &Style) -> Rect {
@@ -108,30 +63,6 @@ mod tests {
 
     const RECT: Rect = Rect::new(100.0, 100.0, 900.0, 800.0);
     const SCREEN: Vec2 = Vec2::new(1920.0, 1080.0);
-
-    #[test]
-    fn edgesReachTenPixelsBothWays() {
-        let left: Edges = Edges { m_left: true, ..Edges::default() };
-        assert_eq!(Edges::at(RECT, Vec2::new(91.0, 400.0), &Style::default()), left);
-        assert_eq!(Edges::at(RECT, Vec2::new(109.0, 400.0), &Style::default()), left);
-
-        assert!(!Edges::at(RECT, Vec2::new(111.0, 400.0), &Style::default()).any());
-        assert!(!Edges::at(RECT, Vec2::new(89.0, 400.0), &Style::default()).any());
-
-        let corner: Edges = Edges { m_right: true, m_bottom: true, ..Edges::default() };
-        assert_eq!(Edges::at(RECT, Vec2::new(995.0, 895.0), &Style::default()), corner);
-    }
-
-    #[test]
-    fn resizingKeepsTheSideAcross() {
-        let least: Vec2 = Vec2::new(850.0, 750.0);
-        let left: Edges = Edges { m_left: true, m_top: true, ..Edges::default() };
-        assert_eq!(left.resize(RECT, Vec2::new(-20.0, 10.0), least), Rect::new(80.0, 110.0, 920.0, 790.0));
-        assert_eq!(left.resize(RECT, Vec2::new(200.0, 200.0), least), Rect::new(150.0, 150.0, 850.0, 750.0));
-
-        let right: Edges = Edges { m_right: true, ..Edges::default() };
-        assert_eq!(right.resize(RECT, Vec2::new(-200.0, 50.0), least), Rect::new(100.0, 100.0, 850.0, 800.0));
-    }
 
     #[test]
     fn theBandStaysReachable() {
