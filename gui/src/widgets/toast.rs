@@ -3,7 +3,7 @@ use crate::motion::{Part, Profile};
 use crate::paint::{BoxMetrics, Layer, Painter};
 use crate::response::{ItemState, Sense};
 use crate::text::{Face, TextStyle};
-use crate::theme::{Slot, Theme};
+use crate::theme::{Slot, Style, Theme};
 use std::collections::VecDeque;
 use std::time::Duration;
 use trellis_core::Vec2;
@@ -11,17 +11,6 @@ use trellis_core::math::easing::cubicFalloff;
 use trellis_core::math::{Color, Rect, lerp, spring};
 
 mod card {
-    pub const MARGIN: f32 = 16.0;
-    pub const GAP: f32 = 6.0;
-    pub const PAD_X: f32 = 12.0;
-    pub const PAD_Y: f32 = 10.0;
-    pub const BAR: f32 = 3.0;
-    pub const HEADER_GAP: f32 = 3.0;
-    pub const CLEARANCE: f32 = 24.0;
-    pub const WASH: f32 = 0.28;
-    pub const SHADOW: f32 = 0.85;
-    pub const PLUCK: f32 = 0.9;
-    pub const HALO: f32 = 0.4;
     pub const SLICES: usize = 12;
 }
 
@@ -179,22 +168,23 @@ struct Card {
 
 // draws notices newest first from the top right corner, each slides in from the side and back out
 pub(crate) fn drawToasts(ui: &mut Ui<'_>) {
+    let skin: Style = ui.theme().style;
     if ui.m_gui.m_toasts.m_live.is_empty() && ui.m_gui.m_toasts.m_waiting.is_empty() {
         return;
     }
 
     let now: f64 = ui.time();
     let screen: Rect = ui.screen();
-    let width: f32 = ui.theme().sizes.toast_width.min(screen.w - card::MARGIN * 2.0);
-    let travel: f32 = width + card::MARGIN + card::CLEARANCE;
-    let last: f32 = ui.m_gui.m_toasts.m_extent.max(spring::extent(width, card::PAD_Y * 2.0));
+    let width: f32 = ui.theme().sizes.toast_width.min(screen.w - skin.toast.margin * 2.0);
+    let travel: f32 = width + skin.toast.margin + skin.toast.clearance;
+    let last: f32 = ui.m_gui.m_toasts.m_extent.max(spring::extent(width, skin.toast.pad_y * 2.0));
     let body: Profile = ui.clock().body(last, travel);
     let floor: f32 = spring::settleSeconds(body.m_omega, body.m_damping) + queue::READ;
     let life: f32 = ui.theme().motion.toast;
     ui.m_gui.m_toasts.drain(now, life, floor);
 
     let previous: Layer = ui.m_gui.m_painter.setLayer(Layer::Tooltips);
-    let mut top: f32 = screen.y + card::MARGIN;
+    let mut top: f32 = screen.y + skin.toast.margin;
     let waiting: bool = !ui.m_gui.m_toasts.m_waiting.is_empty();
     let mut toasts: Vec<Toast> = std::mem::take(&mut ui.m_gui.m_toasts.m_live);
     let mut gone: Vec<u64> = Vec::new();
@@ -231,7 +221,7 @@ pub(crate) fn drawToasts(ui: &mut Ui<'_>) {
             place.sample(clock)
         });
         let height: f32 = shown.m_rect.h;
-        shown.m_rect = Rect::new(screen.right() - card::MARGIN - width + slide * travel, y, width, height);
+        shown.m_rect = Rect::new(screen.right() - skin.toast.margin - width + slide * travel, y, width, height);
 
         let state: ItemState = ui.interact(id, shown.m_rect, Sense::click());
         if state.m_clicked {
@@ -247,7 +237,7 @@ pub(crate) fn drawToasts(ui: &mut Ui<'_>) {
         ui.surface(id, ui.exit(Part::Toasts, Exit::Cut), |ui| ui.faded(light, |ui| paint(ui, toast, &shown, glow)));
         ui.block(shown.m_rect);
 
-        top += height + card::GAP;
+        top += height + skin.toast.gap;
     }
 
     toasts.retain(|toast| !gone.contains(&toast.m_serial));
@@ -258,6 +248,7 @@ pub(crate) fn drawToasts(ui: &mut Ui<'_>) {
 }
 
 fn measure(ui: &mut Ui<'_>, toast: &Toast, width: f32) -> Card {
+    let skin: Style = ui.theme().style;
     let text: String = if toast.m_count > 1 {
         format!("{} (x{})", toast.m_text, toast.m_count)
     } else {
@@ -265,21 +256,22 @@ fn measure(ui: &mut Ui<'_>, toast: &Toast, width: f32) -> Card {
     };
     let header: Vec2 = ui.measure(TextStyle::CompactStrong, toast.m_level.tag());
     let size: f32 = ui.theme().fonts.compact;
-    let body: Vec2 = ui.fonts().measureWrapped(Face::Sans, size, &text, wrap(width));
-    let height: f32 = card::PAD_Y * 2.0 + header.y + card::HEADER_GAP + body.y;
+    let body: Vec2 = ui.fonts().measureWrapped(Face::Sans, size, &text, wrap(width, &skin));
+    let height: f32 = skin.toast.pad_y * 2.0 + header.y + skin.toast.header_gap + body.y;
     Card { m_rect: Rect::new(0.0, 0.0, width, height), m_header: header, m_text: text }
 }
 
-fn wrap(width: f32) -> f32 { width - card::PAD_X * 2.0 - card::BAR }
+fn wrap(width: f32, skin: &Style) -> f32 { width - skin.toast.pad_x * 2.0 - skin.toast.bar }
 
 fn paint(ui: &mut Ui<'_>, toast: &Toast, shown: &Card, glow: f32) {
+    let skin: Style = ui.theme().style;
     let theme: Theme = *ui.theme();
     let rect: Rect = shown.m_rect;
     let (radius, border): (f32, f32) = (theme.rounding.popup, theme.sizes.border);
     let accent: Color = theme.palette.get(toast.m_level.slot());
     let inner: Rect = rect.inset(border);
     let size: f32 = theme.fonts.compact;
-    let shadow: Color = Color::BLACK.withAlpha(card::SHADOW);
+    let shadow: Color = Color::BLACK.withAlpha(skin.toast.shadow);
     let ink: Color = theme.palette.get(Slot::Text);
     let body: Color = if toast.m_level == Level::Error || toast.m_level == Level::Warning {
         accent
@@ -291,25 +283,25 @@ fn paint(ui: &mut Ui<'_>, toast: &Toast, shown: &Card, glow: f32) {
     let metrics: BoxMetrics = painter.metrics(rect, radius, border);
 
     painter.framed(rect, radius, border, theme.palette.get(Slot::Window), theme.palette.get(Slot::Border));
-    painter.halo(rect, radius, border, accent.withAlpha(card::HALO * glow));
-    painter.border(rect, radius, border, accent.withAlpha(card::PLUCK * glow));
+    painter.halo(rect, radius, border, accent.withAlpha(skin.toast.halo * glow));
+    painter.border(rect, radius, border, accent.withAlpha(skin.toast.pluck * glow));
 
     // a wash of the level's colour falling off to the right
-    let washed: Rect = Rect::new(inner.x + card::BAR, inner.y, inner.w - card::BAR, inner.h);
+    let washed: Rect = Rect::new(inner.x + skin.toast.bar, inner.y, inner.w - skin.toast.bar, inner.h);
     let slice: f32 = washed.w / card::SLICES as f32;
     for index in 0..card::SLICES {
-        let near = |step: usize| accent.withAlpha(card::WASH * cubicFalloff(step as f32 / card::SLICES as f32));
+        let near = |step: usize| accent.withAlpha(skin.toast.wash * cubicFalloff(step as f32 / card::SLICES as f32));
         let (from, to): (Color, Color) = (near(index), near(index + 1));
         let part: Rect = Rect::new(washed.x + slice * index as f32, washed.y, slice, washed.h);
         painter.gradient(part, [from, to, to, from]);
     }
-    painter.part(&metrics, Rect::new(inner.x, inner.y, card::BAR, inner.h), accent);
+    painter.part(&metrics, Rect::new(inner.x, inner.y, skin.toast.bar, inner.h), accent);
 
-    let at: Vec2 = Vec2::new(washed.x + card::PAD_X, rect.y + card::PAD_Y - super::touch::LIFT);
+    let at: Vec2 = Vec2::new(washed.x + skin.toast.pad_x, rect.y + skin.toast.pad_y - skin.touch.lift);
     painter.textShadowed(at, Face::Bold, size, toast.m_level.tag(), ink, shadow);
 
-    let line: Vec2 = Vec2::new(at.x, at.y + shown.m_header.y + card::HEADER_GAP);
-    let room: f32 = wrap(rect.w);
+    let line: Vec2 = Vec2::new(at.x, at.y + shown.m_header.y + skin.toast.header_gap);
+    let room: f32 = wrap(rect.w, &skin);
     painter.textWrapped(line + painter.shadowOffset(), Face::Sans, size, room, &shown.m_text, shadow);
     painter.textWrapped(line, Face::Sans, size, room, &shown.m_text, body);
 }

@@ -3,32 +3,9 @@ use crate::context::{Id, Ui};
 use crate::headless::Role;
 use crate::layout::Align;
 use crate::response::{ItemState, Response, Sense};
-use crate::theme::{Slot, Theme};
-use layout::{HEADER, chip};
+use crate::theme::{Slot, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
-
-mod layout {
-    use crate::text::TextStyle;
-
-    pub const HEADER: TextStyle = TextStyle::Heading;
-
-    pub mod chip {
-        use super::TextStyle;
-
-        pub const TEXT: TextStyle = TextStyle::SmallStrong;
-        pub const HEIGHT: f32 = 18.0;
-        pub const PAD: f32 = 14.0;
-        pub const GAP: f32 = 6.0;
-        pub const LINE: f32 = 4.0;
-        pub const REMOVE: f32 = 14.0;
-        // shares of the chip colour
-        pub const SHADE: f32 = 0.62;
-        pub const EDGE: f32 = 0.0;
-        pub const BORDER: f32 = 0.55;
-        pub const LIFT: f32 = 0.3;
-    }
-}
 
 const MARK: &str = "x";
 // the highest count a tag shows
@@ -63,17 +40,17 @@ impl Tag {
 }
 
 // where boxes of these widths sit in lines no wider than the room
-fn flow(widths: &[f32], room: f32) -> Vec<Vec2> {
+fn flow(widths: &[f32], room: f32, skin: &Style) -> Vec<Vec2> {
     let mut at: Vec2 = Vec2::ZERO;
     widths
         .iter()
         .map(|width| {
             if at.x > 0.0 && at.x + width > room {
-                at = Vec2::new(0.0, at.y + chip::HEIGHT + chip::LINE);
+                at = Vec2::new(0.0, at.y + skin.chip.height + skin.chip.line);
             }
             let spot: Vec2 = at;
 
-            at.x += width + chip::GAP;
+            at.x += width + skin.chip.gap;
             spot
         })
         .collect()
@@ -82,22 +59,24 @@ fn flow(widths: &[f32], room: f32) -> Vec<Vec2> {
 impl<'f> Ui<'f> {
     // chips that wrap onto lines, returns the one a click asked to remove
     pub fn chipFlow(&mut self, labels: &[impl AsRef<str>], color: Color, tip: Option<&str>) -> Option<usize> {
+        let skin: Style = self.theme().style;
         if labels.is_empty() {
             return None;
         }
 
         let room: f32 = self.available().w;
         let widths: Vec<f32> =
-            labels.iter().map(|label| (self.tagWidth(label.as_ref()) + chip::REMOVE).min(room)).collect();
-        let spots: Vec<Vec2> = flow(&widths, room);
-        let height: f32 = spots.last().map_or(0.0, |spot| spot.y) + chip::HEIGHT;
+            labels.iter().map(|label| (self.tagWidth(label.as_ref()) + skin.chip.remove).min(room)).collect();
+        let spots: Vec<Vec2> = flow(&widths, room, &skin);
+        let height: f32 = spots.last().map_or(0.0, |spot| spot.y) + skin.chip.height;
         let area: Rect = self.place(Vec2::new(room, height));
         let mut clicked: Option<usize> = None;
         self.together(|ui| {
             for (index, label) in labels.iter().enumerate() {
                 let text: &str = label.as_ref();
                 let id: Id = ui.makeId(("chip", text));
-                let rect: Rect = Rect::fromPosSize(area.pos() + spots[index], Vec2::new(widths[index], chip::HEIGHT));
+                let rect: Rect =
+                    Rect::fromPosSize(area.pos() + spots[index], Vec2::new(widths[index], skin.chip.height));
                 let state: ItemState = ui.interact(id, rect, Sense::click().focusable());
                 let response: Response<'_, '_> =
                     ui.add(state, Look::Chip(Chip { m_text: text.to_string(), m_color: color }));
@@ -115,40 +94,46 @@ impl<'f> Ui<'f> {
 
     // a line of tags from the left or the right
     pub fn tagRow(&mut self, tags: &[Tag], align: Align) {
-        let widths: f32 = tags.iter().map(|tag| self.tagWidth(&tag.m_text) + chip::GAP).sum();
-        let width: f32 = (widths - chip::GAP).max(0.0);
-        let area: Rect = self.place(Vec2::new(width, chip::HEIGHT));
+        let skin: Style = self.theme().style;
+        let widths: f32 = tags.iter().map(|tag| self.tagWidth(&tag.m_text) + skin.chip.gap).sum();
+        let width: f32 = (widths - skin.chip.gap).max(0.0);
+        let area: Rect = self.place(Vec2::new(width, skin.chip.height));
         let left: f32 = area.x + crate::layout::aligned(align, area.w, width);
         self.tagsEnding(left + width, area.y, tags);
     }
 
     // a heading with its tags at the right end
     pub fn tagHeader(&mut self, title: &str, tags: &[Tag]) -> Response<'_, 'f> {
+        let skin: Style = self.theme().style;
         let id: Id = self.makeId(("tagged", title));
         let width: f32 = self.available().w;
         let height: f32 = self.theme().sizes.entry;
         let rect: Rect = self.place(Vec2::new(width, height));
-        let free: f32 = self.tagsEnding(rect.right(), rect.y + (rect.h - chip::HEIGHT) * 0.5, tags);
+        let free: f32 = self.tagsEnding(rect.right(), rect.y + (rect.h - skin.chip.height) * 0.5, tags);
         let ink: Color = self.color(Slot::Text);
         let room: Rect = Rect::new(rect.x, rect.y, free - rect.x, rect.h);
-        self.caption(room, title, HEADER, Align::Start, ink);
+        self.caption(room, title, skin.chip.title, Align::Start, ink);
 
         let state: ItemState = self.interact(id, rect, Sense::hover());
         self.add(state, Look::None).said(Role::Header, title, "")
     }
 
-    pub(crate) fn tagWidth(&mut self, text: &str) -> f32 { self.measure(chip::TEXT, text).x + chip::PAD }
+    pub(crate) fn tagWidth(&mut self, text: &str) -> f32 {
+        let skin: Style = self.theme().style;
+        self.measure(skin.chip.text, text).x + skin.chip.pad
+    }
 
     // paints tags that end at the right edge, returns where the room left of them ends
     pub(crate) fn tagsEnding(&mut self, right: f32, top: f32, tags: &[Tag]) -> f32 {
+        let skin: Style = self.theme().style;
         let ink: Color = self.color(Slot::Text);
         let mut right: f32 = right;
         for (index, tag) in tags.iter().enumerate().rev() {
             let width: f32 = self.tagWidth(&tag.m_text);
-            let rect: Rect = Rect::new(right - width, top, width, chip::HEIGHT);
+            let rect: Rect = Rect::new(right - width, top, width, skin.chip.height);
             fill(self, rect, tag.m_color);
 
-            self.caption(rect, &tag.m_text, chip::TEXT, Align::Center, ink);
+            self.caption(rect, &tag.m_text, skin.chip.text, Align::Center, ink);
 
             if self.recording() {
                 let id: Id = self.makeId(("tag", index));
@@ -156,35 +141,37 @@ impl<'f> Ui<'f> {
                 self.note(&state, Role::Badge, &tag.m_text, false, None);
             }
 
-            right -= width + chip::GAP;
+            right -= width + skin.chip.gap;
         }
         right
     }
 }
 
 fn fill(ui: &mut Ui<'_>, rect: Rect, color: Color) {
+    let skin: Style = ui.theme().style;
     let theme: Theme = *ui.theme();
     super::frame(
         ui.painter(),
         &theme,
         rect,
-        color.scaled(chip::SHADE),
-        color.scaled(chip::EDGE).withAlpha(chip::BORDER),
+        color.scaled(skin.chip.shade),
+        color.scaled(skin.chip.edge).withAlpha(skin.chip.border),
     );
 }
 
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, chip: &Chip) {
+    let skin: Style = ui.theme().style;
     let rect: Rect = item.m_state.m_rect;
     let ink: Color = ui.color(Slot::Text);
     let hover: f32 = super::hovered(ui, &item.m_state);
-    fill(ui, rect, chip.m_color.lerp(ink, chip::LIFT * hover));
+    fill(ui, rect, chip.m_color.lerp(ink, skin.chip.lift * hover));
 
-    let split: f32 = rect.w - chip::REMOVE;
+    let split: f32 = rect.w - skin.chip.remove;
     let text: Rect = Rect::new(rect.x, rect.y, split, rect.h);
-    let mark: Rect = Rect::new(text.right(), rect.y, chip::REMOVE, rect.h);
+    let mark: Rect = Rect::new(text.right(), rect.y, skin.chip.remove, rect.h);
 
-    ui.caption(text, &chip.m_text, chip::TEXT, Align::Center, ink);
-    ui.caption(mark, MARK, chip::TEXT, Align::Start, ink);
+    ui.caption(text, &chip.m_text, skin.chip.text, Align::Center, ink);
+    ui.caption(mark, MARK, skin.chip.text, Align::Start, ink);
 
     super::focusRing(ui, &item.m_state);
 }
@@ -195,9 +182,9 @@ mod tests {
 
     #[test]
     fn chipsMoveToTheNextLineOnceTheyRunPastTheRoom() {
-        let spots: Vec<Vec2> = flow(&[40.0, 40.0, 40.0], 90.0);
+        let spots: Vec<Vec2> = flow(&[40.0, 40.0, 40.0], 90.0, &Style::default());
         assert_eq!(spots, vec![Vec2::ZERO, Vec2::new(46.0, 0.0), Vec2::new(0.0, 22.0)]);
-        assert_eq!(flow(&[200.0], 90.0), vec![Vec2::ZERO]);
+        assert_eq!(flow(&[200.0], 90.0, &Style::default()), vec![Vec2::ZERO]);
     }
 
     #[test]

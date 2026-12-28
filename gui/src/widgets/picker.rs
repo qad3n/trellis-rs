@@ -7,39 +7,12 @@ use crate::layout::Align;
 use crate::paint::{Painter, grid};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::{CharFilter, EditResult, TextStyle};
-use crate::theme::{Slot, Theme};
+use crate::theme::style::PickerStyle;
+use crate::theme::{Slot, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::easing::rainbowHue;
 use trellis_core::math::{Color, Rect, inverseLerp, lerp};
 use trellis_render::{PixelCanvas, Sprite};
-
-mod layout {
-    pub const PAD: f32 = 12.0;
-    pub const SQUARE: f32 = 120.0;
-    pub const BAR: f32 = 14.0;
-    pub const PREVIEW: f32 = 40.0;
-    pub const PREVIEW_GAP: f32 = 14.0;
-    pub const GAP: f32 = 8.0;
-    pub const HEX: f32 = 20.0;
-    pub const RAINBOW: f32 = 22.0;
-    pub const CHECK: f32 = 16.0;
-    pub const SPEED: f32 = 18.0;
-    pub const SPEED_GAP: f32 = 6.0;
-    pub const SPEED_LABEL: f32 = 56.0;
-    pub const SPEED_VALUE: f32 = 48.0;
-    pub const TRACK_GAP: f32 = 4.0;
-    pub const INNER: f32 = SQUARE + GAP + BAR + PREVIEW_GAP + PREVIEW;
-    pub const WIDTH: f32 = INNER + PAD * 2.0;
-}
-
-mod cross {
-    pub const CORE: f32 = 1.0;
-    pub const CORE_ARM: f32 = 4.0;
-    pub const HALO_ARM: f32 = 5.0;
-    pub const BAR: f32 = 2.0;
-    // how far a bar cursor stays from the ends
-    pub const INSET: f32 = 2.0;
-}
 
 mod checker {
     pub const SIDE: i32 = 64;
@@ -101,6 +74,14 @@ struct Picking {
     m_entered: bool,
 }
 
+// the width of the parts side by side
+fn inner(skin: &Style) -> f32 {
+    let look: &PickerStyle = &skin.picker;
+    look.square + look.gap + look.bar + look.preview_gap + look.preview
+}
+
+fn width(skin: &Style) -> f32 { inner(skin) + skin.picker.pad * 2.0 }
+
 // where each part of the open picker sits
 #[derive(Clone, Copy, Debug)]
 struct Parts {
@@ -115,46 +96,46 @@ struct Parts {
 }
 
 impl Parts {
-    fn new(popup: Rect) -> Self {
-        let left: f32 = popup.x + layout::PAD;
-        let square: Rect = Rect::new(left, popup.y + layout::PAD, layout::SQUARE, layout::SQUARE);
-        let hue: Rect = Rect::new(square.right() + layout::GAP, square.y, layout::BAR, square.h);
-        let line = |top: f32, height: f32| Rect::new(left, top, layout::INNER, height);
-        let alpha: Rect = line(square.bottom() + layout::GAP, layout::BAR);
-        let hex: Rect = line(alpha.bottom() + layout::GAP, layout::HEX);
-        let rainbow: Rect = line(hex.bottom() + layout::GAP, layout::RAINBOW);
+    fn new(popup: Rect, skin: &Style) -> Self {
+        let left: f32 = popup.x + skin.picker.pad;
+        let square: Rect = Rect::new(left, popup.y + skin.picker.pad, skin.picker.square, skin.picker.square);
+        let hue: Rect = Rect::new(square.right() + skin.picker.gap, square.y, skin.picker.bar, square.h);
+        let line = |top: f32, height: f32| Rect::new(left, top, inner(skin), height);
+        let alpha: Rect = line(square.bottom() + skin.picker.gap, skin.picker.bar);
+        let hex: Rect = line(alpha.bottom() + skin.picker.gap, skin.picker.hex);
+        let rainbow: Rect = line(hex.bottom() + skin.picker.gap, skin.picker.rainbow);
         Self {
             m_popup: popup,
             m_square: square,
             m_hue: hue,
             m_alpha: alpha,
-            m_preview: Rect::new(hue.right() + layout::PREVIEW_GAP, square.y, layout::PREVIEW, square.h),
+            m_preview: Rect::new(hue.right() + skin.picker.preview_gap, square.y, skin.picker.preview, square.h),
             m_hex: hex,
             m_rainbow: rainbow,
-            m_speed: line(rainbow.bottom() + layout::SPEED_GAP, layout::SPEED),
+            m_speed: line(rainbow.bottom() + skin.picker.speed_gap, skin.picker.speed),
         }
     }
 
     // height with the rainbow rows that show
-    fn height(rainbow: Option<Rainbow>) -> f32 {
-        let parts: Self = Self::new(Rect::new(0.0, 0.0, layout::WIDTH, 0.0));
+    fn height(rainbow: Option<Rainbow>, skin: &Style) -> f32 {
+        let parts: Self = Self::new(Rect::new(0.0, 0.0, width(skin), 0.0), skin);
         let last: Rect = match rainbow {
             Some(Rainbow { m_on: true, .. }) => parts.m_speed,
             Some(_) => parts.m_rainbow,
             None => parts.m_hex,
         };
-        last.bottom() + layout::PAD
+        last.bottom() + skin.picker.pad
     }
 
-    fn check(&self) -> Rect {
+    fn check(&self, skin: &Style) -> Rect {
         let row: Rect = self.m_rainbow;
-        Rect::new(row.x, row.y + (row.h - layout::CHECK) * 0.5, layout::CHECK, layout::CHECK)
+        Rect::new(row.x, row.y + (row.h - skin.picker.check) * 0.5, skin.picker.check, skin.picker.check)
     }
 
-    fn track(&self) -> Rect {
+    fn track(&self, skin: &Style) -> Rect {
         let row: Rect = self.m_speed;
-        let left: f32 = row.x + layout::SPEED_LABEL;
-        let width: f32 = row.right() - layout::SPEED_VALUE - left - layout::TRACK_GAP;
+        let left: f32 = row.x + skin.picker.speed_label;
+        let width: f32 = row.right() - skin.picker.speed_value - left - skin.picker.track_gap;
         Rect::new(left, row.y, width, row.h)
     }
 }
@@ -204,8 +185,9 @@ impl<'f> Ui<'f> {
     }
 
     fn pick(&mut self, color: &mut Color, mut rainbow: Option<&mut Rainbow>) -> Response<'_, 'f> {
+        let skin: Style = self.theme().style;
         let id: Id = self.makeId("color");
-        let side: Vec2 = Vec2::splat(super::color::SWATCH);
+        let side: Vec2 = Vec2::splat(skin.swatch.size);
         let rect: Rect = Rect::fromPosSize(self.place(side).pos(), side);
         let mut state: ItemState = self.interact(id, rect, Sense::click().focusable());
         if state.m_clicked {
@@ -216,9 +198,8 @@ impl<'f> Ui<'f> {
         }
 
         let before: (Color, Option<Rainbow>) = (*color, rainbow.as_deref().copied());
-        popup::show(self, id, rect, Side::Beside, layout::WIDTH, |ui| {
-            ui.colorEditor(id, color, rainbow.as_deref_mut())
-        });
+
+        popup::show(self, id, rect, Side::Beside, width(&skin), |ui| ui.colorEditor(id, color, rainbow.as_deref_mut()));
 
         let after: (Color, Option<Rainbow>) = (*color, rainbow.as_deref().copied());
         state.m_changed = after != before;
@@ -228,11 +209,12 @@ impl<'f> Ui<'f> {
     }
 
     fn colorEditor(&mut self, id: Id, color: &mut Color, rainbow: Option<&mut Rainbow>) {
+        let skin: Style = self.theme().style;
         let theme: Theme = *self.theme();
         let edge: Vec2 = Vec2::new(theme.sizes.border, theme.sizes.border.max(theme.rounding.popup));
-        let size: Vec2 = Vec2::new(layout::WIDTH, Parts::height(rainbow.as_deref().copied()));
+        let size: Vec2 = Vec2::new(width(&skin), Parts::height(rainbow.as_deref().copied(), &skin));
         let area: Rect = self.place(size - edge * 2.0);
-        let parts: Parts = Parts::new(Rect::fromPosSize(area.pos() - edge, size));
+        let parts: Parts = Parts::new(Rect::fromPosSize(area.pos() - edge, size), &skin);
 
         self.readColor(id, *color);
 
@@ -284,8 +266,9 @@ impl<'f> Ui<'f> {
     }
 
     fn hexField(&mut self, id: Id, row: Rect, color: &mut Color) {
+        let skin: Style = self.theme().style;
         let ink: Color = self.color(Slot::Text);
-        self.caption(Rect::new(row.x, row.y, layout::BAR, row.h), "#", TextStyle::Body, Align::Start, ink);
+        self.caption(Rect::new(row.x, row.y, skin.picker.bar, row.h), "#", TextStyle::Body, Align::Start, ink);
 
         let field: Id = id.with("hex");
         let focused: bool = self.focused() == Some(field);
@@ -295,7 +278,7 @@ impl<'f> Ui<'f> {
         }
 
         let spec: Spec = Spec::line(CharFilter::Hex);
-        let rect: Rect = Rect::new(row.x + layout::BAR, row.y, row.w - layout::BAR, row.h);
+        let rect: Rect = Rect::new(row.x + skin.picker.bar, row.y, row.w - skin.picker.bar, row.h);
         let (state, result): (ItemState, EditResult) = field::edit(self, field, rect, &mut text, spec);
 
         text = cleaned(&text);
@@ -312,9 +295,10 @@ impl<'f> Ui<'f> {
 
     // true while a hand holds the speed track
     fn rainbowRows(&mut self, id: Id, parts: &Parts, rainbow: &mut Rainbow) -> bool {
+        let skin: Style = self.theme().style;
         let theme: Theme = *self.theme();
         let ink: Color = theme.palette.get(Slot::Text);
-        let square: Rect = parts.check();
+        let square: Rect = parts.check(&skin);
         let row: Rect = parts.m_rainbow;
         let over: bool = self.interact(id.with("rainbow row"), row, Sense::hover()).m_hovered;
         let state: ItemState = self.interact(id.with("rainbow"), square, Sense::click().focusable());
@@ -325,7 +309,7 @@ impl<'f> Ui<'f> {
         let body: crate::theme::Paint = check::body(self, state.m_id, rainbow.m_on, over || state.m_hovered);
         super::frame(self.painter(), &theme, square, body.m_fill, body.m_border);
 
-        let left: f32 = square.right() + layout::GAP;
+        let left: f32 = square.right() + skin.picker.gap;
         let label: Rect = Rect::new(left, row.y, row.right() - left, row.h);
         self.caption(label, "Rainbow", TextStyle::Strong, Align::Start, ink);
 
@@ -338,11 +322,12 @@ impl<'f> Ui<'f> {
     }
 
     fn speedRow(&mut self, id: Id, parts: &Parts, speed: &mut f32) -> bool {
+        let skin: Style = self.theme().style;
         let row: Rect = parts.m_speed;
-        let bar: Rect = parts.track();
+        let bar: Rect = parts.track(&skin);
         let bounds: Bounds = Bounds::new(&(Rainbow::SPEED_MIN..=Rainbow::SPEED_MAX), SPEED_STEP);
         let ink: Color = self.color(Slot::Text);
-        let label: Rect = Rect::new(row.x, row.y, layout::SPEED_LABEL, row.h);
+        let label: Rect = Rect::new(row.x, row.y, skin.picker.speed_label, row.h);
         let caption: ItemState = self.interact(id.with("label"), label, Sense::click());
         if caption.m_doubleClicked {
             number::startEdit(self, id, &speed.to_string());
@@ -372,7 +357,7 @@ impl<'f> Ui<'f> {
 
         let muted: Color = self.color(Slot::MutedText);
         let shown: String = format!("{}x", bounds.format(f64::from(*speed)));
-        let value: Rect = Rect::new(row.right() - layout::SPEED_VALUE, row.y, layout::SPEED_VALUE, row.h);
+        let value: Rect = Rect::new(row.right() - skin.picker.speed_value, row.y, skin.picker.speed_value, row.h);
         self.caption(value, &shown, TextStyle::Compact, Align::End, muted);
         state.m_pressed
     }
@@ -402,6 +387,7 @@ impl<'f> Ui<'f> {
     }
 
     fn paintPicker(&mut self, parts: &Parts, hsv: (f32, f32, f32), color: Color, shown: Color) {
+        let skin: Style = self.theme().style;
         let checker: Option<Sprite> = self.checker();
         let edge: Color = self.color(Slot::WidgetPressed);
         let (hue, saturation, value): (f32, f32, f32) = hsv;
@@ -414,7 +400,7 @@ impl<'f> Ui<'f> {
         painter.gradient(square, [clear, clear, Color::BLACK, Color::BLACK]);
 
         let at: Vec2 = Vec2::new(square.x + saturation * square.w, square.y + (1.0 - value) * square.h);
-        svCursor(painter, at);
+        svCursor(painter, at, &skin);
 
         let span: f32 = bar.h / HUES as f32;
         for index in 0..HUES {
@@ -423,8 +409,9 @@ impl<'f> Ui<'f> {
             painter.gradient(Rect::new(bar.x, bar.y + index as f32 * span, bar.w, span), [top, top, bottom, bottom]);
         }
 
-        let level: f32 = (bar.y + (1.0 - hue) * bar.h).clamp(bar.y + cross::INSET, bar.bottom() - cross::INSET);
-        for (thick, color) in halo(painter, cross::BAR) {
+        let level: f32 = (bar.y + (1.0 - hue) * bar.h)
+            .clamp(bar.y + skin.picker.cross_inset, bar.bottom() - skin.picker.cross_inset);
+        for (thick, color) in halo(painter, skin.picker.cross_bar) {
             painter.stroke(Rect::new(bar.x, level - thick * 0.5, bar.w, thick), color);
         }
 
@@ -435,8 +422,9 @@ impl<'f> Ui<'f> {
         }
         painter.gradient(strip, [opaque.withAlpha(0.0), opaque, opaque, opaque.withAlpha(0.0)]);
 
-        let level: f32 = (strip.x + color.m_a * strip.w).clamp(strip.x + cross::INSET, strip.right() - cross::INSET);
-        for (thick, color) in halo(painter, cross::BAR) {
+        let level: f32 = (strip.x + color.m_a * strip.w)
+            .clamp(strip.x + skin.picker.cross_inset, strip.right() - skin.picker.cross_inset);
+        for (thick, color) in halo(painter, skin.picker.cross_bar) {
             painter.stroke(Rect::new(level - thick * 0.5, strip.y, thick, strip.h), color);
         }
         painter.rect(parts.m_preview, shown);
@@ -453,9 +441,9 @@ fn halo(painter: &Painter, core: f32) -> [(f32, Color); 2] {
     [(wide, Color::BLACK), (core, Color::WHITE)]
 }
 
-fn svCursor(painter: &mut Painter, at: Vec2) {
-    let arms: [f32; 2] = [cross::HALO_ARM, cross::CORE_ARM];
-    for ((thick, color), arm) in halo(painter, cross::CORE).into_iter().zip(arms) {
+fn svCursor(painter: &mut Painter, at: Vec2, skin: &Style) {
+    let arms: [f32; 2] = [skin.picker.cross_halo_arm, skin.picker.cross_core_arm];
+    for ((thick, color), arm) in halo(painter, skin.picker.cross_core).into_iter().zip(arms) {
         painter.stroke(Rect::new(at.x - arm, at.y - thick * 0.5, arm * 2.0, thick), color);
         painter.stroke(Rect::new(at.x - thick * 0.5, at.y - arm, thick, arm * 2.0), color);
     }
@@ -489,9 +477,9 @@ mod tests {
     fn theRainbowRowsGrowThePopup() {
         let on: Rainbow = Rainbow { m_on: true, ..Rainbow::new() };
 
-        assert_eq!(Parts::height(None), 194.0);
-        assert_eq!(Parts::height(Some(Rainbow::new())), 224.0);
-        assert_eq!(Parts::height(Some(on)), 248.0);
+        assert_eq!(Parts::height(None, &Style::default()), 194.0);
+        assert_eq!(Parts::height(Some(Rainbow::new()), &Style::default()), 224.0);
+        assert_eq!(Parts::height(Some(on), &Style::default()), 248.0);
     }
 
     #[test]

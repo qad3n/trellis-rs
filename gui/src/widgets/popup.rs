@@ -4,14 +4,9 @@ use crate::input::{Key, Shortcut};
 use crate::layout::Stack;
 use crate::motion::Part;
 use crate::paint::{Layer, Painter};
-use crate::theme::{Space, Theme};
+use crate::theme::{Space, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::Rect;
-
-// room between an anchor and the popup below it
-const GAP: f32 = 2.0;
-// room between an anchor and a panel beside it
-const BESIDE: f32 = 6.0;
 
 // where a popup opens against its anchor
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,13 +44,17 @@ pub(crate) fn want(ui: &mut Ui<'_>, width: f32) { ui.m_popups.m_want = ui.m_popu
 pub(crate) fn current(ui: &Ui<'_>) -> Option<Id> { ui.m_popups.m_stack.last().copied() }
 
 // below the anchor or to its right and kept on screen
-pub(crate) fn place(anchor: Rect, size: Vec2, screen: Rect, side: Side) -> Rect {
+pub(crate) fn place(anchor: Rect, size: Vec2, screen: Rect, side: Side, skin: &Style) -> Rect {
     let (x, y): (f32, f32) = match side {
         // a popup with no room below moves up over its anchor
-        Side::Below => (anchor.x, anchor.bottom() + GAP),
+        Side::Below => (anchor.x, anchor.bottom() + skin.popup.gap),
 
         Side::Right | Side::Beside => {
-            let gap: f32 = if side == Side::Beside { BESIDE } else { 0.0 };
+            let gap: f32 = if side == Side::Beside {
+                skin.popup.beside
+            } else {
+                0.0
+            };
             let right: bool = anchor.right() + gap + size.x <= screen.right();
             let x: f32 = if right {
                 anchor.right() + gap
@@ -77,6 +76,7 @@ pub(crate) fn show<'f>(
     width: f32,
     add: impl FnOnce(&mut Ui<'f>),
 ) -> bool {
+    let skin: Style = ui.theme().style;
     let saved: PopupState = *ui.state::<PopupState>(id);
     if !saved.m_open {
         return false;
@@ -90,7 +90,7 @@ pub(crate) fn show<'f>(
         theme.sizes.control
     };
     let size: Vec2 = Vec2::new(width.max(saved.m_want), height);
-    let rect: Rect = place(anchor, size, ui.screen(), side);
+    let rect: Rect = place(anchor, size, ui.screen(), side, &skin);
     let layer: Layer = ui.m_gui.m_painter.layer().max(Layer::Popups);
 
     ui.m_gui.m_popupRects.push(rect);
@@ -169,13 +169,13 @@ mod tests {
     fn popupsStayOnScreen() {
         let anchor: Rect = Rect::new(10.0, 10.0, 10.0, 5.0);
         let size: Vec2 = Vec2::new(20.0, 20.0);
-        assert_eq!(place(anchor, size, SCREEN, Side::Below).pos(), Vec2::new(10.0, 17.0));
-        assert_eq!(place(anchor, size, SCREEN, Side::Right).pos(), Vec2::new(20.0, 10.0));
+        assert_eq!(place(anchor, size, SCREEN, Side::Below, &Style::default()).pos(), Vec2::new(10.0, 17.0));
+        assert_eq!(place(anchor, size, SCREEN, Side::Right, &Style::default()).pos(), Vec2::new(20.0, 10.0));
 
         let low: Rect = Rect::new(10.0, 40.0, 10.0, 5.0);
-        assert_eq!(place(low, size, SCREEN, Side::Below).y, 30.0);
+        assert_eq!(place(low, size, SCREEN, Side::Below, &Style::default()).y, 30.0);
 
         let edge: Rect = Rect::new(40.0, 10.0, 10.0, 5.0);
-        assert_eq!(place(edge, size, SCREEN, Side::Right).x, 20.0);
+        assert_eq!(place(edge, size, SCREEN, Side::Right, &Style::default()).x, 20.0);
     }
 }

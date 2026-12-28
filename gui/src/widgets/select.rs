@@ -1,38 +1,14 @@
 use super::multi::tick;
-use super::scroll::GUTTER;
 use super::{Look, Note, Tag};
 use crate::context::{Id, Ui};
 use crate::headless::Role;
 use crate::layout::{Align, Size, Stack};
 use crate::response::{ItemState, Sense};
-use crate::theme::{Slot, Space, Theme};
-use layout::{INSET, row, shown};
+use crate::theme::{Slot, Space, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 
 mod layout {
-    use crate::text::TextStyle;
-
-    pub const INSET: f32 = 4.0;
-
-    pub mod row {
-        use super::TextStyle;
-
-        pub const HEADER: TextStyle = TextStyle::Body;
-        pub const TEXT: TextStyle = TextStyle::Compact;
-        pub const TALL: f32 = 42.0;
-        pub const COMPACT: f32 = 28.0;
-        pub const GAP: f32 = 4.0;
-        pub const PAD: f32 = 10.0;
-        pub const TOP: f32 = 4.0;
-        pub const TITLE: f32 = 18.0;
-        pub const DETAIL: f32 = 16.0;
-        pub const LEAST: f32 = 80.0;
-        // the chips and the box keep this off the title
-        pub const SPLIT: f32 = 8.0;
-        pub const DIM: f32 = 0.5;
-    }
-
     pub mod shown {
         pub const TALL: usize = 6;
         pub const COMPACT: usize = 8;
@@ -60,20 +36,20 @@ pub struct SelectStyle<'a> {
 }
 
 impl SelectStyle<'_> {
-    fn height(&self) -> f32 {
+    fn height(&self, skin: &Style) -> f32 {
         if self.m_compact {
-            row::COMPACT
+            skin.select.compact
         } else {
-            row::TALL
+            skin.select.tall
         }
     }
 
     // the most rows on screen before the list scrolls
     fn most(&self) -> usize {
         if self.m_compact {
-            shown::COMPACT
+            layout::shown::COMPACT
         } else {
-            shown::TALL
+            layout::shown::TALL
         }
     }
 }
@@ -107,17 +83,18 @@ impl Ui<'_> {
         style: &SelectStyle<'_>,
         item: impl Fn(usize) -> SelectItem,
     ) -> Option<Picked> {
+        let skin: Style = self.theme().style;
         if count == 0 {
             return None;
         }
 
         let theme: Theme = *self.theme();
-        let pitch: f32 = style.height() + row::GAP;
+        let pitch: f32 = style.height(&skin) + skin.select.gap;
         let tall: f32 = pitch * count.min(style.most()) as f32;
         let width: f32 = self.available().w;
-        let outer: Rect = self.place(Vec2::new(width, tall + INSET));
+        let outer: Rect = self.place(Vec2::new(width, tall + skin.select.inset));
         let bar: f32 = if count > style.most() {
-            theme.sizes.scrollbar + GUTTER
+            theme.sizes.scrollbar + skin.scroll.gutter
         } else {
             0.0
         };
@@ -125,7 +102,8 @@ impl Ui<'_> {
         self.painter().roundRect(back, theme.rounding.widget, theme.logFill());
 
         let list: Id = self.makeId("select");
-        let inner: Rect = Rect::new(outer.x + INSET, outer.y + INSET, outer.w - INSET, tall);
+        let inner: Rect =
+            Rect::new(outer.x + skin.select.inset, outer.y + skin.select.inset, outer.w - skin.select.inset, tall);
         let reveal: Option<usize> = style.m_reveal.filter(|index| *index < count);
         let mut picked: Option<Picked> = None;
         self.together(|ui| {
@@ -149,13 +127,14 @@ impl Ui<'_> {
     }
 
     fn selectRow(&mut self, index: usize, chosen: bool, style: &SelectStyle<'_>, item: &SelectItem) -> Option<Picked> {
+        let skin: Style = self.theme().style;
         let theme: Theme = *self.theme();
         let room: Rect = self.available();
-        let rect: Rect = Rect::new(room.x, room.y, room.w, style.height());
+        let rect: Rect = Rect::new(room.x, room.y, room.w, style.height(&skin));
         let id: Id = self.makeId("select");
         let side: f32 = theme.sizes.check;
-        let square: Rect = Rect::new(rect.x + row::PAD, rect.y + (rect.h - side) * 0.5, side, side);
-        let zone: Rect = Rect::new(rect.x, rect.y, row::PAD + side + row::SPLIT * 0.5, rect.h);
+        let square: Rect = Rect::new(rect.x + skin.select.pad, rect.y + (rect.h - side) * 0.5, side, side);
+        let zone: Rect = Rect::new(rect.x, rect.y, skin.select.pad + side + skin.select.split * 0.5, rect.h);
         let flip: ItemState = self.interact(id.with("flip"), zone, Sense::click().focusable());
         let state: ItemState = self.interact(id, rect, Sense::click().focusable());
 
@@ -169,9 +148,9 @@ impl Ui<'_> {
         let over: bool = flip.m_hovered && flip.m_enabled;
         tick(self, flip.m_id, square, item.m_enabled, over);
 
-        let share: f32 = if item.m_enabled { 1.0 } else { row::DIM };
-        let left: f32 = square.right() + row::SPLIT;
-        let text: Rect = Rect::new(left, rect.y, rect.right() - row::PAD - left, rect.h);
+        let share: f32 = if item.m_enabled { 1.0 } else { skin.select.dim };
+        let left: f32 = square.right() + skin.select.split;
+        let text: Rect = Rect::new(left, rect.y, rect.right() - skin.select.pad - left, rect.h);
         self.faded(share, |ui| ui.selectText(text, style, item));
 
         super::focusRing(self, &state);
@@ -192,12 +171,13 @@ impl Ui<'_> {
     }
 
     fn selectText(&mut self, rect: Rect, style: &SelectStyle<'_>, item: &SelectItem) {
+        let skin: Style = self.theme().style;
         let (ink, muted, accent): (Color, Color, Color) =
             (self.color(Slot::Text), self.color(Slot::MutedText), self.color(Slot::Accent));
         let top: f32 = if style.m_compact {
-            rect.y + (rect.h - row::TITLE) * 0.5
+            rect.y + (rect.h - skin.select.title) * 0.5
         } else {
-            rect.y + row::TOP
+            rect.y + skin.select.top
         };
 
         let tags: Vec<Tag> = style
@@ -209,19 +189,19 @@ impl Ui<'_> {
             .collect();
         let widths: Vec<f32> = tags.iter().map(|tag| self.tagWidth(&tag.m_text)).collect();
         let gap: f32 = self.theme().spacing.snug;
-        let first: usize = fitting(&widths, gap, rect.w - row::LEAST);
+        let first: usize = fitting(&widths, gap, rect.w - skin.select.least);
         let taken: &[Tag] = &tags[first..];
         let end: f32 = self.tagsEnding(rect.right(), top, taken);
         let right: f32 = if taken.is_empty() {
             rect.right()
         } else {
-            end + gap - row::SPLIT
+            end + gap - skin.select.split
         };
-        let title: Rect = Rect::new(rect.x, top, right - rect.x, row::TITLE);
-        self.caption(title, &item.m_title, row::HEADER, Align::Start, ink);
+        let title: Rect = Rect::new(rect.x, top, right - rect.x, skin.select.title);
+        self.caption(title, &item.m_title, skin.select.header, Align::Start, ink);
         if !style.m_compact {
-            let detail: Rect = Rect::new(rect.x, title.bottom(), rect.w, row::DETAIL);
-            self.caption(detail, &item.m_detail, row::TEXT, Align::Start, muted);
+            let detail: Rect = Rect::new(rect.x, title.bottom(), rect.w, skin.select.detail);
+            self.caption(detail, &item.m_detail, skin.select.text, Align::Start, muted);
         }
     }
 }
