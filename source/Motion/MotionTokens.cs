@@ -2,7 +2,7 @@
 {
 	internal static class MotionTokens
 	{
-		// wire rope stretches 2 percent under shock
+		// wire rope stretch 2 percent under shock
 		internal static readonly LineToken kCable = new LineToken(0.02f);
 		internal static readonly LineToken kHand = new LineToken(0f);
 		internal static readonly LineToken kLight = new LineToken(0f);

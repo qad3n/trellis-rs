@@ -59,7 +59,7 @@ namespace Trellis
 		internal static readonly Color kBlack = ColorMath.rgba(0f, 0f, 0f, 1f);
 		internal static readonly Color kTransparent = ColorMath.rgba(0f, 0f, 0f, 0f);
 
-		// the Color ctor is an interop invoke
+		// interop invoke in Color ctor
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		internal static Color rgba(float r, float g, float b, float a)
 		{
@@ -191,7 +191,7 @@ namespace Trellis
 
 		internal static bool approxEqual(Color a, Color b, float epsilon = 0.001f) => FastMath.abs(a.r - b.r) < epsilon && FastMath.abs(a.g - b.g) < epsilon && FastMath.abs(a.b - b.b) < epsilon && FastMath.abs(a.a - b.a) < epsilon;
 
-		// the struct GetHashCode is an invoke
+		// struct GetHashCode go through invoke
 		internal static void addHash(ref HashCode hash, in Color color)
 		{
 			hash.Add(color.r);

@@ -34,7 +34,7 @@ namespace Trellis
 			internal const int kFieldTop = 3;
 		}
 
-		// accent config id hashes the owner name
+		// accent config id hash owner name
 		internal static class Surfaces
 		{
 			internal static readonly Color kTransparent = ColorMath.rgba(0, 0, 0, 0);
@@ -56,7 +56,7 @@ namespace Trellis
 			internal static Color m_secondary;
 		}
 
-		// never capture in a static initializer
+		// never capture in static initializer
 		internal static class Status
 		{
 			internal static Color m_green = ColorHex.parse(BaseHex.kPositive);
@@ -210,7 +210,7 @@ namespace Trellis
 		private const int kFlatSize = 2;
 
 		internal static readonly Color kSelectionTint = ColorMath.rgba(0.55f, 0.55f, 0.55f, 0.28f);
-		// verdana caps sit half a pixel low
+		// verdana caps sit half pixel low
 		private static readonly Vector2 kTextLift = VectorMath.v2(0f, -1f);
 		private static readonly WidgetChrome kButtonChrome = new WidgetChrome();
 		private static readonly WidgetChrome kDangerChrome = new WidgetChrome();
@@ -655,7 +655,7 @@ namespace Trellis
 			Theme.drawSlices(snapped, texture, vertical, EdgeLine.kCapLength, EdgeLine.kCapFraction);
 		}
 
-		// unity RotateAroundPivot is wrong under menu scale
+		// unity RotateAroundPivot wrong under menu scale
 		internal static Texture2D disclosureCaret(float progress, bool hovered)
 		{
 			Texture2D[] frames = hovered ? Theme.m_hoverFrames : Theme.m_caretFrames;
@@ -948,7 +948,7 @@ namespace Trellis
 
 			Theme.kDropdownChrome.set(Surfaces.m_surface1, clear, Surfaces.m_surface2, Theme.m_accent, Surfaces.m_surface1, Theme.m_accentDim);
 
-			// activeTab bolding reflows the label
+			// activeTab bolding reflow label
 			Theme.kDropdownOpen.set(Surfaces.m_surface2, Theme.m_accent, Surfaces.m_surface2, Theme.m_accentHover, Surfaces.m_surface1, Theme.m_accentDim);
 
 			Theme.kKeybindCapture.set(Theme.captureFill(ThemeConstants.CaptureTint.kRest), Theme.m_accentHover, Theme.captureFill(ThemeConstants.CaptureTint.kHover), Theme.m_accentHover, Theme.captureFill(ThemeConstants.CaptureTint.kPress), Theme.m_accentHover);
@@ -1357,7 +1357,7 @@ namespace Trellis
 		}
 
 		private static void drawFrame(Rect rect, Color color, float borderWidth, float radius) => Theme.drawShape(rect, color, VectorMath.v4(borderWidth, borderWidth, borderWidth, borderWidth), Theme.uniformRadii(radius));
-		// DrawTexture colour overload never reads GUI.color
+		// DrawTexture colour overload never read GUI.color
 		private static void drawShape(Rect rect, Color color, Vector4 borderWidths, Vector4 radii) => Gui.drawRounded(rect, ColorMath.modulate(color, Gui.color), borderWidths, radii);
 		private static Vector4 uniformRadii(float radius) => VectorMath.v4(radius, radius, radius, radius);
 
@@ -1368,7 +1368,7 @@ namespace Trellis
 			return style;
 		}
 
-		// caret placement needs the plain position
+		// caret placement need plain position
 		private static GUIStyle createEditStyle(Font font, int size, Func<Color> textColor)
 		{
 			GUIStyle style = new GUIStyle();

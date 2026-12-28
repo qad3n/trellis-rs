@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Trellis
 {
-	// unity Vector2 operators are invoke stubs
+	// unity Vector2 operators go through invoke stubs
 	internal static class FitMath
 	{
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]

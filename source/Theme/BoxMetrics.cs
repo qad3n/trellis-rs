@@ -7,7 +7,7 @@ namespace Trellis
 		private static class Arc
 		{
 			internal const float kMinPx = 3f;
-			// smaller inner curves fill the corner solid
+			// smaller inner curves fill corner solid
 			internal const float kMinInner = 2f;
 		}
 
@@ -38,7 +38,7 @@ namespace Trellis
 			return new BoxMetrics(snapped, snappedBorder, heldRadius);
 		}
 
-		// shader ramps one pixel across an arc
+		// shader ramp one pixel across arc
 		private static float arcRadius(float radius, float border)
 		{
 			float pixel = Gui.devicePixel;

@@ -9,7 +9,7 @@ namespace Trellis
 		{
 			internal const float kRowHeight = 22f;
 			internal const float kRowAdvance = 24f;
-			// verdana line box is 1.215 em
+			// verdana line box 1.215 em
 			internal const float kSubHeight = 18f;
 			internal const float kSubAdvance = 22f;
 			internal const float kSubGap = 14f;

@@ -13,7 +13,7 @@ namespace Trellis
 
 		// imgui does not stop ugui raycasts
 		private static readonly List<Func<bool>> kClaims = new List<Func<bool>>();
-		// disabling the current system promotes the next
+		// disabling current system promote next one
 		private static readonly List<EventSystem> kHeldEvents = new List<EventSystem>();
 		private static int m_inputFrame = -1;
 		private static int m_mouseFrame = -1;

@@ -88,7 +88,7 @@ namespace Trellis
 			return body;
 		}
 
-		// indent comes off before the clip pops
+		// indent come off before clip pop
 		internal static void endDisclosure(ref float y, ref float w, MenuAnimation.SectionScope body)
 		{
 			if (body.m_render)
@@ -100,7 +100,7 @@ namespace Trellis
 			MenuAnimation.endSection(ref y, body);
 		}
 
-		// widgetId outside a block pass never eases
+		// widgetId outside block pass never ease
 		internal static bool drawCollapsible(Rect rect, string animId, string text, bool expanded, string trailing = null)
 		{
 			Rect row = RectMath.create(RectMath.x(rect), RectMath.y(rect), RectMath.w(rect), DisclosureLayout.kH);

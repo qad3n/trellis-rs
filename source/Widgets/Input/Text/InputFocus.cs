@@ -105,7 +105,7 @@ namespace Trellis
 			GUIUtility.keyboardControl = InputFocus.kNoControl;
 		}
 
-		// unity DoTextField leaves cursorIndex stale
+		// unity DoTextField leave cursorIndex stale
 		internal static void syncEditor(string controlName, string text)
 		{
 			if (GUI.GetNameOfFocusedControl() != controlName)
@@ -207,7 +207,7 @@ namespace Trellis
 			return true;
 		}
 
-		// unity GetStateObject returns a plain wrapper
+		// unity GetStateObject return plain wrapper
 		private static TextEditor focusedEditor()
 		{
 			int controlId = GUIUtility.keyboardControl;

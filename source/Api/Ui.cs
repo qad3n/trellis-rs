@@ -130,7 +130,7 @@ namespace Trellis
 
 		internal static bool hovering(Rect rect, Vector2 mouse) => !Widgets.dragActive && RectMath.contains(rect, mouse);
 
-		// repeated calls in a block need a key
+		// repeated calls in block need key
 		internal static Reveal reveal(bool visible, string key = null, [CallerLineNumber] int line = 0) => new Reveal(MenuAnimation.beginSection(ref Ui.m_y, key ?? Ui.lineKey(line), visible));
 
 		internal static Reveal disclosure(string title, ref bool expanded, string animId, string bodyKey, bool locked = false, string trailing = null) => new Reveal(Widgets.beginDisclosure(ref Ui.m_y, ref Ui.m_w, animId, title, ref expanded, bodyKey, locked, trailing), true);

@@ -115,7 +115,7 @@ namespace Trellis
 
 		internal static int clipDepth => Gui.kClips.Count;
 		internal static float devicePixel => Gui.m_matrixScale > 0f ? 1f / Gui.m_matrixScale : 1f;
-		// unity property is an invoke per read
+		// unity property invoke per read
 		internal static Texture2D whiteTexture => Gui.m_whiteTexture ??= Texture2D.whiteTexture;
 		internal static float spaceWidth => Gui.m_matrixScale > 0f ? Gui.m_screenWidth / Gui.m_matrixScale : Gui.m_screenWidth;
 		internal static float spaceHeight => Gui.m_matrixScale > 0f ? Gui.m_screenHeight / Gui.m_matrixScale : Gui.m_screenHeight;
@@ -150,10 +150,10 @@ namespace Trellis
 		}
 
 		internal static void setColor(GUIStyle style, Color color) => style.normal.textColor = GraphicsInfo.shaderColor(color);
-		// native GUI.color writes desync the shadow
+		// native GUI.color writes desync shadow
 		internal static void reapplyColor() => GUI.color = GraphicsInfo.shaderColor(Gui.m_colorShadow);
 
-		// unity ScaleAroundPivot writes GUI.matrix directly
+		// unity ScaleAroundPivot write GUI.matrix directly
 		internal static void resyncMatrix()
 		{
 			Gui.m_matrixShadow = GUI.matrix;
@@ -211,7 +211,7 @@ namespace Trellis
 			return RectMath.minMax(PixelGrid.snap(x, scale, phaseX), top, PixelGrid.snap(x + width, scale, phaseX), top + thick);
 		}
 
-		// stroke alone drifts a pixel off
+		// stroke alone drift one pixel off
 		internal static Rect topEdge(Rect rect, float thickness)
 		{
 			Rect snapped = Gui.snap(rect);
@@ -262,7 +262,7 @@ namespace Trellis
 			Gui.popOrigin();
 		}
 
-		// unity rounds the content offset half to even
+		// unity round content offset half to even
 		internal static Vector2 beginScroll(Rect viewRect, Vector2 scrollPosition, Rect virtualRect)
 		{
 			Vector2 applied = GUI.BeginScrollView(viewRect, scrollPosition, virtualRect, GUIStyle.none, GUIStyle.none);
@@ -392,7 +392,7 @@ namespace Trellis
 			GUI.DrawTexture(rect, texture);
 		}
 
-		// blending punches holes at low alpha
+		// blending punch holes at low alpha
 		internal static void drawOpaque(Rect rect, Texture texture)
 		{
 			if (!Gui.m_repainting || !Live.alive(texture))
@@ -401,7 +401,7 @@ namespace Trellis
 			GUI.DrawTexture(rect, texture, ScaleMode.StretchToFill, false);
 		}
 
-		// unity DrawTextureWithTexCoords crashes natively here
+		// unity DrawTextureWithTexCoords crash natively here
 		internal static void drawUv(Rect rect, Texture texture, Rect textureCoords)
 		{
 			if (!Gui.m_repainting)
@@ -415,7 +415,7 @@ namespace Trellis
 
 			float fullHeight = RectMath.h(rect) / RectMath.h(textureCoords);
 
-			// gui rects run down and uv runs up
+			// gui rects run down and uv run up
 			float offsetX = -RectMath.x(textureCoords) * fullWidth;
 
 			float offsetY = -(1f - (RectMath.y(textureCoords) + RectMath.h(textureCoords))) * fullHeight;
@@ -480,7 +480,7 @@ namespace Trellis
 			return RectMath.offset(rect, offset, offset);
 		}
 
-		// colour tags override the shadow tint
+		// colour tags override shadow tint
 		internal static void drawShadow(Rect rect, string text, GUIStyle style, Color shadowColor, int depth = 1) => Gui.drawShadow(rect, Gui.plainContent(text), style, shadowColor, depth);
 
 		internal static void drawShadow(Rect rect, GUIContent content, GUIStyle style, Color shadowColor, int depth = 1)

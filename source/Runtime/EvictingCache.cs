@@ -20,7 +20,7 @@ namespace Trellis
 		}
 
 		internal bool tryFind(TKey key, out TValue value) => m_entries.TryGetValue(key, out value);
-		// ref is valid until the next set
+		// ref valid until next set
 		internal ref TValue find(TKey key) => ref CollectionsMarshal.GetValueRefOrNullRef(m_entries, key);
 
 		internal void set(TKey key, TValue value)

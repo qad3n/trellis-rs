@@ -13,7 +13,7 @@ namespace Trellis
 			internal const int kFadeSalt = 0x0BA9;
 		}
 
-		// hashing a Color is an engine invoke
+		// hashing Color go through engine invoke
 		private static readonly EvictingCache<(string title, string hex), string> kBannerTitles = new EvictingCache<(string title, string hex), string>(Widgets.kMarkupMax);
 
 		internal static void statusBanner(float x, float y, float width, string title, string detail, Color accent, out float height)

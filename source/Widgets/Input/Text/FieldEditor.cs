@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Trellis
 {
-	// unity TextEditor state keys on draw order
+	// unity TextEditor state key on draw order
 	internal static class FieldEditor
 	{
 		private static class Caret
@@ -21,7 +21,7 @@ namespace Trellis
 			internal const int kAreaMax = FieldEditor.kMaxLength;
 		}
 
-		// prefix measurement is quadratic
+		// prefix measurement quadratic
 		internal const int kMaxLength = 4096;
 		private const char kMinPrintable = ' ';
 		private const char kDelChar = '\x7f';
@@ -591,7 +591,7 @@ namespace Trellis
 			}
 			finally
 			{
-				// unity BeginGroup writes GUI.color
+				// unity BeginGroup write GUI.color
 				Gui.endGroup();
 
 				Gui.reapplyColor();
@@ -783,7 +783,7 @@ namespace Trellis
 			FieldEditor.m_measuredText = display;
 		}
 
-		// a second break outruns the caret
+		// second break outrun caret
 		private static GUIStyle plainStyle(GUIStyle source)
 		{
 			if (FieldEditor.m_stylesVersion != Theme.layoutVersion)

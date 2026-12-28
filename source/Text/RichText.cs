@@ -71,7 +71,7 @@ namespace Trellis
 		private const string kResetCapture = "-";
 		private const int kCacheMax = 256;
 
-		// the hash covers tmp shorthand colour tags
+		// hash cover tmp shorthand colour tags
 		private static readonly Regex kTagRegex = new Regex(@"</?[a-zA-Z#][^>]*>", RegexOptions.Compiled);
 		private static readonly Regex kColorTag = new Regex(@"</?color[^>]*>", RegexOptions.Compiled);
 		private static readonly Regex kColorOpen = new Regex(@"<color=([^>]*)>", RegexOptions.Compiled);
@@ -92,7 +92,7 @@ namespace Trellis
 		private static int m_nameMarkup = int.MaxValue;
 		private static int m_nameVisible = int.MaxValue;
 
-		// imgui eats every tag shaped token
+		// imgui eat every tag shaped token
 		internal static int visibleIndex(string text, int rawIndex)
 		{
 			int skipped = 0;
@@ -479,7 +479,7 @@ namespace Trellis
 			return count;
 		}
 
-		// vanilla HexColor ends a span at next bracket
+		// vanilla HexColor end span at next bracket
 		private static string expandBrackets(string text)
 		{
 			bool spanOpen = false;
@@ -510,7 +510,7 @@ namespace Trellis
 			return splitsPair ? take - 1 : take;
 		}
 
-		// peers send colours vanilla never checks
+		// peers send colours vanilla never check
 		private static string balance(string text, in MarkupRules rules)
 		{
 			if (string.IsNullOrEmpty(text))
@@ -559,7 +559,7 @@ namespace Trellis
 				return;
 			}
 
-			// imgui prints the tmp shorthand raw
+			// imgui print tmp shorthand raw
 			bool hex = !closing && name.Length > 0 && name[0] == ColorHex.kPrefix;
 			if (hex)
 			{

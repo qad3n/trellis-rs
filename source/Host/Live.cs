@@ -102,7 +102,7 @@ namespace Trellis
 			}
 		}
 
-		// zeroed when the native object dies
+		// zeroed when native object die
 		internal static unsafe IntPtr cachedPtr(UnityEngine.Object obj) => *(IntPtr*)(obj.Pointer + Live.m_ptrOffset);
 
 		internal static unsafe int readId(UnityEngine.Object obj)

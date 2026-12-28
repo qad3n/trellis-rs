@@ -26,7 +26,7 @@ namespace Trellis
 					beginMove(mouse, window);
 			}
 
-			// hidden windows never report their release
+			// hidden windows never report release
 			released = Input.GetMouseButtonUp(0) || active && !Input.GetMouseButton(0);
 			if (released)
 				end();

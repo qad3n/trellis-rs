@@ -168,7 +168,7 @@ namespace Trellis
 		private static Texture2D checkerTexture => ColorPicker.m_checkerTexture ??= ColorPicker.buildChecker();
 		internal static bool popupContains(Vector2 point) => ColorPicker.m_activeId != null && RectMath.contains(ColorPicker.m_lastRect, point);
 
-		// bulk writers must clear this
+		// bulk writers must clear
 		internal static void clearRainbow(string id)
 		{
 			if (id == null)
@@ -781,7 +781,7 @@ namespace Trellis
 
 			string controlName = state.m_hexControl;
 
-			// native focus lookup is a frame stale
+			// native focus lookup one frame stale
 			bool focused = InputFocus.activeName == controlName;
 
 			string hex = ColorPicker.hexFor(state, current);
@@ -818,7 +818,7 @@ namespace Trellis
 			ColorPicker.applyHex(state);
 		}
 
-		// unity GUI.TextField inserts the character verbatim
+		// unity GUI.TextField insert character verbatim
 		private static void filterHex()
 		{
 			Event current = Event.current;

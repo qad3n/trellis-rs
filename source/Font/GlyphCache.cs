@@ -15,7 +15,7 @@ namespace Trellis
 
 		private readonly record struct RequestKey(IntPtr font, int fontSize, FontStyle style, string text);
 
-		// verdana covers ascii
+		// verdana cover ascii
 		private const char kFirstTested = '\u0080';
 		private const string kCodepointFormat = "X4";
 		private const int kScanMax = 1 << 8;
@@ -24,7 +24,7 @@ namespace Trellis
 
 		private static readonly EvictingCache<string, bool> kScannedText = new EvictingCache<string, bool>(GlyphCache.kScanMax);
 
-		// span overload is broken through unity 6 interop
+		// span overload broken through unity 6 interop
 		private static readonly Action<Font, string, int, FontStyle> kRequestCharacters = GlyphCache.bindRequest();
 
 		private static readonly EvictingCache<RequestKey, int> kRequestedFrame = new EvictingCache<RequestKey, int>(Requests.kCacheMax);

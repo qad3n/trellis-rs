@@ -32,7 +32,7 @@ namespace Trellis
 		internal static readonly Quaternion kIdentityRotation = VectorMath.identityRotation();
 		internal static readonly Matrix4x4 kIdentityMatrix = VectorMath.identityMatrix();
 
-		// unity Vector3 operators are interop stubs
+		// unity Vector3 operators go through interop stubs
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		internal static Vector3 v3(float x, float y, float z)
 		{
@@ -74,7 +74,7 @@ namespace Trellis
 			return q;
 		}
 
-		// unity Vector2 equality is approximate
+		// unity Vector2 equality only approximate
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		internal static bool zero(in Vector2 v) => v.x == 0f && v.y == 0f;
 
@@ -186,7 +186,7 @@ namespace Trellis
 			return VectorMath.magnitude(VectorMath.sub(delta, VectorMath.mul(direction, projection)));
 		}
 
-		// unity Vector3.Angle uses the double precision acos
+		// unity Vector3.Angle use double precision acos
 		internal static float angleDeg(in Vector3 a, in Vector3 b)
 		{
 			float lengthProduct = FastMath.sqrt(VectorMath.sqrMagnitude(a) * VectorMath.sqrMagnitude(b));
@@ -197,7 +197,7 @@ namespace Trellis
 			return (float)Math.Acos(cosine) * FastMath.kRad2Deg;
 		}
 
-		// unity Quaternion.Angle uses single precision acos
+		// unity Quaternion.Angle use single precision acos
 		internal static float angleDeg(in Quaternion a, in Quaternion b)
 		{
 			float dot = FastMath.min(FastMath.abs(a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w), 1f);
@@ -236,7 +236,7 @@ namespace Trellis
 		}
 
 		internal static Quaternion multiply(in Quaternion lhs, in Quaternion rhs) => VectorMath.q(lhs.w * rhs.x + lhs.x * rhs.w + lhs.y * rhs.z - lhs.z * rhs.y, lhs.w * rhs.y + lhs.y * rhs.w + lhs.z * rhs.x - lhs.x * rhs.z, lhs.w * rhs.z + lhs.z * rhs.w + lhs.x * rhs.y - lhs.y * rhs.x, lhs.w * rhs.w - lhs.x * rhs.x - lhs.y * rhs.y - lhs.z * rhs.z);
-		// conjugate like the engine inverse
+		// conjugate like engine inverse
 		internal static Quaternion inverse(in Quaternion q) => VectorMath.q(-q.x, -q.y, -q.z, q.w);
 
 		internal static Quaternion angleAxis(float degrees, in Vector3 unitAxis)
@@ -248,7 +248,7 @@ namespace Trellis
 		}
 
 		internal static float yawDeg(in Vector3 direction) => FastMath.repeat(FastMath.atan2(direction.x, direction.z) * FastMath.kRad2Deg, Engine.kFullTurn);
-		// breaks near 90 pitch either way
+		// break near 90 pitch either way
 		internal static float rollDeg(in Quaternion q) => FastMath.atan2(2f * (q.w * q.z + q.x * q.y), 1f - 2f * (q.x * q.x + q.z * q.z)) * FastMath.kRad2Deg;
 		internal static Quaternion yawRoll(float yawDeg, float rollDeg) => VectorMath.multiply(VectorMath.angleAxis(yawDeg, VectorMath.kUp), VectorMath.angleAxis(rollDeg, VectorMath.kForward));
 
@@ -369,7 +369,7 @@ namespace Trellis
 
 					Vector3 normal = VectorMath.cross(spanA, spanB);
 
-					// determinant cancels to noise on near parallel spans
+					// determinant cancel to noise on near parallel spans
 					float normalSqr = VectorMath.dot(normal, normal);
 
 					s = normalSqr > VectorMath.kParallelSqr * sqrA * sqrB ? FastMath.clamp01(VectorMath.dot(VectorMath.cross(spanB, offset), normal) / normalSqr) : 0f;

@@ -42,13 +42,13 @@ namespace Trellis
 		// same values as vanilla MiscExtensions.NamedColorHex
 		private static readonly Dictionary<string, string> kNamedColors = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { { "aqua", "00ffff" }, { "black", "000000" }, { "blue", "0000ff" }, { "brown", "a52a2a" }, { "cyan", "00ffff" }, { "darkblue", "0000a0" }, { "fuchsia", "ff00ff" }, { "green", "008000" }, { "grey", "808080" }, { "lightblue", "add8e6" }, { "lime", "00ff00" }, { "magenta", "ff00ff" }, { "maroon", "800000" }, { "navy", "000080" }, { "olive", "808000" }, { "orange", "ffa500" }, { "purple", "800080" }, { "red", "ff0000" }, { "silver", "c0c0c0" }, { "teal", "008080" }, { "white", "ffffff" }, { "yellow", "ffff00" } };
 		private static readonly (byte r, byte g, byte b)[] kDefaultRainbow = ColorHex.parseList(ColorHex.kRainbowList);
-		// color Equals and GetHashCode are interop invokes
+		// color Equals and GetHashCode go through invokes
 		private static readonly Dictionary<int, string> kCache = new Dictionary<int, string>();
 
 		internal static bool digit(char c) => ColorHex.nibble(c) != ColorHex.kInvalid;
 		internal static bool valid(string value) => value != null && ColorHex.valid(value.AsSpan());
 
-		// imgui renders only 6 and 8 digit hex
+		// imgui render only 6 and 8 digit hex
 		internal static bool tryExpand(string value, out string digits)
 		{
 			digits = null;
@@ -132,7 +132,7 @@ namespace Trellis
 			return result.Count > 0 ? result.ToArray() : ColorHex.kDefaultRainbow;
 		}
 
-		// unclamped hdr values print a third digit
+		// unclamped hdr values print third digit
 		internal static string of(Color color)
 		{
 			byte r = ColorMath.toByte(color.r);

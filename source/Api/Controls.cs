@@ -30,7 +30,7 @@ namespace Trellis
 
 		internal static bool dropdown(ref int index, string label, string[] options, string tooltip = null, float reserveRight = 0f) => Ui.set(ref index, Widgets.drawDropdown(ref Ui.m_y, Ui.m_w, label, options, index, reserveRight, tooltip));
 
-		// enum counts from zero in label order
+		// enum count from zero in label order
 		internal static bool dropdown<TEnum>(ref TEnum value, string label, string[] options, string tooltip = null) where TEnum : unmanaged, Enum
 		{
 			int index = MenuHost.key(value);

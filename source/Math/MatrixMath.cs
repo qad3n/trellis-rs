@@ -2,7 +2,7 @@
 
 namespace Trellis
 {
-	// operand order matches the engine bit for bit
+	// operand order match engine bit for bit
 	internal static class MatrixMath
 	{
 		internal static Matrix4x4 multiply(in Matrix4x4 lhs, in Matrix4x4 rhs)
@@ -29,7 +29,7 @@ namespace Trellis
 
 		internal static Vector3 multiplyVector(in Matrix4x4 m, in Vector3 v) => VectorMath.v3(m.m00 * v.x + m.m01 * v.y + m.m02 * v.z, m.m10 * v.x + m.m11 * v.y + m.m12 * v.z, m.m20 * v.x + m.m21 * v.y + m.m22 * v.z);
 
-		// unity SetRow is an interop invoke
+		// unity SetRow go through interop invoke
 		internal static Matrix4x4 fromRows(in Vector4 row0, in Vector4 row1, in Vector4 row2, in Vector4 row3)
 		{
 			Matrix4x4 m = default;
@@ -52,7 +52,7 @@ namespace Trellis
 			return m;
 		}
 
-		// a gui matrix only ever scales and moves
+		// gui matrix only scale and move
 		internal static bool same2D(in Matrix4x4 a, in Matrix4x4 b) => a.m00 == b.m00 && a.m11 == b.m11 && a.m03 == b.m03 && a.m13 == b.m13;
 
 		internal static Matrix4x4 translation(in Vector3 offset)

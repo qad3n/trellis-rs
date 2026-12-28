@@ -15,7 +15,7 @@ namespace Trellis
 
 		internal const int kMenuWindow = 0;
 
-		// the menu window holds the first slot
+		// menu window hold first slot
 		private static readonly List<int> kLastEdges = new List<int> { 0 };
 
 		internal static int register()

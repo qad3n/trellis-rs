@@ -159,7 +159,7 @@ namespace Trellis
 				value = Widgets.commitKeybind(label);
 			}
 
-			// off screen captures eat the next key
+			// off screen captures eat next key
 			bool away = wasCapturing && capturing && MenuHost.rawDown0 && !RectMath.contains(buttonRect, MenuHost.scrollMouse);
 			if (away)
 				Widgets.armKeybind(null);

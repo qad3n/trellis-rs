@@ -7,7 +7,7 @@ namespace Trellis
 		private readonly string m_animKey;
 		private readonly string[] m_names;
 		private readonly Func<int, float, float, float> m_drawPage;
-		// compiler caches only static method groups
+		// compiler cache only static method groups
 		private readonly Func<int, float, float, float> m_guardedDraw;
 		private int m_selected;
 

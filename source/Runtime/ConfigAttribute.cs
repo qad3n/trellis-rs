@@ -2,7 +2,7 @@
 
 namespace Trellis
 {
-	// renamed fields must pin their old key
+	// renamed fields must pin old key
 	[AttributeUsage(AttributeTargets.Field)]
 	internal sealed class ConfigAttribute : Attribute
 	{

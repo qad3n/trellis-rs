@@ -1,6 +1,6 @@
 ﻿namespace System.Runtime.CompilerServices
 {
-	// unity 6 interop embeds duplicate copies
+	// unity 6 interop embed duplicate copies
 	[AttributeUsage(AttributeTargets.Class | AttributeTargets.Event | AttributeTargets.Field | AttributeTargets.GenericParameter | AttributeTargets.Parameter | AttributeTargets.Property | AttributeTargets.ReturnValue)]
 	internal sealed class NullableAttribute : Attribute
 	{

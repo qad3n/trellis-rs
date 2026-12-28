@@ -71,7 +71,7 @@ namespace Trellis
 				if (GraphicsInfo.m_colorSpace != ColorSpace.Linear || GraphicsInfo.openGl(GraphicsInfo.m_deviceType))
 					return ColorMode.Off;
 
-				// vulkan ignores GL.sRGBWrite
+				// vulkan ignore GL.sRGBWrite
 				if (GraphicsInfo.m_deviceType == GraphicsDeviceType.Vulkan)
 					return ColorMode.Colors;
 
@@ -96,7 +96,7 @@ namespace Trellis
 			UiLog.debug($"[GraphicsInfo.detect] api={GraphicsInfo.m_deviceType} colorSpace={GraphicsInfo.m_colorSpace} uvTop={GraphicsInfo.m_uvTop} device={GraphicsInfo.m_deviceName}");
 		}
 
-		// RenderTexture.active is only valid mid render
+		// RenderTexture.active only valid mid render
 		internal static void sampleGui()
 		{
 			if (GraphicsInfo.m_guiSampled)
@@ -110,7 +110,7 @@ namespace Trellis
 			UiLog.debug($"[GraphicsInfo.sampleGui] guiTargetIsRenderTexture={GraphicsInfo.m_guiTexture} sRGB={GraphicsInfo.m_guiSrgb}");
 		}
 
-		// unity SetColor converts and SetVector doesnt
+		// unity SetColor convert and SetVector doesnt
 		internal static Color frameColor(Color display)
 		{
 			GraphicsInfo.detect();

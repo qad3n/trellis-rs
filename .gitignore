@@ -2,7 +2,7 @@ build/
 bin/
 obj/
 
-# reference assemblies generated from the game
+# reference assemblies generated from game
 /refs
 
 .vs/

@@ -2,7 +2,7 @@
 {
 	internal static class MotionMath
 	{
-		// ln 50 for a 2 percent envelope
+		// ln 50 for 2 percent envelope
 		private const float kSettleEnvelope = 3.91202307f;
 		// critically damped settle to 2 percent
 		private const float kCriticalSettle = 5.8335f;

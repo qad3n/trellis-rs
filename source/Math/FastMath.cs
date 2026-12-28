@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 
 namespace Trellis
 {
-	// mathf boxes through interop
+	// mathf box through interop
 	internal static class FastMath
 	{
 		internal const float kPI = 3.14159274f;
@@ -30,7 +30,7 @@ namespace Trellis
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		internal static int min(int a, int b) => a < b ? a : b;
 
-		// mathf params overloads allocate an array per call
+		// mathf params overloads allocate array per call
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		internal static float min(float a, float b, float c) => FastMath.min(FastMath.min(a, b), c);
 
@@ -82,7 +82,7 @@ namespace Trellis
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		internal static float inverseLerp(float a, float b, float value) => a == b ? 0f : FastMath.clamp01((value - a) / (b - a));
 
-		// MathF.Sign throws on NaN
+		// MathF.Sign throw on NaN
 		internal static float moveTowards(float current, float target, float maxDelta)
 		{
 			float delta = target - current;
@@ -159,7 +159,7 @@ namespace Trellis
 			return to * c + from * (1f - c);
 		}
 
-		// unity tolerance formula copied exactly
+		// unity tolerance formula
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		internal static bool approximately(float a, float b) => MathF.Abs(b - a) < FastMath.max(FastMath.kRelative * FastMath.max(MathF.Abs(a), MathF.Abs(b)), FastMath.kEpsilon * FastMath.kAbsolute);
 

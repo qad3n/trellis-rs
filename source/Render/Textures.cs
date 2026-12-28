@@ -13,7 +13,7 @@ namespace Trellis
 		internal static void destroy(ref Texture2D texture) => Live.destroy(ref texture);
 		internal static void destroy(ref Texture3D texture) => Live.destroy(ref texture);
 
-		// SetPixels32 holds il2cpp arrays weakly
+		// SetPixels32 hold il2cpp arrays weakly
 		internal static unsafe Texture3D createVolume(int width, int height, int depth, Color32[] pixels, string name)
 		{
 			Texture3D texture = new Texture3D(width, height, depth, TextureFormat.RGBA32, false)
@@ -39,7 +39,7 @@ namespace Trellis
 
 		internal static void destroy(Texture2D texture) => Live.destroy(ref texture);
 
-		// never share these through an evicting cache
+		// never share through evicting cache
 		internal static Texture2D createSolid(Color color)
 		{
 			Texture2D texture = new Texture2D(1, 1, TextureFormat.RGBA32, false);

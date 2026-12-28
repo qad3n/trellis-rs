@@ -4,7 +4,7 @@ namespace Trellis
 {
 	internal static class PixelGrid
 	{
-		// half to even makes equal spans uneven
+		// half to even make equal spans uneven
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		internal static float round(float value) => FastMath.floor(value + 0.5f);
 

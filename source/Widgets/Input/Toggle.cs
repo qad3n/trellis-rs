@@ -24,7 +24,7 @@ namespace Trellis
 
 		private static int m_boldVersion = -1;
 
-		// bold label ink ends short of its width
+		// bold label ink end short of width
 		internal static float toggleGap => Widgets.kToggleGap - Widgets.kInkTrail;
 
 		internal static bool drawToggle(ref float y, float w, bool value, string label, float reserveRight = 0f, string tooltip = null, bool disabled = false)
@@ -224,7 +224,7 @@ namespace Trellis
 
 		private static bool toggleInline(ref float y, float w, ref bool value, string label, string pickerId, ref Color color, string secondaryId, ref Color secondaryColor, string[] options, ref int styleIndex, ref bool[] selected, bool multiSelect, string tooltip, bool requireOne = false, OptionHint[] hints = null)
 		{
-			// a revealing row rebases the block offset
+			// revealing row rebase block offset
 			RowFlow.Scope row = Widgets.beginRow(ref y, RowPrefix.kToggle, label);
 
 			float offsetX = MenuHost.m_blockOffset.x;

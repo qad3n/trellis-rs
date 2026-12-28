@@ -77,7 +77,7 @@ namespace Trellis
 			return SelectLayout.kMaxVisible * (SelectLayout.kH + ListLayout.kRowGap) - ListLayout.kRowGap;
 		}
 
-		// rects here are clip local
+		// rects here clip local
 		private static void selectAt(int index, Rect rowRect, float contentW)
 		{
 			SelectItem item = Widgets.m_selectItems(index);
@@ -97,7 +97,7 @@ namespace Trellis
 
 			float rightX = x + contentW - SelectLayout.kPadX;
 
-			// a disabled scope would shift later ids
+			// disabled scope would shift later ids
 			Color prevColor = Gui.color;
 			if (!item.m_enabled)
 				Gui.color = ColorMath.fade(prevColor, ThemeConstants.Chrome.kInactiveAlpha);

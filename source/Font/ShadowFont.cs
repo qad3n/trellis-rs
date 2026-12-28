@@ -6,12 +6,12 @@ using UnityEngine.TextCore.Text;
 
 namespace Trellis
 {
-	// imgui binds one sdf material per font
+	// imgui bind one sdf material per font
 	internal static class ShadowFont
 	{
 		private static class Shape
 		{
-			// past 0.8 combined the blur draws boxes
+			// blur draw boxes past 0.8 combined
 			internal const float kSoftness = 0.35f;
 			internal const float kDilate = 0.2f;
 		}
@@ -24,10 +24,10 @@ namespace Trellis
 
 		private static readonly Dictionary<IntPtr, Font> kClones = new Dictionary<IntPtr, Font>();
 
-		// unity 6 dropped the shader parameter
+		// unity 6 dropped shader parameter
 		private static readonly MethodInfo kCachedAsset = typeof(TextSettings).GetMethod(ShadowFont.kAssetMethod, new[] { typeof(Font), typeof(Shader) }) ?? typeof(TextSettings).GetMethod(ShadowFont.kAssetMethod, new[] { typeof(Font) });
 
-		// clones are never destroyed
+		// clones never destroyed
 		internal static Font of(Font source)
 		{
 			if (!Live.alive(source))
@@ -78,7 +78,7 @@ namespace Trellis
 			}
 		}
 
-		// same cache key imgui uses
+		// same cache key as imgui
 		private static FontAsset asset(Font font, Shader shader)
 		{
 			if (ShadowFont.kCachedAsset == null)

@@ -136,7 +136,7 @@ namespace Trellis
 				return false;
 			}
 
-			// the game relocks during the close fade
+			// game relock during close fade
 			if (MenuHost.m_visible)
 			{
 				Cursor.visible = true;
@@ -454,7 +454,7 @@ namespace Trellis
 
 			float maxScroll = LayoutMath.scrollMax(virtualH, RectMath.h(viewRect));
 
-			// unity scroll view eats unused wheel events
+			// unity scroll view eat unused wheel events
 			bool wheel = Event.current.type == EventType.ScrollWheel && (popupOpen || RectMath.contains(viewRect, MenuHost.mousePosition));
 			if (wheel)
 				Event.current.Use();

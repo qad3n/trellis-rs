@@ -108,7 +108,7 @@ namespace Trellis
 
 			TextAnchor originalAlign = style.alignment;
 
-			// each style write is an interop call
+			// each style write go through interop call
 			bool resized = fit.m_fontSize != metrics.m_fontSize;
 			if (resized)
 				style.fontSize = fit.m_fontSize;
@@ -457,7 +457,7 @@ namespace Trellis
 			return best;
 		}
 
-		// resolved rainbow colour changes every frame
+		// resolved rainbow colour change every frame
 		private static string toned(string text, ThemeSlot slot) => UiText.tinted(text, ThemeConfig.SlotColor[(int)slot]);
 	}
 }
