@@ -5,14 +5,11 @@ use crate::motion::Part;
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::{Face, TextStyle};
-use crate::theme::{Control, Paint, Slot, Theme};
+use crate::theme::{Control, Paint, Slot, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 
 mod layout {
-    // room above and below the box
-    pub const EDGE: f32 = 1.0;
-    pub const BELOW: f32 = 2.0;
     pub const SLACK: f32 = 1.0;
 }
 
@@ -47,6 +44,7 @@ impl<'f> Ui<'f> {
     }
 
     pub(super) fn choice(&mut self, id: Id, text: &str) -> ItemState {
+        let skin: Style = self.theme().style;
         let theme: Theme = *self.theme();
         let line: Option<f32> = self.region().line();
         let left: f32 = theme.sizes.check + theme.spacing.sm;
@@ -59,10 +57,10 @@ impl<'f> Ui<'f> {
         } else {
             Vec2::new(single.x + layout::SLACK, 0.0)
         };
-        let height: f32 = theme.sizes.check.max(label.y) + layout::EDGE * 2.0;
+        let height: f32 = theme.sizes.check.max(label.y) + skin.check.edge * 2.0;
         let rect: Rect = self.place(Vec2::new(left + label.x, height));
         if self.region().axis() == Axis::Vertical {
-            self.region().advance(layout::BELOW);
+            self.region().advance(skin.check.below);
         }
 
         self.interact(id, rect, Sense::click().focusable())
@@ -79,16 +77,17 @@ pub(crate) fn body(ui: &mut Ui<'_>, id: Id, on: bool, hovered: bool) -> Paint {
 }
 
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, on: bool, mark: Choice) {
+    let skin: Style = ui.theme().style;
     let theme: Theme = *ui.theme();
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
     let (face, size): (Face, f32) = (TextStyle::Strong.face(), TextStyle::Strong.size(&theme.fonts));
     let left: f32 = rect.x + theme.sizes.check + theme.spacing.sm;
     let room: f32 = rect.right() - left;
-    let tall: bool = rect.h > theme.sizes.check + layout::EDGE * 2.0;
+    let tall: bool = rect.h > theme.sizes.check + skin.check.edge * 2.0;
     let wraps: bool = tall && ui.fonts().measure(face, size, text).x > room;
     let row: Rect = if wraps {
-        Rect::new(rect.x, rect.y, rect.w, theme.sizes.check + layout::EDGE * 2.0)
+        Rect::new(rect.x, rect.y, rect.w, theme.sizes.check + skin.check.edge * 2.0)
     } else {
         rect
     };
@@ -107,7 +106,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, on: bool, mark: Ch
     let over: bool = state.m_hovered && state.m_enabled;
     let ink: Color = theme.palette.get(if over { Slot::HoverText } else { Slot::Text });
     if wraps {
-        let at: Vec2 = Vec2::new(left, rect.y + layout::EDGE - super::touch::LIFT);
+        let at: Vec2 = Vec2::new(left, rect.y + skin.check.edge - skin.touch.lift);
         ui.painter().textWrapped(at, face, size, room, text, ink);
     } else {
         ui.caption(Rect::new(left, rect.y, room, rect.h), text, TextStyle::Strong, Align::Start, ink);

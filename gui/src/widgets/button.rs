@@ -5,7 +5,7 @@ use crate::layout::{Align, Axis};
 use crate::pictures::Source;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
-use crate::theme::{Paint, Slot, Theme};
+use crate::theme::{Paint, Slot, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 use trellis_render::Sprite;
@@ -65,6 +65,7 @@ fn content(ui: &mut Ui<'_>, text: &str, icon: bool) -> f32 {
 }
 
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, icon: Option<&Sprite>) {
+    let skin: Style = ui.theme().style;
     let theme: Theme = *ui.theme();
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
@@ -79,7 +80,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, icon: Option<&Spri
     super::frame(ui.painter(), &theme, rect, body.m_fill, body.m_border);
 
     // held text moves down a pixel
-    let shift: f32 = super::sink(held);
+    let shift: f32 = super::sink(held, &skin);
     let label: Rect = Rect::new(rect.x, rect.y + shift, rect.w, rect.h);
     match icon {
         Some(sprite) => paintIcon(ui, label, text, sprite, style, ink),

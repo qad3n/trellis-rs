@@ -9,7 +9,7 @@ use crate::layout::Size;
 use crate::paint::{Mark, Painter};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::Face;
-use crate::theme::{Slot, Theme};
+use crate::theme::{Slot, Style, Theme};
 use std::cmp::Ordering;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
@@ -202,6 +202,7 @@ impl<'f> Ui<'f> {
     }
 
     fn headings(&mut self, table: &mut Table, rect: Rect) {
+        let skin: Style = self.theme().style;
         let theme: Theme = *self.theme();
         let grip: f32 = theme.sizes.grip;
         let size: f32 = theme.fonts.compact;
@@ -253,8 +254,9 @@ impl<'f> Ui<'f> {
                     arrow.center(),
                     theme.sizes.icon,
                     facing,
-                    theme.sizes.border * glyph::shape::STROKE,
+                    theme.sizes.border * skin.glyph.stroke,
                     ink,
+                    &skin,
                 );
             }
             painter.vline(cell.right(), cell.y, cell.bottom(), theme.sizes.border, theme.palette.get(Slot::Border));

@@ -8,7 +8,7 @@ use crate::motion::Part;
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
-use crate::theme::{Control, Slot, Theme};
+use crate::theme::{Control, Slot, Style, Theme};
 use std::borrow::Cow;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
@@ -138,6 +138,7 @@ impl<'f> Ui<'f> {
 
     // an arrow of a sliding strip, dim with nothing left on its side, true when it was clicked
     fn tabArrow(&mut self, id: Id, cell: Rect, row: &ArrowRow, more: bool) -> bool {
+        let skin: Style = self.theme().style;
         let theme: Theme = *self.theme();
         let state: ItemState = self.enabled(more).interact(id, cell, Sense::click());
         let lit: f32 = super::hovered(self, &state);
@@ -156,8 +157,9 @@ impl<'f> Ui<'f> {
             cell.center(),
             theme.sizes.icon,
             row.m_facing,
-            theme.sizes.border * glyph::shape::STROKE,
+            theme.sizes.border * skin.glyph.stroke,
             ink,
+            &skin,
         );
 
         let clicked: bool = state.m_clicked;
@@ -292,6 +294,7 @@ impl<'f> Ui<'f> {
     }
 
     pub(crate) fn paintTab(&mut self, state: &ItemState, tab: &Tab<'_>, selected: bool, close: Option<&ItemState>) {
+        let skin: Style = self.theme().style;
         let theme: Theme = *self.theme();
         let cell: Rect = state.m_rect;
         let style: TextStyle = if selected {
@@ -326,7 +329,7 @@ impl<'f> Ui<'f> {
             painter.sprite(sprite, slot, Color::WHITE);
         }
         painter.text(
-            Vec2::new(left, cell.center().y - label.y * 0.5 - super::touch::LIFT),
+            Vec2::new(left, cell.center().y - label.y * 0.5 - skin.touch.lift),
             style.face(),
             size,
             tab.m_label,
@@ -347,8 +350,9 @@ impl<'f> Ui<'f> {
             painter,
             close.m_rect.center(),
             close.m_rect.w,
-            theme.sizes.border * glyph::shape::STROKE,
+            theme.sizes.border * skin.glyph.stroke,
             ink.withAlpha(ink.m_a * shown),
+            &skin,
         );
     }
 }

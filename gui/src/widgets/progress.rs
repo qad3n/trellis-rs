@@ -2,13 +2,11 @@ use super::{Item, Look};
 use crate::context::{Id, Ui};
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
-use crate::theme::{Slot, Theme};
+use crate::theme::{Slot, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::Rect;
 
 mod layout {
-    // segment share for unknown length
-    pub const BUSY: f32 = 0.3;
     // shortest fill drawn
     pub const LEAST: f32 = 1.0;
 }
@@ -26,6 +24,7 @@ impl<'f> Ui<'f> {
 }
 
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, amount: Option<f32>) {
+    let skin: Style = ui.theme().style;
     let theme: Theme = *ui.theme();
     let rect: Rect = item.m_state.m_rect;
     let filled: Rect = match amount {
@@ -34,7 +33,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, amount: Option<f32>) {
             Rect::new(rect.x, rect.y, rect.w * shown, rect.h)
         }
 
-        None => Rect::centered(rect.center(), Vec2::new(rect.w * layout::BUSY, rect.h)),
+        None => Rect::centered(rect.center(), Vec2::new(rect.w * skin.progress.busy, rect.h)),
     };
 
     let painter: &mut Painter = ui.painter();

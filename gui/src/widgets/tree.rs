@@ -6,7 +6,7 @@ use crate::layout::Stack;
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::Face;
-use crate::theme::{Slot, Space, Theme};
+use crate::theme::{Slot, Space, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 
@@ -202,6 +202,7 @@ impl<'f> Ui<'f> {
         turn: Option<f32>,
         target: Option<Place>,
     ) {
+        let skin: Style = self.theme().style;
         let theme: Theme = *self.theme();
         let rect: Rect = state.m_rect;
         let size: f32 = theme.fonts.compact;
@@ -218,7 +219,7 @@ impl<'f> Ui<'f> {
             painter.rect(rect, fill);
         }
         if let Some(turn) = turn {
-            glyph::turned(painter, arrow.center(), arrow.w, turn, theme.sizes.border * glyph::shape::STROKE, ink);
+            glyph::turned(painter, arrow.center(), arrow.w, turn, theme.sizes.border * skin.glyph.stroke, ink, &skin);
         }
         painter.text(Vec2::new(left, rect.center().y - height * 0.5), Face::Sans, size, &shown, ink);
 

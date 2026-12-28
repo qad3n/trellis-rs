@@ -7,8 +7,6 @@ use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 use trellis_render::Sprite;
 
-pub(crate) const SWATCH: f32 = 22.0;
-
 // the light key of a swatch's chosen edge
 const CHOSEN: &str = "chosen";
 

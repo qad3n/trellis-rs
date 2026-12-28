@@ -6,18 +6,13 @@ use crate::input::Key;
 use crate::layout::{Align, Size};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
-use crate::theme::{Control, Paint, Slot, Theme};
+use crate::theme::{Control, Paint, Slot, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::Rect;
 
 // lists longer than this get a search field at the top of the popup
 const SEARCH_FROM: usize = 10;
 pub(crate) const CARET: &str = "  v";
-
-mod pad {
-    pub const LEFT: f32 = 10.0;
-    pub const RIGHT: f32 = 20.0;
-}
 
 // the search text of an open dropdown
 #[derive(Clone, Debug, Default)]
@@ -96,6 +91,7 @@ impl<'f> Ui<'f> {
 }
 
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, open: bool) {
+    let skin: Style = ui.theme().style;
     let theme: Theme = *ui.theme();
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
@@ -108,9 +104,9 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, open: bool) {
     super::frame(ui.painter(), &theme, rect, body.m_fill, body.m_border);
 
     let held: bool = super::held(state);
-    let shift: f32 = super::sink(held);
-    let room: f32 = (rect.w - pad::LEFT - pad::RIGHT).max(0.0);
-    let label: Rect = Rect::new(rect.x + pad::LEFT, rect.y + shift, room, rect.h);
+    let shift: f32 = super::sink(held, &skin);
+    let room: f32 = (rect.w - skin.dropdown.left - skin.dropdown.right).max(0.0);
+    let label: Rect = Rect::new(rect.x + skin.dropdown.left, rect.y + shift, room, rect.h);
     ui.caption(label, &format!("{text}{CARET}"), TextStyle::Compact, Align::Start, theme.palette.get(Slot::Text));
 
     super::pressTint(ui, rect, state.m_id, held);

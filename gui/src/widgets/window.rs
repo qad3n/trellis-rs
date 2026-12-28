@@ -8,12 +8,9 @@ use crate::motion::Part;
 use crate::paint::{BoxMetrics, Painter};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
-use crate::theme::{Slot, Theme};
+use crate::theme::{Slot, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
-
-// resize corner in grip widths
-const CORNER: f32 = 2.0;
 
 // where a floating window sits, kept by id
 #[derive(Clone, Copy, Debug, Default)]
@@ -32,13 +29,14 @@ pub(crate) fn closeRect(band: Rect) -> Rect { Rect::new(band.right() - band.h, b
 
 // the close cross of a title band, its red hover fill stays above the accent rule like the band it sits in
 pub(crate) fn closeMark(painter: &mut Painter, theme: &Theme, band: Rect, danger: f32) {
+    let skin: Style = theme.style;
     let close: Rect = closeRect(band);
     let red: Color = theme.palette.get(Slot::Danger);
     let fill: Rect = Rect::new(close.x, close.y, close.w, close.h - theme.sizes.bar);
     painter.rect(fill, red.withAlpha(red.m_a * danger));
 
     let cross: Color = theme.palette.get(Slot::MutedText).lerp(theme.palette.get(Slot::Text), danger);
-    glyph::cross(painter, close.center(), theme.sizes.icon, theme.sizes.border * glyph::shape::STROKE, cross);
+    glyph::cross(painter, close.center(), theme.sizes.icon, theme.sizes.border * skin.glyph.stroke, cross, &skin);
 }
 
 impl<'f> Ui<'f> {
@@ -83,10 +81,11 @@ impl<'f> Ui<'f> {
         open: &mut bool,
         add: impl FnOnce(&mut Self),
     ) -> ItemState {
+        let skin: Style = self.theme().style;
         let theme: Theme = *self.theme();
         let screen: Rect = self.screen();
         let band: Rect = Rect::new(rect.x, rect.y, rect.w, theme.sizes.title_band);
-        let corner: f32 = theme.sizes.grip * CORNER;
+        let corner: f32 = theme.sizes.grip * skin.window.corner;
         let grip: Rect = Rect::new(rect.right() - corner, rect.bottom() - corner, corner, corner);
 
         let closed: ItemState = self.interact(id.with("close"), closeRect(band), Sense::click());
@@ -127,13 +126,14 @@ impl<'f> Ui<'f> {
 
     // the window background, band with its accent rule, title, close cross and resize mark
     fn windowFrame(&mut self, rect: Rect, title: &str, danger: f32) {
+        let skin: Style = self.theme().style;
         let theme: Theme = *self.theme();
         let band: Rect = Rect::new(rect.x, rect.y, rect.w, theme.sizes.title_band);
         let pad: f32 = theme.spacing.md;
         let room: Rect = Rect::new(band.x + pad, band.y, (closeRect(band).x - band.x - pad * 2.0).max(0.0), band.h);
         let ink: Color = theme.palette.get(Slot::Text);
         let radius: f32 = theme.rounding.panel;
-        let corner: f32 = theme.sizes.grip * CORNER;
+        let corner: f32 = theme.sizes.grip * skin.window.corner;
         let mark: Vec2 = Vec2::new(rect.right(), rect.bottom()) - Vec2::splat(theme.sizes.grip * 0.5);
         let painter: &mut Painter = self.painter();
         let border: f32 = theme.sizes.border;

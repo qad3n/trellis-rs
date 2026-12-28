@@ -5,18 +5,9 @@ use crate::layout::Align;
 use crate::paint::Painter;
 use crate::response::{ItemState, Sense};
 use crate::text::{Face, TextStyle};
-use crate::theme::{Slot, Theme};
+use crate::theme::{Slot, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
-
-mod layout {
-    pub const PAD: f32 = 10.0;
-    pub const TITLE_INSET: f32 = 12.0;
-    pub const MARGIN: f32 = 12.0;
-    pub const FOOTER: f32 = 24.0;
-    pub const STRIPE: f32 = 2.0;
-    pub const META_SIZE: f32 = 12.0;
-}
 
 // the frame an app draws around a window with no system title bar
 #[derive(Clone, Copy, Debug, Default)]
@@ -64,10 +55,11 @@ impl<'a> Shell<'a> {
 impl Ui<'_> {
     // the whole window: title band, one panel with the content and a footer, the band moves the window
     pub fn shell(&mut self, shell: &Shell<'_>, add: impl FnOnce(&mut Self)) -> ShellAction {
+        let skin: Style = self.theme().style;
         let theme: Theme = *self.theme();
         let screen: Rect = self.screen();
         let stripe: f32 = if shell.m_stripe {
-            layout::STRIPE + theme.sizes.border
+            skin.shell.stripe + theme.sizes.border
         } else {
             0.0
         };
@@ -78,8 +70,8 @@ impl Ui<'_> {
         super::titleBand(painter, &theme, band, theme.glow());
 
         if shell.m_stripe {
-            painter.rect(Rect::new(screen.x, screen.y, screen.w, layout::STRIPE), theme.palette.get(Slot::Accent));
-            painter.rect(Rect::new(screen.x, screen.y + layout::STRIPE, screen.w, theme.sizes.border), Color::BLACK);
+            painter.rect(Rect::new(screen.x, screen.y, screen.w, skin.shell.stripe), theme.palette.get(Slot::Accent));
+            painter.rect(Rect::new(screen.x, screen.y + skin.shell.stripe, screen.w, theme.sizes.border), Color::BLACK);
         }
 
         let left: f32 = band.right() - band.h * 2.0;
@@ -88,16 +80,20 @@ impl Ui<'_> {
         self.shellTitle(shell, Rect::new(band.x, band.y, left - band.x, band.h - theme.sizes.bar));
 
         let written: bool = shell.m_footer.iter().any(|text| !text.is_empty());
-        let foot: f32 = if written { layout::FOOTER } else { layout::PAD };
-        let top: f32 = band.bottom() + layout::PAD;
+        let foot: f32 = if written {
+            skin.shell.footer
+        } else {
+            skin.shell.pad
+        };
+        let top: f32 = band.bottom() + skin.shell.pad;
         let tall: f32 = (screen.bottom() - foot - top).max(0.0);
-        let panel: Rect = Rect::new(screen.x + layout::PAD, top, screen.w - layout::PAD * 2.0, tall);
+        let panel: Rect = Rect::new(screen.x + skin.shell.pad, top, screen.w - skin.shell.pad * 2.0, tall);
         let painter: &mut Painter = self.painter();
         super::frame(painter, &theme, panel, theme.panelFill(), theme.palette.get(Slot::Border));
 
         painter.pushClip(panel);
 
-        self.inside("shell", panel.inset(layout::MARGIN), add);
+        self.inside("shell", panel.inset(skin.shell.margin), add);
 
         self.painter().popClip();
 
@@ -111,10 +107,11 @@ impl Ui<'_> {
     }
 
     fn shellTitle(&mut self, shell: &Shell<'_>, band: Rect) {
+        let skin: Style = self.theme().style;
         let theme: Theme = *self.theme();
         let (face, size): (Face, f32) = shell.m_face.unwrap_or((Face::Bold, theme.fonts.heading));
         let height: f32 = self.fonts().lineHeight(face, size);
-        let mut at: Vec2 = Vec2::new(band.x + layout::TITLE_INSET, band.y + (band.h - height) * 0.5);
+        let mut at: Vec2 = Vec2::new(band.x + skin.shell.title_inset, band.y + (band.h - height) * 0.5);
         for (run, slot) in shell.m_title {
             let width: f32 = self.fonts().measure(face, size, run).x;
 
@@ -123,13 +120,13 @@ impl Ui<'_> {
             at.x += width;
         }
 
-        let left: f32 = at.x + layout::PAD;
-        let room: Vec2 = Vec2::new((band.right() - layout::PAD - left).max(0.0), band.h);
-        let meta: Vec2 = self.fonts().measure(Face::Sans, layout::META_SIZE, shell.m_meta);
-        let shown: String = self.fonts().ellipsize(Face::Sans, layout::META_SIZE, shell.m_meta, room.x).into_owned();
+        let left: f32 = at.x + skin.shell.pad;
+        let room: Vec2 = Vec2::new((band.right() - skin.shell.pad - left).max(0.0), band.h);
+        let meta: Vec2 = self.fonts().measure(Face::Sans, skin.shell.meta_size, shell.m_meta);
+        let shown: String = self.fonts().ellipsize(Face::Sans, skin.shell.meta_size, shell.m_meta, room.x).into_owned();
         let spot: Vec2 = Vec2::new(left + (room.x - meta.x).max(0.0), band.y + (band.h - meta.y) * 0.5);
         let muted: Color = theme.palette.get(Slot::MutedText);
-        self.painter().text(spot, Face::Sans, layout::META_SIZE, &shown, muted);
+        self.painter().text(spot, Face::Sans, skin.shell.meta_size, &shown, muted);
 
         let id: Id = self.makeId("shell band");
         let state: ItemState = self.interact(id, band, Sense::drag());
@@ -140,6 +137,7 @@ impl Ui<'_> {
     }
 
     fn shellButtons(&mut self, band: Rect) -> ShellAction {
+        let skin: Style = self.theme().style;
         let theme: Theme = *self.theme();
         let side: f32 = band.h;
         let cell = |place: f32| Rect::new(band.right() - side * place, band.y, side, band.h - theme.sizes.bar);
@@ -158,7 +156,7 @@ impl Ui<'_> {
         let painter: &mut Painter = self.painter();
         painter.hline(middle.x - reach, middle.x + reach, middle.y, theme.sizes.border, dash);
 
-        glyph::cross(painter, close.m_rect.center(), theme.sizes.icon, theme.sizes.border * 1.5, cross);
+        glyph::cross(painter, close.m_rect.center(), theme.sizes.icon, theme.sizes.border * 1.5, cross, &skin);
 
         if minimize.m_clicked {
             let window: crate::host::WindowKey = self.windowKey();

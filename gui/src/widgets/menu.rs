@@ -9,14 +9,11 @@ use crate::motion::Part;
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
-use crate::theme::{Control, Paint, Slot, Space, Theme};
+use crate::theme::{Control, Paint, Slot, Space, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 
 mod row {
-    pub const LEFT: f32 = 10.0;
-    pub const RIGHT: f32 = 4.0;
-    pub const SLACK: f32 = 10.0;
     pub const INDENT: &str = "  ";
 }
 
@@ -168,10 +165,11 @@ impl<'f> Ui<'f> {
 
     // a full width menu row that asks its popup for room for the text, shortcut and arrow
     pub(crate) fn rowRect(&mut self, text: &str, shortcut: &str, sub: bool) -> Rect {
+        let skin: Style = self.theme().style;
         let theme: Theme = *self.theme();
         let gap: f32 = theme.spacing.sm;
         let written: f32 = self.measure(TextStyle::Compact, text).x;
-        let mut width: f32 = indent(self) + written + row::RIGHT + row::SLACK;
+        let mut width: f32 = indent(self) + written + skin.item.right + skin.item.slack;
         if !shortcut.is_empty() {
             width += theme.spacing.xl + self.measure(TextStyle::Small, shortcut).x;
         }
@@ -221,9 +219,13 @@ impl<'f> Response<'_, 'f> {
 }
 
 // where a row's text starts
-fn indent(ui: &mut Ui<'_>) -> f32 { row::LEFT + ui.measure(TextStyle::Compact, row::INDENT).x }
+fn indent(ui: &mut Ui<'_>) -> f32 {
+    let skin: Style = ui.theme().style;
+    skin.item.left + ui.measure(TextStyle::Compact, row::INDENT).x
+}
 
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, row: &Row) {
+    let skin: Style = ui.theme().style;
     let theme: Theme = *ui.theme();
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
@@ -248,7 +250,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, row: &Row) {
 
     let gap: f32 = theme.spacing.sm;
     let left: f32 = rect.x + indent(ui);
-    let label: Rect = Rect::new(left, rect.y, (rect.right() - row::RIGHT - left).max(0.0), rect.h);
+    let label: Rect = Rect::new(left, rect.y, (rect.right() - skin.item.right - left).max(0.0), rect.h);
     ui.caption(label, &row.m_text, TextStyle::Compact, Align::Start, ink);
     if !row.m_shortcut.is_empty() {
         ui.caption(label, &row.m_shortcut, TextStyle::Small, Align::End, theme.palette.get(Slot::MutedText));
@@ -262,8 +264,9 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, row: &Row) {
             arrow.center(),
             theme.sizes.icon,
             Facing::Right,
-            theme.sizes.border * glyph::shape::STROKE,
+            theme.sizes.border * skin.glyph.stroke,
             ink,
+            &skin,
         );
     }
 }

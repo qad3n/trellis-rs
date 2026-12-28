@@ -5,7 +5,7 @@ use crate::motion::Part;
 use crate::paint::{BoxMetrics, Painter};
 use crate::response::ItemState;
 use crate::text::{Face, Fitted, TextStyle};
-use crate::theme::{Chrome, Control, Paint, Slot, Theme};
+use crate::theme::{Chrome, Control, Paint, Slot, Style, Theme};
 pub use badge::Status;
 pub use board::{Board, View as BoardView};
 pub use buttons::Action;
@@ -261,17 +261,8 @@ pub(crate) mod lights {
     pub const ON: &str = "on";
 }
 
-pub(crate) mod touch {
-    // label rise inside line box
-    pub const LIFT: f32 = 1.0;
-    // label drop while held
-    pub const SINK: f32 = 1.0;
-    // black film over held control
-    pub const FILM: f32 = 0.25;
-}
-
 // label offset while held
-pub(crate) fn sink(held: bool) -> f32 { if held { touch::SINK } else { 0.0 } }
+pub(crate) fn sink(held: bool, skin: &Style) -> f32 { if held { skin.touch.sink } else { 0.0 } }
 
 pub(crate) fn held(state: &ItemState) -> bool { state.m_enabled && state.m_pressed && state.m_hovered }
 
@@ -286,6 +277,7 @@ pub(crate) fn chrome(ui: &mut Ui<'_>, state: &ItemState, control: Control) -> Pa
 impl Ui<'_> {
     // one line of text in a rect, shrunk or cut when it does not fit
     pub fn caption(&mut self, rect: Rect, text: &str, style: TextStyle, align: Align, color: Color) {
+        let skin: Style = self.theme().style;
         if rect.w <= 0.0 || text.is_empty() {
             return;
         }
@@ -297,7 +289,7 @@ impl Ui<'_> {
         }
 
         let left: f32 = rect.x + aligned(align, rect.w, fitted.m_measured.x);
-        let top: f32 = rect.y + (rect.h - fitted.m_measured.y) * 0.5 - touch::LIFT;
+        let top: f32 = rect.y + (rect.h - fitted.m_measured.y) * 0.5 - skin.touch.lift;
         let at: Vec2 = Vec2::new(left, top);
         match fitted.m_wrap {
             Some(width) => {
@@ -347,9 +339,10 @@ pub(crate) fn ring(ui: &mut Ui<'_>, state: &ItemState) -> f32 {
 
 // the dark film over a held control
 pub(crate) fn pressTint(ui: &mut Ui<'_>, rect: Rect, id: Id, held: bool) {
+    let skin: Style = ui.theme().style;
     let lit: f32 = ui.lightOf(Part::Press, id.with(lights::PRESS), held);
     let radius: f32 = ui.theme().rounding.widget;
-    ui.painter().tint(rect, radius, Color::BLACK.withAlpha(touch::FILM * lit));
+    ui.painter().tint(rect, radius, Color::BLACK.withAlpha(skin.touch.film * lit));
 }
 
 // a control box with the theme rounding and border

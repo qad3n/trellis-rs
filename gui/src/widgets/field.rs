@@ -6,22 +6,13 @@ use crate::motion::Part;
 use crate::paint::{BoxMetrics, Painter};
 use crate::response::{ItemState, Sense};
 use crate::text::{CharFilter, EditResult, Face, FontSet, Layout, Move, TextEdit, TextStyle, mask};
-use crate::theme::{Control, Paint, Slot, Theme};
+use crate::theme::{Control, Paint, Slot, Style, Theme};
 use std::borrow::Cow;
 use std::cell::RefMut;
 use std::ops::Range;
 use std::time::Duration;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
-
-mod layout {
-    pub const INSET: f32 = 3.0;
-    pub const CARET: f32 = 1.0;
-    // selection alpha
-    pub const SELECTION: f32 = 0.35;
-    // seconds caret stay lit then dark
-    pub const BLINK: f64 = 0.53;
-}
 
 // caret, selection and scroll of one field kept by id
 #[derive(Clone, Debug, Default)]
@@ -150,9 +141,10 @@ impl Shape {
 
 // where the first line of text starts inside a field
 fn origin(theme: &Theme, rect: Rect, line: f32, spec: Spec) -> Vec2 {
+    let skin: Style = theme.style;
     let x: f32 = rect.x + theme.spacing.snug;
     if spec.multiline() {
-        return Vec2::new(x, rect.y + layout::INSET);
+        return Vec2::new(x, rect.y + skin.field.inset);
     }
 
     Vec2::new(x, rect.y + (rect.h - line) * 0.5)
@@ -170,6 +162,7 @@ pub(crate) fn height(ui: &mut Ui<'_>, spec: Spec) -> f32 {
 
 // runs one text field at a rect and edits the string while it has keyboard focus
 pub(crate) fn edit(ui: &mut Ui<'_>, id: Id, rect: Rect, text: &mut String, spec: Spec) -> (ItemState, EditResult) {
+    let skin: Style = ui.theme().style;
     let theme: Theme = *ui.theme();
     let mut state: ItemState = ui.interact(id, rect, Sense::drag().focusable());
 
@@ -264,7 +257,7 @@ pub(crate) fn edit(ui: &mut Ui<'_>, id: Id, rect: Rect, text: &mut String, spec:
     let row: usize = layout.row(cursor);
     let x: f32 = shape.x(&mut fonts, &view, layout.reach(&view, row).start, cursor);
     let y: f32 = row as f32 * line;
-    let room: Vec2 = Vec2::new(rect.w - theme.spacing.snug * 2.0, rect.h - layout::INSET * 2.0).max(Vec2::ZERO);
+    let room: Vec2 = Vec2::new(rect.w - theme.spacing.snug * 2.0, rect.h - skin.field.inset * 2.0).max(Vec2::ZERO);
     field.m_scroll = if spec.multiline() {
         Vec2::new(0.0, follow(field.m_scroll.y, y, line, room.y, layout.len() as f32 * line))
     } else {
@@ -272,7 +265,7 @@ pub(crate) fn edit(ui: &mut Ui<'_>, id: Id, rect: Rect, text: &mut String, spec:
         Vec2::new(follow(field.m_scroll.x, x, 0.0, room.x, wide), 0.0)
     };
 
-    let caret: Rect = Rect::new(start.x + x - field.m_scroll.x, start.y + y - field.m_scroll.y, layout::CARET, line);
+    let caret: Rect = Rect::new(start.x + x - field.m_scroll.x, start.y + y - field.m_scroll.y, skin.field.caret, line);
 
     drop(fonts);
 
@@ -291,6 +284,7 @@ fn follow(scroll: f32, at: f32, extent: f32, view: f32, content: f32) -> f32 {
 }
 
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, field: &Field) {
+    let skin: Style = ui.theme().style;
     let theme: Theme = *ui.theme();
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
@@ -337,7 +331,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, field: &Field) {
         if spec.multiline() {
             (top(row), line)
         } else {
-            (rect.y + layout::INSET, rect.h - layout::INSET * 2.0)
+            (rect.y + skin.field.inset, rect.h - skin.field.inset * 2.0)
         }
     };
 
@@ -362,7 +356,8 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, field: &Field) {
             let left: f32 = shape.x(&mut fonts, &shown, content.start, from);
             let right: f32 = shape.x(&mut fonts, &shown, content.start, to);
             let (y, tall): (f32, f32) = band(row);
-            painter.rect(Rect::new(start.x + left - scroll.x, y, right - left, tall), accent.faded(layout::SELECTION));
+            painter
+                .rect(Rect::new(start.x + left - scroll.x, y, right - left, tall), accent.faded(skin.field.selection));
         }
     }
 
@@ -371,18 +366,18 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, field: &Field) {
     }
 
     let first: usize = (scroll.y / line).floor().max(0.0) as usize;
-    let last: usize = ((scroll.y + rect.h - layout::INSET * 2.0) / line).ceil().max(0.0) as usize;
+    let last: usize = ((scroll.y + rect.h - skin.field.inset * 2.0) / line).ceil().max(0.0) as usize;
     for (row, content) in layout.ranges().enumerate().take(last + 1).skip(first) {
         let at: Vec2 = Vec2::new(start.x - scroll.x, top(row));
         painter.text(at, shape.m_face, shape.m_size, &shown[content], ink);
     }
 
-    let dark: bool = (now - saved.m_since) / layout::BLINK % 2.0 >= 1.0;
+    let dark: bool = (now - saved.m_since) / f64::from(skin.field.blink) % 2.0 >= 1.0;
     if focused && !dark {
         let row: usize = layout.row(caret);
         let x: f32 = shape.x(&mut fonts, &shown, layout.reach(&shown, row).start, caret);
         let (y, tall): (f32, f32) = band(row);
-        painter.stroke(Rect::new(start.x + x - scroll.x, y, layout::CARET, tall), accent);
+        painter.stroke(Rect::new(start.x + x - scroll.x, y, skin.field.caret, tall), accent);
     }
     painter.popClip();
 
@@ -396,7 +391,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, field: &Field) {
     drop(fonts);
 
     if focused {
-        ui.repaintAfter(Duration::from_secs_f64(layout::BLINK));
+        ui.repaintAfter(Duration::from_secs_f32(skin.field.blink));
     }
 }
 

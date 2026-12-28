@@ -11,7 +11,7 @@ use crate::paint::Painter;
 use crate::pictures::Picture;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::{Face, TextStyle};
-use crate::theme::{Slot, Theme};
+use crate::theme::{Slot, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 
@@ -23,10 +23,6 @@ const FIND_SECONDS: f64 = 1.0;
 mod layout {
     // search share of field width beside row bar
     pub const SEARCH: f32 = 0.5;
-    // branch line place in its indent step
-    pub const BRANCH: f32 = 0.4;
-    // mark dot radius in small gaps
-    pub const DOT: f32 = 0.75;
 }
 
 // what the row bar, the delete key or a context menu asked the owner of a list to do
@@ -518,6 +514,7 @@ pub(crate) fn paintRow(
 // a row's picture in a square at its start, a picture that fails to load leaves the square empty
 // the guide lines that tie a nested row to the row it hangs from, one column per depth step
 fn paintBranches(ui: &mut Ui<'_>, row: Rect, depth: u32, below: impl Fn(u32) -> bool) {
+    let skin: Style = ui.theme().style;
     let theme: Theme = *ui.theme();
     let step: f32 = theme.spacing.lg;
     let padded: Rect = super::padded(&theme, row);
@@ -527,7 +524,7 @@ fn paintBranches(ui: &mut Ui<'_>, row: Rect, depth: u32, below: impl Fn(u32) -> 
     let painter: &mut Painter = ui.painter();
     for level in 0..depth {
         // the column sits under the first letters of the parent label
-        let x: f32 = padded.x + level as f32 * step + step * layout::BRANCH;
+        let x: f32 = padded.x + level as f32 * step + step * skin.list.branch;
         let own: bool = level + 1 == depth;
         let through: bool = below(level);
         if !own {
@@ -622,8 +619,9 @@ fn marksWidth(theme: &Theme, marks: Marks) -> f32 {
 
 // the unsaved and fault dots at the right end of a row, the fault outermost
 fn paintMarks(ui: &mut Ui<'_>, rect: Rect, marks: Marks) {
+    let skin: Style = ui.theme().style;
     let theme: Theme = *ui.theme();
-    let radius: f32 = theme.spacing.xs * layout::DOT;
+    let radius: f32 = theme.spacing.xs * skin.list.dot;
     let step: f32 = theme.spacing.md;
     let y: f32 = rect.center().y;
     let shown: [(bool, Slot); 2] = [(marks.m_fault, Slot::Danger), (marks.m_dirty, Slot::Warning)];

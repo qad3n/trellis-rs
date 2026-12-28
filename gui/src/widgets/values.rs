@@ -6,13 +6,10 @@ use crate::layout::Align;
 use crate::motion::Part;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
-use crate::theme::{Control, Slot, Theme};
+use crate::theme::{Control, Slot, Style, Theme};
 use std::ops::RangeInclusive;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
-
-// room between the parts of a segmented choice
-const GAP: f32 = 12.0;
 
 // the options of a segmented choice and which one is picked
 #[derive(Clone, Debug)]
@@ -25,9 +22,9 @@ pub(crate) struct Segments {
 
 impl Segments {
     // each part's rect in the widget, parts keep their share of the measured width when the widget narrows
-    fn parts(&self, rect: Rect) -> Vec<Rect> {
+    fn parts(&self, rect: Rect, skin: &Style) -> Vec<Rect> {
         let total: f32 = self.m_widths.iter().sum();
-        let gaps: f32 = GAP * self.m_widths.len().saturating_sub(1) as f32;
+        let gaps: f32 = skin.subs.gap * self.m_widths.len().saturating_sub(1) as f32;
         let scale: f32 = if total > 0.0 {
             (rect.w - gaps).max(0.0) / total
         } else {
@@ -38,15 +35,15 @@ impl Segments {
             .iter()
             .map(|width| {
                 let part: Rect = Rect::new(left, rect.y, width * scale, rect.h);
-                left += part.w + GAP;
+                left += part.w + skin.subs.gap;
                 part
             })
             .collect()
     }
 
-    fn at(&self, rect: Rect, pointer: Vec2) -> Option<usize> {
+    fn at(&self, rect: Rect, pointer: Vec2, skin: &Style) -> Option<usize> {
         let x: f32 = rect.x + pointer.x;
-        self.parts(rect).iter().position(|part| x >= part.x && x < part.right())
+        self.parts(rect, skin).iter().position(|part| x >= part.x && x < part.right())
     }
 }
 
@@ -87,6 +84,7 @@ impl<'f> Ui<'f> {
 
     // one choice from a few shown side by side, a marker glides to the picked part, left and right change it
     pub fn segmented(&mut self, selected: &mut usize, options: &[&str]) -> Response<'_, 'f> {
+        let skin: Style = self.theme().style;
         let id: Id = self.makeId("segmented");
         let theme: Theme = *self.theme();
         let pad: f32 = theme.spacing.md;
@@ -94,7 +92,7 @@ impl<'f> Ui<'f> {
             .iter()
             .map(|option| self.measure(TextStyle::CompactStrong, &option.to_uppercase()).x + pad * 2.0)
             .collect();
-        let gaps: f32 = GAP * widths.len().saturating_sub(1) as f32;
+        let gaps: f32 = skin.subs.gap * widths.len().saturating_sub(1) as f32;
         let total: f32 = widths.iter().sum::<f32>() + gaps;
         let rect: Rect = self.place(Vec2::new(total, theme.sizes.control));
         let mut state: ItemState = self.interact(id, rect, Sense::click().focusable());
@@ -104,7 +102,8 @@ impl<'f> Ui<'f> {
             m_chosen: *selected,
             m_over: None,
         };
-        segments.m_over = state.m_pointer.filter(|_| state.m_hovered).and_then(|pointer| segments.at(rect, pointer));
+        segments.m_over =
+            state.m_pointer.filter(|_| state.m_hovered).and_then(|pointer| segments.at(rect, pointer, &skin));
 
         let count: usize = options.len();
         let mut next: usize = *selected;
@@ -144,11 +143,12 @@ fn ordered<T: PartialOrd + Copy>(low: T, high: T, lowMoved: bool) -> (T, T) {
 }
 
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, segments: &Segments) {
+    let skin: Style = ui.theme().style;
     let theme: Theme = *ui.theme();
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
     let (radius, pad): (f32, f32) = (theme.rounding.widget, theme.spacing.md);
-    let parts: Vec<Rect> = segments.parts(rect);
+    let parts: Vec<Rect> = segments.parts(rect, &skin);
     for (i, (part, option)) in parts.iter().zip(&segments.m_options).enumerate() {
         let chosen: bool = i == segments.m_chosen;
         let over: bool = segments.m_over == Some(i) && state.m_enabled;
@@ -167,7 +167,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, segments: &Segments) {
         } else {
             (TextStyle::Compact, Slot::MutedText)
         };
-        let shift: f32 = super::sink(held);
+        let shift: f32 = super::sink(held, &skin);
         let label: Rect = Rect::new(part.x + pad, part.y + shift, (part.w - pad * 2.0).max(0.0), part.h);
         ui.caption(label, &option.to_uppercase(), style, Align::Center, theme.palette.get(slot));
 
@@ -196,8 +196,8 @@ mod tests {
     fn partsShareANarrowedWidth() {
         let segments: Segments =
             Segments { m_options: Vec::new(), m_widths: vec![10.0, 30.0], m_chosen: 0, m_over: None };
-        let parts: Vec<Rect> = segments.parts(Rect::new(0.0, 0.0, 20.0, 8.0));
+        let parts: Vec<Rect> = segments.parts(Rect::new(0.0, 0.0, 20.0, 8.0), &Style::default());
         assert_eq!(parts[1], Rect::new(14.0, 0.0, 6.0, 8.0));
-        assert_eq!(segments.at(Rect::new(0.0, 0.0, 20.0, 8.0), Vec2::new(15.0, 1.0)), Some(1));
+        assert_eq!(segments.at(Rect::new(0.0, 0.0, 20.0, 8.0), Vec2::new(15.0, 1.0), &Style::default()), Some(1));
     }
 }

@@ -4,7 +4,7 @@ use crate::host::Cursor;
 use crate::layout::{Align, Stack};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::{Face, Layout, TextStyle};
-use crate::theme::Slot;
+use crate::theme::{Slot, Style};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 
@@ -107,6 +107,7 @@ impl<'f> Ui<'f> {
 }
 
 pub(crate) fn paintLink(ui: &mut Ui<'_>, item: &Item, text: &str) {
+    let skin: Style = ui.theme().style;
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
     let lit: f32 = super::hovered(ui, state).max(super::ring(ui, state));
@@ -115,7 +116,7 @@ pub(crate) fn paintLink(ui: &mut Ui<'_>, item: &Item, text: &str) {
     let thickness: f32 = ui.theme().sizes.border;
     let shown: String = ui.fit(Face::Sans, size, text, rect.w);
     let measured: Vec2 = ui.fonts().measure(Face::Sans, size, &shown);
-    let origin: Vec2 = Vec2::new(rect.x, rect.y + ((rect.h - measured.y) * 0.5).max(0.0) - super::touch::LIFT);
+    let origin: Vec2 = Vec2::new(rect.x, rect.y + ((rect.h - measured.y) * 0.5).max(0.0) - skin.touch.lift);
     ui.painter().text(origin, Face::Sans, size, &shown, ink);
 
     let under: f32 = origin.y + measured.y;
@@ -123,10 +124,11 @@ pub(crate) fn paintLink(ui: &mut Ui<'_>, item: &Item, text: &str) {
 }
 
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &Text) {
+    let skin: Style = ui.theme().style;
     let rect: Rect = item.m_state.m_rect;
     let size: f32 = text.m_style.size(&ui.theme().fonts);
     let color: Color = ui.color(text.m_slot);
-    let origin: Vec2 = Vec2::new(rect.x, rect.y + ((rect.h - text.m_height) * 0.5).max(0.0) - super::touch::LIFT);
+    let origin: Vec2 = Vec2::new(rect.x, rect.y + ((rect.h - text.m_height) * 0.5).max(0.0) - skin.touch.lift);
     let face: Face = text.m_style.face();
     if text.m_align == Align::Center {
         paintCentred(ui, text, Rect::new(rect.x, origin.y, rect.w, text.m_height), color);

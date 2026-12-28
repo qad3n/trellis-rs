@@ -4,7 +4,7 @@ use crate::motion::Part;
 use crate::paint::{Painter, grid};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::{Face, FontSet, TextStyle};
-use crate::theme::{Slot, Theme};
+use crate::theme::{Slot, Style, Theme};
 use std::cell::RefMut;
 use std::hash::BuildHasher;
 use std::ops::Range;
@@ -13,20 +13,13 @@ use trellis_core::math::{Color, Rect, spring};
 use trellis_core::{FxBuildHasher, FxHashMap, Vec2};
 
 mod fade {
-    pub const BAND: f32 = 32.0;
     pub const SLICES: usize = 16;
 }
 
 mod bar {
-    pub const LEAST: f32 = 20.0;
-    // room beside a bar that still takes the pointer
-    pub const REACH: f32 = 6.0;
     // presence under which a bar is gone
     pub const FAINT: f32 = 0.004;
 }
-
-// room between content and its bar
-pub(crate) const GUTTER: f32 = 6.0;
 
 // which axes a scroll area moves along
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -287,6 +280,7 @@ impl<'f> Ui<'f> {
         show: Option<Range<f32>>,
         add: impl FnOnce(&mut Self, Rect, Rect) -> Vec2,
     ) -> Response<'_, 'f> {
+        let skin: Style = self.theme().style;
         let id: Id = self.makeId("scroll");
         let theme: Theme = *self.theme();
         let saved: ScrollState = *self.kept::<ScrollState>(id);
@@ -296,16 +290,24 @@ impl<'f> Ui<'f> {
         // a view that only scrolls across grows by its bar so the bar never covers the last row
         let across: bool = !axes.vertical() && axes.horizontal() && saved.m_content.x > room.w;
         let (idX, idY): (Id, Id) = (id.with("x"), id.with("y"));
-        let below: f32 = if across { bar + GUTTER } else { 0.0 };
+        let below: f32 = if across {
+            bar + skin.scroll.gutter
+        } else {
+            0.0
+        };
         let desired: Vec2 = Vec2::new(saved.m_content.x.min(room.w), saved.m_content.y.min(tall) + below);
         let rect: Rect = self.place(desired);
         let overY: bool = axes.vertical() && saved.m_content.y > rect.h;
         let lightY: f32 = self.presence(idY.with("presence"), overY, spring::extent(bar, rect.h));
         let showY: bool = overY || lightY > bar::FAINT;
-        let overX: bool = axes.horizontal() && saved.m_content.x > rect.w - if showY { bar + GUTTER } else { 0.0 };
+        let overX: bool =
+            axes.horizontal() && saved.m_content.x > rect.w - if showY { bar + skin.scroll.gutter } else { 0.0 };
         let lightX: f32 = self.presence(idX.with("presence"), overX, spring::extent(rect.w, bar));
         let showX: bool = overX || lightX > bar::FAINT;
-        let gutter: Vec2 = Vec2::new(if showY { bar + GUTTER } else { 0.0 }, if showX { bar + GUTTER } else { 0.0 });
+        let gutter: Vec2 = Vec2::new(
+            if showY { bar + skin.scroll.gutter } else { 0.0 },
+            if showX { bar + skin.scroll.gutter } else { 0.0 },
+        );
         let view: Rect = Rect::fromPosSize(rect.pos(), (rect.size() - gutter).max(Vec2::ZERO));
         let hover: ItemState = self.interact(id, rect, Sense::hover());
 
@@ -382,11 +384,12 @@ impl<'f> Ui<'f> {
 
     // bands at the view's edges fading in while more content lies past them
     fn edges(&mut self, view: Rect, shown: Vec2, limit: Vec2) {
+        let skin: Style = self.theme().style;
         let theme: Theme = *self.theme();
-        let band: f32 = fade::BAND.min(view.h * 0.5);
+        let band: f32 = skin.scroll.band.min(view.h * 0.5);
         let backdrop: Color = theme.panelFill().over(theme.palette.get(Slot::Window));
-        let above: f32 = (shown.y / fade::BAND).clamp(0.0, 1.0);
-        let below: f32 = ((limit.y - shown.y) / fade::BAND).clamp(0.0, 1.0);
+        let above: f32 = (shown.y / skin.scroll.band).clamp(0.0, 1.0);
+        let below: f32 = ((limit.y - shown.y) / skin.scroll.band).clamp(0.0, 1.0);
         let painter: &mut Painter = self.painter();
         for (strength, top) in [(above, true), (below, false)] {
             if strength <= 0.0 {
@@ -417,6 +420,7 @@ impl<'f> Ui<'f> {
     // draws one bar lit while it is used and returns the target after a thumb drag or a press on the track,
     // sizes are the view and content lengths and offsets the target and the one shown
     fn scrollbar(&mut self, bar: Bar, sizes: (f32, f32), offsets: (f32, f32)) -> f32 {
+        let skin: Style = self.theme().style;
         let theme: Theme = *self.theme();
         let Bar { m_id: id, m_track: track, m_upright: upright, m_light: light } = bar;
         let ((view, content), (offset, shown)): ((f32, f32), (f32, f32)) = (sizes, offsets);
@@ -424,7 +428,7 @@ impl<'f> Ui<'f> {
         let length: f32 = if upright { track.h } else { track.w };
         let mut knob: Knob = *self.state::<Knob>(id);
         if limit > 0.0 {
-            let target: f32 = thumb(view, content, shown, length, bar::LEAST).1;
+            let target: f32 = thumb(view, content, shown, length, skin.scroll.least).1;
             let still: bool = !self.prefs().allows(Part::Scroll);
             let instant: bool = still || knob.m_grab.is_some() || knob.m_track != length;
 
@@ -434,9 +438,9 @@ impl<'f> Ui<'f> {
         }
 
         let reach: Vec2 = if upright {
-            Vec2::new(bar::REACH, 0.0)
+            Vec2::new(skin.scroll.reach, 0.0)
         } else {
-            Vec2::new(0.0, bar::REACH)
+            Vec2::new(0.0, skin.scroll.reach)
         };
         let hit: Rect = Rect::fromPosSize(track.pos() - reach, track.size() + reach * 2.0);
         let state: ItemState = self.interact(id, hit, Sense::drag());
