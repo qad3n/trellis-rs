@@ -24,11 +24,6 @@ header_title = "#eaeaea"
 warning = "#d29922"
 danger = "#ba2323"
 
-[rounding]
-widget = 2.0
-panel = 2.0
-popup = 2.0
-
 [fonts]
 body = 13.0
 compact = 12.0

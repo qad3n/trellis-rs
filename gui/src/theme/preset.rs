@@ -85,7 +85,7 @@ fn lay(below: &mut Table, over: Table) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::theme::Slot;
+    use crate::theme::{Rounding, Slot};
     use trellis_core::math::Color;
 
     #[test]
@@ -98,6 +98,14 @@ mod tests {
             assert_eq!(Theme::parse(&theme.toToml().unwrap()).unwrap(), theme, "{}", preset.key());
         }
         assert_eq!(Preset::Trellis.theme().unwrap(), Theme::default());
+    }
+
+    #[test]
+    fn cornersStaySquareUnlessAStyleRoundsThem() {
+        assert_eq!(Theme::default().rounding, Rounding::default());
+        assert_eq!(Preset::Site.theme().unwrap().rounding, Rounding::default());
+
+        assert!(Preset::Paper.theme().unwrap().rounding.widget > 0.0);
     }
 
     #[test]
