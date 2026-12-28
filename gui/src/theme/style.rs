@@ -288,10 +288,6 @@ sections! {
     notice: NoticeStyle {
         width: f32 = 360.0,
         pad: f32 = 20.0,
-        button_width: f32 = 90.0,
-        button_height: f32 = 32.0,
-        button_gap: f32 = 10.0,
-        scrim: f32 = 0.5,
     }
     overlay: OverlayStyle {
         pad: f32 = 18.0,
@@ -428,11 +424,11 @@ sections! {
     }
     touch: TouchStyle {
         lift: f32 = 1.0,
-        reach: f32 = 5.0,
         sink: f32 = 1.0,
         film: f32 = 0.25,
     }
     window: WindowStyle {
+        reach: f32 = 5.0,
         corner: f32 = 2.0,
     }
 }

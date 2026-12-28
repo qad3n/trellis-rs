@@ -4,10 +4,9 @@ use crate::input::{Input, Key, Shortcut};
 use crate::layout::Align;
 use crate::motion::{Clock, Fade, Motion, Part};
 use crate::paint::Layer;
-use crate::text::{FontSet, TextStyle};
+use crate::text::TextStyle;
 use crate::theme::{Control, Slot, Style, Theme};
 use crate::widgets::floating;
-use std::cell::RefMut;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect, spring};
 
@@ -67,10 +66,10 @@ impl Notice {
         }
 
         let wide: f32 = skin.notice.width - skin.notice.pad * 2.0;
-        let rows: Vec<String> = lines(&mut ui.fonts(), &theme, &self.m_text, wide);
+        let rows: Vec<String> = ui.fonts().broken(TextStyle::Popup.face(), theme.fonts.popup, &self.m_text, wide);
         let line: f32 = ui.fonts().lineHeight(TextStyle::Popup.face(), theme.fonts.popup);
         let text: f32 = line * rows.len() as f32;
-        let size: Vec2 = Vec2::new(skin.notice.width, text + skin.notice.button_height + skin.notice.pad * 3.0);
+        let size: Vec2 = Vec2::new(skin.notice.width, text + skin.modal.button_height + skin.notice.pad * 3.0);
         let rect: Rect = Rect::centered(window.center(), size);
         let light: f32 = Fade::frame(&mut self.m_light, self.m_open, spring::extent(size.x, size.y), &clock);
 
@@ -82,7 +81,7 @@ impl Notice {
             }
 
             let scrim: Color =
-                ui.color(Slot::Veil).withAlpha((skin.notice.scrim * ui.prefs().m_dim).clamp(0.0, 1.0) * light);
+                ui.color(Slot::Veil).withAlpha((skin.modal.scrim * ui.prefs().m_dim).clamp(0.0, 1.0) * light);
             ui.painter().rect(window, scrim);
             ui.sealed(!self.m_open, |ui| {
                 ui.faded(light, |ui| {
@@ -109,11 +108,10 @@ impl Notice {
     fn buttons(&mut self, ui: &mut Ui<'_>, rect: Rect) {
         let skin: Style = ui.theme().style;
         let count: f32 = if self.m_key.is_some() { 2.0 } else { 1.0 };
-        let step: f32 = skin.notice.button_width + skin.notice.button_gap;
-        let left: f32 = rect.center().x - (step * count - skin.notice.button_gap) * 0.5;
-        let top: f32 = rect.bottom() - skin.notice.pad - skin.notice.button_height;
-        let cell =
-            |place: f32| Rect::new(left + step * place, top, skin.notice.button_width, skin.notice.button_height);
+        let step: f32 = skin.modal.button_width + skin.modal.button_gap;
+        let left: f32 = rect.center().x - (step * count - skin.modal.button_gap) * 0.5;
+        let top: f32 = rect.bottom() - skin.notice.pad - skin.modal.button_height;
+        let cell = |place: f32| Rect::new(left + step * place, top, skin.modal.button_width, skin.modal.button_height);
         let asks: bool = self.m_key.is_some();
         let confirm: Id = ui.makeId(CONFIRM);
         if press(ui, confirm, cell(0.0), CONFIRM, Control::Primary) {
@@ -125,30 +123,6 @@ impl Notice {
             self.close(false);
         }
     }
-}
-
-// text broken at spaces
-fn lines(fonts: &mut RefMut<'_, FontSet>, theme: &Theme, text: &str, width: f32) -> Vec<String> {
-    let style: TextStyle = TextStyle::Popup;
-    let mut lines: Vec<String> = Vec::new();
-    for paragraph in text.lines() {
-        let mut line: String = String::new();
-        for word in paragraph.split_whitespace() {
-            let longer: String = if line.is_empty() {
-                word.to_string()
-            } else {
-                format!("{line} {word}")
-            };
-            if line.is_empty() || fonts.measure(style.face(), style.size(&theme.fonts), &longer).x <= width {
-                line = longer;
-                continue;
-            }
-
-            lines.push(std::mem::replace(&mut line, word.to_string()));
-        }
-        lines.push(line);
-    }
-    lines
 }
 
 #[cfg(test)]

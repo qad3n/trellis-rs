@@ -194,6 +194,29 @@ impl FontSet {
         self.font(face).extentWrapped(text, pixels, width * scale) / scale
     }
 
+    // text broken at spaces into lines no wider than the room
+    pub(crate) fn broken(&mut self, face: Face, size: f32, text: &str, room: f32) -> Vec<String> {
+        let mut lines: Vec<String> = Vec::new();
+        for paragraph in text.lines() {
+            let mut line: String = String::new();
+            for word in paragraph.split_whitespace() {
+                let longer: String = if line.is_empty() {
+                    word.to_string()
+                } else {
+                    format!("{line} {word}")
+                };
+                if line.is_empty() || self.measure(face, size, &longer).x <= room {
+                    line = longer;
+                    continue;
+                }
+
+                lines.push(std::mem::replace(&mut line, word.to_string()));
+            }
+            lines.push(line);
+        }
+        lines
+    }
+
     pub fn measureWrapped(&mut self, face: Face, size: f32, text: &str, width: f32) -> Vec2 {
         let (pixels, scale): (u32, f32) = (self.pixels(size), self.m_scale);
         self.font(face).measureWrapped(text, pixels, width * scale) / scale
