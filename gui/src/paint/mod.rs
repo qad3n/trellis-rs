@@ -2,7 +2,7 @@ use crate::context::Id;
 use crate::pictures::{Picture, Pictures, Source};
 use crate::text::{Face, FontSet};
 pub use metrics::BoxMetrics;
-pub(crate) use tape::{Snapshot, Tape};
+pub(crate) use tape::{Snapshot, Tape, Touch};
 use trellis_core::math::{Color, Rect, arcPoints};
 use trellis_core::{FxHashMap, Vec2};
 use trellis_render::{DrawList, Gpu, Sprite};

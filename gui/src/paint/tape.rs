@@ -19,6 +19,29 @@ pub(crate) struct Snapshot {
     m_extent: f32,
 }
 
+// places in device pixels
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Touch {
+    pub(crate) m_pivot: Vec2,
+    pub(crate) m_scale: f32,
+    pub(crate) m_shift: Vec2,
+    pub(crate) m_alpha: f32,
+    // darkens colours toward black
+    pub(crate) m_shade: f32,
+}
+
+impl Touch {
+    fn point(&self, point: Vec2) -> Vec2 { self.m_pivot + (point - self.m_pivot) * self.m_scale + self.m_shift }
+
+    fn rect(&self, rect: Rect) -> Rect { Rect::fromPosSize(self.point(rect.pos()), rect.size() * self.m_scale) }
+
+    fn color(&self, color: Color) -> Color { color.scaled(self.m_shade).withAlpha(color.m_a * self.m_alpha) }
+}
+
+impl Default for Touch {
+    fn default() -> Self { Self { m_pivot: Vec2::ZERO, m_scale: 1.0, m_shift: Vec2::ZERO, m_alpha: 1.0, m_shade: 1.0 } }
+}
+
 impl Snapshot {
     pub(crate) fn layer(&self) -> Layer { self.m_layer }
 
@@ -82,6 +105,21 @@ impl Painter {
         }
     }
 
+    // places in logical units
+    pub(crate) fn retouch(&mut self, tape: &Tape, touch: &Touch) {
+        if *touch == Touch::default() {
+            return;
+        }
+
+        let scale: f32 = self.m_scale;
+        let touch: Touch = Touch { m_pivot: touch.m_pivot * scale, m_shift: touch.m_shift * scale, ..*touch };
+        for command in self.m_commands[tape.m_layer as usize].iter_mut().skip(tape.m_start) {
+            command.m_shape.adjust(&touch);
+
+            command.m_clip = command.m_clip.map(|clip| grid::outward(touch.rect(clip)));
+        }
+    }
+
     // a filled mark grew by the given count of shapes so tapes past it move with it
     pub(super) fn shiftTapes(&mut self, layer: Layer, index: usize, grown: usize) {
         for tape in self.m_tapes.values_mut().filter(|tape| tape.m_layer == layer) {
@@ -117,39 +155,59 @@ impl Shape {
     }
 
     fn moved(&self, shift: Vec2, alpha: f32) -> Self {
-        let faded = |color: &Color| color.withAlpha(color.m_a * alpha);
-        let nudged = |rect: &Rect| rect.translated(shift);
+        let mut moved: Self = self.clone();
+        moved.adjust(&Touch { m_shift: shift, m_alpha: alpha, ..Touch::default() });
+        moved
+    }
+
+    fn adjust(&mut self, touch: &Touch) {
+        let scale: f32 = touch.m_scale;
         match self {
-            Self::Empty => Self::Empty,
-            Self::Fill { rect, color } => Self::Fill { rect: nudged(rect), color: faded(color) },
+            Self::Empty => {}
+
+            Self::Fill { rect, color } => {
+                *rect = touch.rect(*rect);
+                *color = touch.color(*color);
+            }
+
             Self::Soft { rect, radius, border, color } => {
-                Self::Soft { rect: nudged(rect), radius: *radius, border: *border, color: faded(color) }
+                *rect = touch.rect(*rect);
+                *radius *= scale;
+                *border *= scale;
+                *color = touch.color(*color);
             }
 
             Self::Line { from, to, thickness, color } => {
-                Self::Line { from: *from + shift, to: *to + shift, thickness: *thickness, color: faded(color) }
+                *from = touch.point(*from);
+                *to = touch.point(*to);
+                *thickness *= scale;
+                *color = touch.color(*color);
             }
 
-            Self::Path { points, thickness, color, closed } => {
-                let points: Vec<Vec2> = points.iter().map(|point| *point + shift).collect();
-                Self::Path { points, thickness: *thickness, color: faded(color), closed: *closed }
+            Self::Path { points, thickness, color, .. } => {
+                for point in points {
+                    *point = touch.point(*point);
+                }
+                *thickness *= scale;
+                *color = touch.color(*color);
             }
 
-            Self::Text { text, face, size, position, color, wrap } => {
-                let at: Vec2 = *position + shift;
-                let position: Vec2 = Vec2::new(grid::roundHalfUp(at.x), grid::roundHalfUp(at.y));
-                Self::Text { text: text.clone(), face: *face, size: *size, position, color: faded(color), wrap: *wrap }
+            Self::Text { size, position, color, wrap, .. } => {
+                let at: Vec2 = touch.point(*position);
+                *position = Vec2::new(grid::roundHalfUp(at.x), grid::roundHalfUp(at.y));
+                *size *= scale;
+                *color = touch.color(*color);
+                *wrap = wrap.map(|width| width * scale);
             }
 
-            Self::Sprite { sprite, rect, tint } => {
-                Self::Sprite { sprite: *sprite, rect: nudged(rect), tint: faded(tint) }
-            }
-            Self::Picture { picture, rect, tint } => {
-                Self::Picture { picture: picture.clone(), rect: nudged(rect), tint: faded(tint) }
+            Self::Sprite { rect, tint, .. } | Self::Picture { rect, tint, .. } => {
+                *rect = touch.rect(*rect);
+                *tint = touch.color(*tint);
             }
 
             Self::Gradient { rect, colors } => {
-                Self::Gradient { rect: nudged(rect), colors: colors.map(|color| faded(&color)) }
+                *rect = touch.rect(*rect);
+                *colors = colors.map(|color| touch.color(color));
             }
         }
     }
