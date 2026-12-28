@@ -381,3 +381,143 @@ fn stays(block: usize, heights: &[f32], one: &Plan, other: &Plan) -> bool {
         && one.m_assigned[block] == other.m_assigned[block]
         && (one.top(block, heights) - other.top(block, heights)).abs() < packing::EPSILON
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const WIDE: f32 = 704.0;
+
+    fn blocks(count: usize) -> Vec<Id> { (0..count).map(Id::new).collect() }
+
+    fn request(blocks: &[Id], width: f32, frame: u64) -> Request<'_> {
+        Request { m_blocks: blocks, m_width: width, m_frame: frame, m_resizing: false, m_settle: false, m_anchor: None }
+    }
+
+    fn measure(planner: &mut Planner, blocks: &[Id], heights: &[f32]) {
+        for (block, height) in blocks.iter().zip(heights) {
+            planner.note(*block, Measure { m_live: *height, m_settled: *height });
+        }
+    }
+
+    #[test]
+    fn capsSwitchOnlyPastHalfABlock() {
+        let mut planner: Planner = Planner::default();
+        let mut cap = |width: f32| planner.cap(Id::ROOT, &request(&[], width, 0));
+        assert_eq!(cap(700.0), 2);
+        // three fit from 1044 and switch 176 later
+        assert_eq!((cap(1219.0), cap(1220.0)), (2, 3));
+        assert_eq!((cap(869.0), cap(868.0)), (3, 2));
+    }
+
+    #[test]
+    fn capsFreezeWhileResizingAndSettleAfter() {
+        let mut planner: Planner = Planner::default();
+        assert_eq!(planner.cap(Id::ROOT, &request(&[], 700.0, 0)), 2);
+
+        let resizing: Request<'_> = Request { m_resizing: true, ..request(&[], 1400.0, 0) };
+        assert_eq!(planner.cap(Id::ROOT, &resizing), 2);
+
+        let settled: Request<'_> = Request { m_settle: true, ..request(&[], 1050.0, 0) };
+        assert_eq!(planner.cap(Id::ROOT, &settled), 3);
+    }
+
+    #[test]
+    fn columnsNeverPassTheWidest() {
+        assert_eq!(columnWidth(WIDE, 2), 346.0);
+        assert_eq!(columnWidth(WIDE, 1), 520.0);
+    }
+
+    #[test]
+    fn theFirstFrameMeasuresAndTheNextSnaps() {
+        let mut planner: Planner = Planner::default();
+        let blocks: Vec<Id> = blocks(3);
+        let first: Planned = planner.plan(&request(&blocks, WIDE, 1));
+        assert!(first.m_measuring);
+
+        assert_eq!(first.m_change, Change::Snap);
+
+        measure(&mut planner, &blocks, &[240.0, 120.0, 120.0]);
+
+        let second: Planned = planner.plan(&request(&blocks, WIDE, 2));
+        assert_eq!((second.m_measuring, second.m_change), (false, Change::Snap));
+        assert_eq!(second.m_plan.m_assigned, [0, 1, 1]);
+        assert_eq!(planner.plan(&request(&blocks, WIDE, 3)).m_change, Change::Keep);
+    }
+
+    #[test]
+    fn smallGrowthKeepsThePlan() {
+        let mut planner: Planner = Planner::default();
+        let blocks: Vec<Id> = blocks(3);
+        measure(&mut planner, &blocks, &[240.0, 120.0, 120.0]);
+
+        let first: Planned = planner.plan(&request(&blocks, WIDE, 1));
+
+        measure(&mut planner, &blocks, &[240.0, 120.0, 140.0]);
+
+        let second: Planned = planner.plan(&request(&blocks, WIDE, 2));
+        assert_eq!((second.m_plan, second.m_change), (first.m_plan, Change::Keep));
+    }
+
+    #[test]
+    fn aTailHopsToTheShortColumnAndDrawsLast() {
+        let mut planner: Planner = Planner::default();
+        let blocks: Vec<Id> = blocks(4);
+        measure(&mut planner, &blocks, &[240.0, 240.0, 240.0, 240.0]);
+
+        assert_eq!(planner.plan(&request(&blocks, WIDE, 1)).m_plan.m_assigned, [0, 0, 1, 1]);
+
+        measure(&mut planner, &blocks, &[720.0, 240.0, 240.0, 240.0]);
+
+        let hopped: Planned = planner.plan(&request(&blocks, WIDE, 2));
+        assert_eq!(hopped.m_plan.m_assigned, [0, 1, 1, 1]);
+        assert_eq!(hopped.m_plan.m_order, [0, 2, 3, 1]);
+        assert_eq!(hopped.m_change, Change::Shuffle { hops: true });
+    }
+
+    #[test]
+    fn theHoveredBlockHoldsItsPlaceUntilThePointerLeaves() {
+        let mut planner: Planner = Planner::default();
+        let blocks: Vec<Id> = blocks(4);
+        measure(&mut planner, &blocks, &[240.0, 240.0, 240.0, 240.0]);
+
+        planner.plan(&request(&blocks, WIDE, 1));
+
+        measure(&mut planner, &blocks, &[720.0, 240.0, 240.0, 240.0]);
+
+        let hovered: Request<'_> = Request { m_anchor: Some(1), ..request(&blocks, WIDE, 2) };
+        let held: Planned = planner.plan(&hovered);
+        assert_eq!((held.m_plan.m_assigned[1], held.m_change), (0, Change::Keep));
+
+        let released: Planned = planner.plan(&request(&blocks, WIDE, 3));
+        assert_eq!(released.m_plan.m_assigned[1], 1);
+    }
+
+    #[test]
+    fn declaredColumnsPastTheWidthGoToTheShortest() {
+        let mut planner: Planner = Planner::default();
+        let blocks: Vec<Id> = blocks(4);
+        measure(&mut planner, &blocks, &[240.0, 72.0, 96.0, 48.0]);
+
+        let declared: [usize; 4] = [0, 1, 2, 2];
+        let plan: Planned = planner.pinned(&request(&blocks, WIDE, 1), &declared, 3);
+        assert_eq!(plan.m_plan.m_assigned, [0, 1, 1, 1]);
+
+        let wide: Planned = planner.pinned(&request(&blocks, 1100.0, 2), &declared, 3);
+        assert_eq!(wide.m_plan.m_assigned, declared);
+        assert_eq!(wide.m_change, Change::Keep);
+    }
+
+    #[test]
+    fn aPageThatWasHiddenEntersWithoutAShuffle() {
+        let mut planner: Planner = Planner::default();
+        let blocks: Vec<Id> = blocks(2);
+        measure(&mut planner, &blocks, &[240.0, 240.0]);
+
+        planner.plan(&request(&blocks, WIDE, 1));
+
+        measure(&mut planner, &blocks, &[24.0, 24.0]);
+
+        assert_eq!(planner.plan(&request(&blocks, WIDE, 9)).m_change, Change::Snap);
+    }
+}
