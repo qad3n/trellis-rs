@@ -188,8 +188,17 @@ impl Theme {
 
     // text on an accent fill
     pub fn onAccent(&self) -> Color {
-        let light: bool = self.palette.get(Slot::Accent).luminance() > LIGHT_ACCENT;
-        self.palette.get(if light { Slot::Window } else { Slot::Text })
+        let (window, text): (Color, Color) = (self.palette.get(Slot::Window), self.palette.get(Slot::Text));
+        let (dark, light): (Color, Color) = if window.luminance() < text.luminance() {
+            (window, text)
+        } else {
+            (text, window)
+        };
+        if self.palette.get(Slot::Accent).luminance() > LIGHT_ACCENT {
+            dark
+        } else {
+            light
+        }
     }
 
     // the least alpha that keeps a hint readable on a field
@@ -203,6 +212,7 @@ impl Theme {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::theme::Preset;
 
     // values printed by the c# source
     const GOLDEN: &str = include_str!("../../../golden/trellis.txt");
@@ -314,5 +324,15 @@ mod tests {
         theme.palette.set(Slot::Accent, Color::hex(0x3CB371));
 
         check("tuned", &theme);
+    }
+
+    #[test]
+    fn textOnAnAccentTakesTheOppositeShadeInEveryStyle() {
+        let rows: [(Preset, Slot); 3] =
+            [(Preset::Trellis, Slot::Text), (Preset::Site, Slot::Window), (Preset::Paper, Slot::Window)];
+        for (preset, wanted) in rows {
+            let theme: Theme = preset.theme().unwrap();
+            assert_eq!(theme.onAccent(), theme.palette.get(wanted), "{}", preset.key());
+        }
     }
 }
