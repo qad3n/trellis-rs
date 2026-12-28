@@ -51,6 +51,8 @@ pub struct Ui<'f> {
     m_ids: Vec<Id>,
     pub(crate) m_disabled: u32,
     pub(crate) m_nextDisabled: bool,
+    // scopes the pointer and keyboard cannot reach
+    pub(crate) m_muted: u32,
     // height the content still has to grow
     pub(crate) m_unsettled: f32,
     pub(crate) m_popups: Popups,
@@ -97,6 +99,7 @@ impl<'f> Ui<'f> {
             m_ids: Vec::new(),
             m_disabled: 0,
             m_nextDisabled: false,
+            m_muted: 0,
             m_unsettled: 0.0,
             m_popups: Popups::default(),
             m_item: None,
@@ -124,7 +127,7 @@ impl<'f> Ui<'f> {
     pub fn color(&self, slot: Slot) -> Color { self.m_gui.m_theme.palette.get(slot) }
 
     // false inside a disabled scope
-    pub fn interactive(&self) -> bool { self.m_disabled == 0 }
+    pub fn interactive(&self) -> bool { self.m_disabled == 0 && self.m_muted == 0 }
 
     // the next widget is disabled this frame when on is false, wrap containers in disabled instead
     pub fn enabled(&mut self, on: bool) -> &mut Self {
@@ -341,7 +344,8 @@ impl<'f> Ui<'f> {
     pub fn interact(&mut self, id: Id, rect: Rect, sense: Sense) -> ItemState {
         self.flushItem();
 
-        let enabled: bool = self.interactive() && !self.m_nextDisabled && !self.m_gui.m_wasDisabled.contains(&id);
+        let marked: bool = self.m_nextDisabled || self.m_gui.m_wasDisabled.contains(&id);
+        let enabled: bool = self.m_disabled == 0 && !marked;
         let mut state: ItemState = ItemState::new(id, rect, enabled);
         let over: bool = self.m_gui.m_input.pointer().is_some_and(|pointer| self.reaches(rect, pointer));
         let free: bool = self.m_gui.m_active.is_none_or(|active| active == id);
@@ -356,7 +360,7 @@ impl<'f> Ui<'f> {
             self.m_gui.m_hot = Some(id);
         }
 
-        if !enabled {
+        if !enabled || self.m_muted > 0 {
             return state;
         }
 
@@ -397,7 +401,11 @@ impl<'f> Ui<'f> {
         input.take(Shortcut::plain(Key::Enter)) || input.take(Shortcut::plain(Key::Space))
     }
 
-    fn reaches(&self, rect: Rect, pointer: Vec2) -> bool {
+    pub(crate) fn reaches(&self, rect: Rect, pointer: Vec2) -> bool {
+        if self.m_muted > 0 {
+            return false;
+        }
+
         let painter: &Painter = &self.m_gui.m_painter;
         let plane: Plane = painter.plane();
         let clipped: bool = painter.clip().is_some_and(|clip| !clip.contains(pointer));
@@ -456,7 +464,7 @@ impl<'f> Ui<'f> {
     }
 
     // true while a headless run collects the widget tree, so notes cost nothing otherwise
-    pub(crate) fn recording(&self) -> bool { self.m_gui.m_record.is_some() }
+    pub(crate) fn recording(&self) -> bool { self.m_muted == 0 && self.m_gui.m_record.is_some() }
 
     // describes a widget with no look such as a tab or list row for the recorded tree
     pub(crate) fn note(&mut self, state: &ItemState, role: Role, label: &str, selected: bool, tip: Option<&str>) {

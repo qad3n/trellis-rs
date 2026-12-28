@@ -451,6 +451,21 @@ impl Ui<'_> {
         result
     }
 
+    // no input reaches the content and nothing dims
+    pub(crate) fn sealed<R>(&mut self, condition: bool, add: impl FnOnce(&mut Self) -> R) -> R {
+        self.flushItem();
+
+        let depth: u32 = u32::from(condition);
+        self.m_muted += depth;
+
+        let result: R = add(self);
+
+        self.flushItem();
+
+        self.m_muted -= depth;
+        result
+    }
+
     // draws the content into another layer at the current place in the layout
     pub fn layer<R>(&mut self, layer: Layer, add: impl FnOnce(&mut Self) -> R) -> R {
         self.flushItem();
