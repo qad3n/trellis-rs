@@ -363,7 +363,8 @@ pub(crate) fn block(painter: &mut Painter, theme: &Theme, rect: Rect) {
     painter.framed(rect, theme.rounding.panel, theme.sizes.border, theme.blockFill(), edge);
 }
 
-fn floating(painter: &mut Painter, theme: &Theme, rect: Rect, fill: Color, edge: Color) {
+// a box over the page with the shade at its foot
+pub(crate) fn floating(painter: &mut Painter, theme: &Theme, rect: Rect, fill: Color, edge: Color) {
     let (radius, border): (f32, f32) = (theme.rounding.popup, theme.sizes.border);
     let metrics: BoxMetrics = painter.metrics(rect, radius, border);
 

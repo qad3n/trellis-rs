@@ -80,6 +80,32 @@ struct Underline {
     m_known: bool,
 }
 
+impl Underline {
+    fn aim(&mut self, target: Rect, pointer: Vec2, horizontal: bool, snap: bool, clock: &Clock) {
+        if !self.m_known || snap {
+            let full: Motion = Motion::at(1.0, clock);
+            *self = Self { m_target: target, m_origin: target, m_payout: full, m_known: true, ..Self::default() };
+        }
+
+        // resized strip carry accent along
+        let drift: Vec2 = (self.m_target.pos() - target.pos()).abs();
+        let moved: bool = drift.max_element() >= clock.tokens().solver.rest;
+        if moved {
+            self.m_leaving = blend(self.m_origin, self.m_target, self.m_payout.light(clock));
+            self.m_light = Motion::at(1.0, clock);
+
+            self.m_light.vent(0.0, clock.light(), clock);
+
+            self.m_origin = collapsed(target, pointer, horizontal);
+            self.m_payout = Motion::at(0.0, clock);
+
+            let length: f32 = if horizontal { target.w } else { target.h };
+            self.m_payout.reel(1.0, clock.payout(spring::extent(target.w, target.h), length), clock);
+        }
+        self.m_target = target;
+    }
+}
+
 // the page a switch showed last and the ghost of the one before
 #[derive(Clone, Debug, Default)]
 struct Page {
@@ -290,32 +316,17 @@ impl Ui<'_> {
 
     // paints the accent of the picked item, it grows from the pointer and fades where it was
     pub fn accent(&mut self, id: Id, anchor: Vec2, target: Rect, horizontal: bool) {
+        self.accentSnap(id, anchor, target, horizontal, false);
+    }
+
+    // snap land on target at once
+    pub(crate) fn accentSnap(&mut self, id: Id, anchor: Vec2, target: Rect, horizontal: bool, snap: bool) {
         let target: Rect = target.translated(-anchor);
         let pointer: Vec2 = self.events().pointer().map_or(target.center(), |pointer| pointer - anchor);
         let gui: &mut super::Gui = &mut *self.m_gui;
         let clock: &Clock = &gui.m_clock;
         let line: &mut Underline = gui.m_storage.get::<Underline>(id);
-        if !line.m_known {
-            let full: Motion = Motion::at(1.0, clock);
-            *line = Underline { m_target: target, m_origin: target, m_payout: full, m_known: true, ..*line };
-        }
-
-        // a resized strip carries its accent along
-        let drift: Vec2 = (line.m_target.pos() - target.pos()).abs();
-        let moved: bool = drift.max_element() >= clock.tokens().solver.rest;
-        if moved {
-            line.m_leaving = blend(line.m_origin, line.m_target, line.m_payout.light(clock));
-            line.m_light = Motion::at(1.0, clock);
-
-            line.m_light.vent(0.0, clock.light(), clock);
-
-            line.m_origin = collapsed(target, pointer, horizontal);
-            line.m_payout = Motion::at(0.0, clock);
-
-            let length: f32 = if horizontal { target.w } else { target.h };
-            line.m_payout.reel(1.0, clock.payout(spring::extent(target.w, target.h), length), clock);
-        }
-        line.m_target = target;
+        line.aim(target, pointer, horizontal, snap, clock);
 
         let live: Rect = blend(line.m_origin, target, line.m_payout.light(clock)).translated(anchor);
         let (leaving, fade): (Rect, f32) = (line.m_leaving.translated(anchor), line.m_light.light(clock));
@@ -359,7 +370,22 @@ impl Ui<'_> {
         }
 
         let limit: Option<f32> = (paid < 1.0).then_some(full * paid);
+        let outer: f32 = std::mem::take(&mut self.m_unsettled);
+        if let Some((_, flow)) = self.m_flows.last_mut() {
+            flow.enter(id);
+        }
+
         let (result, content): (R, Vec2) = self.clipped(limit, light, stack, add);
+        if let Some((_, flow)) = self.m_flows.last_mut() {
+            flow.exit();
+        }
+
+        let settled: f32 = if open {
+            content.y + self.m_unsettled
+        } else {
+            0.0
+        };
+        self.m_unsettled = outer + settled - limit.unwrap_or(content.y).min(content.y);
         self.state::<Opened>(id).0 = content.y;
         Some(result)
     }
@@ -553,12 +579,17 @@ impl Ui<'_> {
     }
 
     // a container whose rows from present appear, leave and hop to new places with motion
-    pub fn flow<R>(&mut self, key: impl Hash, add: impl FnOnce(&mut Self) -> R) -> R {
+    pub fn flow<R>(&mut self, key: impl Hash, add: impl FnOnce(&mut Self) -> R) -> R { self.flowRows(key, false, add) }
+
+    // bulk flow settle at once on big change
+    pub(crate) fn flowRows<R>(&mut self, key: impl Hash, bulk: bool, add: impl FnOnce(&mut Self) -> R) -> R {
         self.flushItem();
 
         let id: Id = self.makeId(("flow", key));
         let frame: u64 = self.m_gui.m_storage.frame();
         let mut flow: Flow = std::mem::take(self.state::<Flow>(id));
+        flow.m_bulk = bulk;
+
         flow.begin(frame);
 
         self.m_flows.push((id, flow));
@@ -576,7 +607,7 @@ impl Ui<'_> {
         while let Some(index) = flow.nextGhost().or_else(|| flow.m_ghosts.iter().position(|ghost| !ghost.m_emitted)) {
             self.emitGhost(&mut flow, index);
         }
-        flow.end();
+        flow.end(&self.m_gui.m_clock);
 
         *self.state::<Flow>(id) = flow;
         result
@@ -609,6 +640,13 @@ impl Ui<'_> {
             }
         }
 
+        if let Some(ghost) = flow.adopt(row) {
+            let returned: Row = self.back(&ghost, flow.container());
+            flow.m_rows.insert(row, returned);
+
+            flow.arrive();
+        }
+
         while let Some(index) = flow.nextGhost() {
             self.emitGhost(&mut flow, index);
         }
@@ -616,6 +654,24 @@ impl Ui<'_> {
 
         self.m_flows.push((id, flow));
         self.drawRow(row, add)
+    }
+
+    // open from room ghost left
+    fn back(&self, ghost: &Ghost, container: Option<Id>) -> Row {
+        let clock: &Clock = &self.m_gui.m_clock;
+        let mut row: Row = Row {
+            m_height: ghost.m_height,
+            m_top: ghost.m_top,
+            m_payout: ghost.m_payout,
+            m_light: Motion::at(0.0, clock),
+            m_offset: Motion::at(0.0, clock),
+            m_container: container,
+            ..Row::default()
+        };
+        row.m_payout.reel(1.0, clock.payout(ghost.m_height, ghost.m_height), clock);
+
+        row.m_light.reel(1.0, clock.light(), clock);
+        row
     }
 
     // draws a row of the innermost flow, which stays open while the row's own content runs
@@ -631,6 +687,7 @@ impl Ui<'_> {
         let tape: Tape = self.m_gui.m_painter.startTape();
         let stack: Stack = Stack::vertical().withGap(Space::None);
         let (result, content): (R, Vec2) = self.clipped(limit, entry.m_light, stack, add);
+        self.m_unsettled += content.y - limit.unwrap_or(content.y).min(content.y);
 
         self.m_gui.m_painter.endTape(row, tape);
 
@@ -668,8 +725,13 @@ impl Ui<'_> {
         };
 
         let index: usize = flow.m_seen.len() - 1;
-        let animate: bool = flow.m_live;
+        let animate: bool = flow.joins();
         let armed: bool = flow.armed();
+        let container: Option<Id> = flow.container();
+        if !flow.m_rows.contains_key(&row) {
+            flow.arrive();
+        }
+
         let state: &mut Row = flow.m_rows.entry(row).or_insert_with(|| {
             let start: f32 = if animate { 0.0 } else { 1.0 };
             let mut fresh: Row = Row {
@@ -684,6 +746,8 @@ impl Ui<'_> {
             fresh.m_light.reel(1.0, clock.light(), &clock);
             fresh
         });
+
+        state.m_container = container;
 
         let jump: f32 = state.m_top - place.y;
         if armed && jump.abs() >= clock.tokens().solver.rest {
@@ -726,7 +790,7 @@ impl Ui<'_> {
                 continue;
             }
 
-            let Some(state) = flow.m_rows.get(&key).copied() else {
+            let Some(state) = flow.m_rows.get(&key).copied().filter(|state| flow.lingers(state)) else {
                 continue;
             };
 
@@ -767,6 +831,8 @@ impl Ui<'_> {
 
         let gap: f32 = self.region().gap();
         self.region().advance((ghost.m_height + gap) * paid);
+
+        self.m_unsettled -= (ghost.m_height + gap) * paid;
     }
 
     // starts a frame of a virtual list's rows, rows only light in when the list drew last frame with another count
@@ -861,4 +927,60 @@ fn blend(from: Rect, to: Rect, share: f32) -> Rect {
     let left: f32 = lerp(from.x, to.x, share);
     let top: f32 = lerp(from.y, to.y, share);
     Rect::new(left, top, lerp(from.right(), to.right(), share) - left, lerp(from.bottom(), to.bottom(), share) - top)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::motion::Prefs;
+    use crate::theme::Tokens;
+
+    const FRAME: f64 = 1.0 / 60.0;
+    const UPPER: Rect = Rect::new(0.0, 8.0, 3.0, 24.0);
+    const LOWER: Rect = Rect::new(0.0, 42.0, 3.0, 24.0);
+
+    fn clock(frame: u32) -> Clock {
+        let mut clock: Clock = Clock::default();
+        for index in 0..=frame {
+            clock.sync(f64::from(index) * FRAME, Tokens::default(), Prefs::new(), false);
+        }
+        clock
+    }
+
+    fn shown(line: &mut Underline, frame: u32) -> Rect {
+        let paid: f32 = line.m_payout.light(&clock(frame));
+        blend(line.m_origin, line.m_target, paid)
+    }
+
+    #[test]
+    fn theAccentGrowsFromThePointerWhileTheOldOneFades() {
+        let mut line: Underline = Underline::default();
+        line.aim(UPPER, UPPER.center(), false, false, &clock(0));
+
+        assert_eq!(shown(&mut line, 0), UPPER);
+
+        line.aim(LOWER, LOWER.center(), false, false, &clock(1));
+
+        assert_eq!(shown(&mut line, 1), collapsed(LOWER, LOWER.center(), false));
+        assert_eq!(line.m_leaving, UPPER);
+        assert_eq!(line.m_light.light(&clock(1)), 1.0);
+
+        let partial: Rect = shown(&mut line, 4);
+        assert!(partial.h > 0.0 && partial.h < LOWER.h);
+        assert!(line.m_light.light(&clock(4)) < 1.0);
+
+        assert_eq!(shown(&mut line, 120), LOWER);
+        assert_eq!(line.m_light.light(&clock(120)), 0.0);
+    }
+
+    #[test]
+    fn aSnapPutsTheAccentInPlaceAtOnce() {
+        let mut line: Underline = Underline::default();
+        line.aim(UPPER, UPPER.center(), true, false, &clock(0));
+        line.aim(LOWER, LOWER.center(), true, true, &clock(1));
+
+        assert_eq!(shown(&mut line, 1), LOWER);
+
+        assert!(line.m_payout.rest() && line.m_light.rest());
+    }
 }

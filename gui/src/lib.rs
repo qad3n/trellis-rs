@@ -8,6 +8,7 @@ pub mod headless;
 pub mod host;
 mod input;
 mod layout;
+mod menu;
 mod motion;
 mod paint;
 mod pictures;
@@ -22,6 +23,7 @@ pub use error::GuiError;
 pub use host::Cursor;
 pub use input::{Bind, Button, Input, Key, KeyPress, Shortcut, Tap};
 pub use layout::{Align, Axis, Size, Stack};
+pub use menu::{Backdrop, Menu, MenuMotion, MenuTab, MenuView, Sticky};
 pub use motion::{Clock, Fade, Motion, Part, Parts, Phase, Prefs, Profile};
 pub use paint::{BoxMetrics, Layer, Mark, Painter, Plane};
 pub use pictures::{Cut, Picture, Source};
@@ -33,5 +35,7 @@ pub use theme::{
 };
 pub use trellis_render::{PixelCanvas, Sprite};
 pub use widgets::{
-    Action, Board, BoardView, Cell, Choice, Choices, Column, FilePicker, FileTag, Fit, Hint, KeyChord, Level, List, Marks, Number, PickMode, Picked, Place, Rainbow, Reorder, Rolled, RowAction, Scale, Scroll, SelectItem, SelectStyle, Selection, Shell, ShellAction, Sort, Status, Tab, TabBar, Table, Tag, Tone, Tree, Unit,
+    Action, Board, BoardView, Cell, Choice, Choices, Column, FilePicker, FileTag, Fit, Hint, KeyChord, Level, List,
+    Marks, Number, PickMode, Picked, Place, Rainbow, Reorder, Rolled, RowAction, Scale, Scroll, SelectItem,
+    SelectStyle, Selection, Shell, ShellAction, Sort, Status, Tab, TabBar, Table, Tag, Tone, Tree, Unit,
 };

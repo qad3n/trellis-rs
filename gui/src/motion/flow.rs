@@ -1,10 +1,15 @@
-use super::Motion;
+use super::{Clock, Motion};
 use crate::context::Id;
 use crate::paint::Snapshot;
 use trellis_core::{FxHashMap, FxHashSet};
 
 // frames a shuffle stays armed, the frame that moved the rows and the one that draws them moved
 pub(crate) const ARMED_FRAMES: u8 = 2;
+
+mod bulk {
+    pub const FLOOR: usize = 4;
+    pub const RATIO: f32 = 0.5;
+}
 
 // one row of a flow as it measured, entered and moved
 #[derive(Clone, Copy, Debug, Default)]
@@ -18,6 +23,8 @@ pub(crate) struct Row {
     pub(crate) m_light: Motion,
     pub(crate) m_offset: Motion,
     pub(crate) m_hop: f32,
+    // none outside reveal
+    pub(crate) m_container: Option<Id>,
 }
 
 // a row that left, keeping its room while that collapses and its last look while it fades
@@ -45,13 +52,36 @@ pub(crate) struct Flow {
     pub(crate) m_frame: u64,
     pub(crate) m_live: bool,
     pub(crate) m_armed: u8,
+    // rows settle at once on big change
+    pub(crate) m_bulk: bool,
+    m_known: bool,
+    m_arrived: usize,
+    // reveals running now
+    m_open: Vec<Id>,
+    m_entered: FxHashSet<Id>,
+    m_before: FxHashSet<Id>,
 }
 
 impl Flow {
     // a flow drawn last frame animates rows that join it, a new one shows them at once
     pub(crate) fn begin(&mut self, frame: u64) {
-        self.m_live = self.m_frame + 1 == frame && !self.m_order.is_empty();
+        let steady: bool = self.m_known && self.m_frame + 1 == frame;
+        self.m_live = steady && (self.m_bulk || !self.m_order.is_empty());
         self.m_frame = frame;
+        self.m_known = true;
+        self.m_arrived = 0;
+
+        std::mem::swap(&mut self.m_before, &mut self.m_entered);
+
+        self.m_entered.clear();
+
+        if !steady {
+            self.m_order.clear();
+
+            self.m_ghosts.clear();
+
+            self.m_before.clear();
+        }
 
         self.m_seen.clear();
 
@@ -94,8 +124,52 @@ impl Flow {
         self.m_ghosts.iter().position(|ghost| !ghost.m_emitted && ghost.m_after == self.m_emitted)
     }
 
+    pub(crate) fn container(&self) -> Option<Id> { self.m_open.last().copied() }
+
+    pub(crate) fn enter(&mut self, container: Id) {
+        self.m_open.push(container);
+
+        self.m_entered.insert(container);
+    }
+
+    pub(crate) fn exit(&mut self) { self.m_open.pop(); }
+
+    // rows of fresh reveal join at once
+    pub(crate) fn joins(&self) -> bool {
+        self.m_live && self.container().is_none_or(|container| self.m_before.contains(&container))
+    }
+
+    // rows leaving with reveal leave no ghost
+    pub(crate) fn lingers(&self, row: &Row) -> bool {
+        row.m_container.is_none_or(|container| self.m_entered.contains(&container))
+    }
+
+    pub(crate) fn arrive(&mut self) { self.m_arrived += 1; }
+
+    pub(crate) fn adopt(&mut self, key: Id) -> Option<Ghost> {
+        let index: usize = self.m_ghosts.iter().position(|ghost| ghost.m_key == key && !ghost.m_emitted)?;
+        Some(self.m_ghosts.remove(index))
+    }
+
+    fn flooded(&self) -> bool {
+        let left: usize = self.m_order.iter().filter(|key| !self.seen(**key)).count();
+        let changed: usize = self.m_arrived + left;
+        let most: usize = self.m_order.len().max(self.m_seen.len());
+        self.m_bulk && changed >= bulk::FLOOR && changed as f32 >= most as f32 * bulk::RATIO
+    }
+
     // forgets rows that left and ghosts that came back or went dark, and keeps this frame's order
-    pub(crate) fn end(&mut self) {
+    pub(crate) fn end(&mut self, clock: &Clock) {
+        if self.flooded() {
+            self.m_ghosts.clear();
+
+            for row in self.m_rows.values_mut() {
+                row.m_payout.snap(1.0, clock);
+
+                row.m_light.snap(1.0, clock);
+            }
+        }
+
         let seen: &FxHashSet<Id> = &self.m_marked;
         self.m_ghosts.retain(|ghost| !seen.contains(&ghost.m_key) && !ghost.m_payout.dark());
 
@@ -104,5 +178,82 @@ impl Flow {
         std::mem::swap(&mut self.m_order, &mut self.m_seen);
 
         self.m_armed = self.m_armed.saturating_sub(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn frame(flow: &mut Flow, frame: u64, keys: std::ops::Range<u32>) {
+        flow.begin(frame);
+        for key in keys.map(Id::new) {
+            flow.mark(key);
+            if !flow.m_rows.contains_key(&key) {
+                let start: f32 = if flow.joins() { 0.0 } else { 1.0 };
+                flow.m_rows.insert(key, Row { m_payout: Motion::at(start, &Clock::default()), ..Row::default() });
+
+                flow.arrive();
+            }
+        }
+        flow.end(&Clock::default());
+    }
+
+    fn paid(flow: &mut Flow, key: u32) -> f32 {
+        flow.m_rows.get_mut(&Id::new(key)).map_or(-1.0, |row| row.m_payout.sample(&Clock::default()))
+    }
+
+    #[test]
+    fn aFewNewRowsPayOutAndMostNewRowsSettle() {
+        let mut flow: Flow = Flow { m_bulk: true, ..Flow::default() };
+        frame(&mut flow, 1, 0..4);
+
+        assert_eq!(paid(&mut flow, 0), 1.0);
+
+        frame(&mut flow, 2, 0..5);
+
+        assert_eq!(paid(&mut flow, 4), 0.0);
+
+        frame(&mut flow, 3, 0..12);
+
+        assert_eq!((paid(&mut flow, 4), paid(&mut flow, 11)), (1.0, 1.0));
+    }
+
+    #[test]
+    fn onlyBulkFlowsSettleTogether() {
+        let mut flow: Flow = Flow::default();
+        frame(&mut flow, 1, 0..1);
+        frame(&mut flow, 2, 0..9);
+
+        assert_eq!(paid(&mut flow, 8), 0.0);
+    }
+
+    #[test]
+    fn rowsOfAFreshRevealShowAtOnceAndLeaveNoGhost() {
+        let mut flow: Flow = Flow { m_bulk: true, ..Flow::default() };
+        let reveal: Id = Id::new("reveal");
+
+        flow.begin(1);
+        flow.end(&Clock::default());
+
+        flow.begin(2);
+        flow.enter(reveal);
+
+        assert!(!flow.joins());
+
+        flow.exit();
+
+        assert!(flow.joins());
+
+        flow.end(&Clock::default());
+
+        flow.begin(3);
+
+        let row: Row = Row { m_container: Some(reveal), ..Row::default() };
+        assert!(!flow.lingers(&row));
+
+        flow.enter(reveal);
+
+        assert!(flow.joins() && flow.lingers(&row));
     }
 }
