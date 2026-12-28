@@ -21,11 +21,32 @@ impl<'f> Ui<'f> {
         self.sectionKeyed(title, title, open, add)
     }
 
+    // the same with a note at its right end
+    pub fn sectionWith(
+        &mut self,
+        title: &str,
+        trailing: &str,
+        open: bool,
+        add: impl FnOnce(&mut Self),
+    ) -> Response<'_, 'f> {
+        self.disclosure(title, [title, trailing], open, add)
+    }
+
     // the same with its open state kept under a key, for a title that changes while it is shown
     pub fn sectionKeyed(
         &mut self,
         key: impl Hash,
         title: &str,
+        open: bool,
+        add: impl FnOnce(&mut Self),
+    ) -> Response<'_, 'f> {
+        self.disclosure(key, [title, ""], open, add)
+    }
+
+    fn disclosure(
+        &mut self,
+        key: impl Hash,
+        [title, trailing]: [&str; 2],
         open: bool,
         add: impl FnOnce(&mut Self),
     ) -> Response<'_, 'f> {
@@ -46,7 +67,7 @@ impl<'f> Ui<'f> {
             ui.reveal(shown, |ui| ui.sunk(add));
             (state, amount)
         });
-        self.add(state, Look::Section { title: title.to_string(), open: amount })
+        self.add(state, Look::Section { title: title.to_string(), trailing: trailing.to_string(), open: amount })
     }
 }
 
@@ -70,16 +91,24 @@ impl<'f> Ui<'f> {
     }
 }
 
+// the room a note takes at the end of a header with the gap before it
+fn noteRoom(ui: &mut Ui<'_>, rect: Rect, trailing: &str) -> f32 {
+    if trailing.is_empty() {
+        return 0.0;
+    }
+
+    let look: SectionStyle = ui.theme().style.section;
+    ui.measure(TextStyle::Compact, trailing).x.min(rect.w * look.trailing) + look.pad
+}
+
 pub(crate) fn paintHeader(ui: &mut Ui<'_>, item: &Item, text: &str, trailing: &str) {
     let skin: Style = ui.theme().style;
     let theme: Theme = *ui.theme();
     let rect: Rect = item.m_state.m_rect;
     let title: Color = theme.palette.get(Slot::HeaderTitle);
-    let note: f32 = ui.measure(TextStyle::Compact, trailing).x.min(rect.w * skin.section.trailing);
-    let past: f32 = if trailing.is_empty() {
-        0.0
-    } else {
-        note + skin.section.pad * 2.0
+    let past: f32 = match noteRoom(ui, rect, trailing) {
+        0.0 => 0.0,
+        room => room + skin.section.pad,
     };
     let end: Rect = Rect::new(rect.right() - past, rect.y, (past - skin.section.pad).max(0.0), rect.h);
     let hovered: bool = item.m_state.m_hovered && item.m_tip.is_some();
@@ -142,7 +171,7 @@ fn tactical(ui: &mut Ui<'_>, room: Rect, text: &str, ink: Color) {
     ui.painter().stroke(rule, theme.divider());
 }
 
-pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, title: &str, open: f32) {
+pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, [title, trailing]: [&str; 2], open: f32) {
     let skin: Style = ui.theme().style;
     let theme: Theme = *ui.theme();
     let state: &ItemState = &item.m_state;
@@ -158,7 +187,13 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, title: &str, open: f32) {
     glyph::caret(painter, caret, open, ink, &skin);
 
     let left: f32 = caret.right() + theme.spacing.snug;
-    ui.caption(Rect::new(left, rect.y, rect.right() - left, rect.h), title, TextStyle::Compact, Align::Start, ink);
+    let past: f32 = noteRoom(ui, rect, trailing);
+    let room: Rect = Rect::new(left, rect.y, (rect.right() - past - left).max(0.0), rect.h);
+    ui.caption(room, title, TextStyle::Compact, Align::Start, ink);
+    if past > 0.0 {
+        let end: Rect = Rect::new(rect.right() - past + skin.section.pad, rect.y, past - skin.section.pad, rect.h);
+        ui.caption(end, trailing, TextStyle::Compact, Align::End, dim);
+    }
 
     super::focusRing(ui, state);
 }
