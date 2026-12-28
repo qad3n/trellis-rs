@@ -4,24 +4,19 @@ use crate::layout::Align;
 use crate::motion::Fade;
 use crate::paint::{BoxMetrics, Layer, Painter};
 use crate::text::TextStyle;
-use crate::theme::{Slot, Theme};
+use crate::theme::{Slot, Style, Theme};
 use crate::widgets::titleBand;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect, spring};
 
-mod layout {
-    pub const PAD: f32 = 18.0;
-    pub const MARGIN: f32 = 24.0;
-    pub const SCRIM: f32 = 0.55;
-}
-
 impl Ui<'_> {
     // none while shut
     pub fn overlay<R>(&mut self, title: &str, open: bool, body: Vec2, add: impl FnOnce(&mut Self) -> R) -> Option<R> {
+        let skin: Style = self.theme().style;
         let theme: Theme = *self.theme();
         let id: Id = self.makeId(("overlay", title));
         let screen: Rect = self.screen();
-        let rect: Rect = self.painter().snap(centred(screen, outer(&theme, body)));
+        let rect: Rect = self.painter().snap(centred(screen, outer(&theme, body), &skin));
         let extent: f32 = spring::extent(rect.w, rect.h);
         let light: f32 = self.motion(id, 0.0, |light, clock| Fade::frame(light, open, extent, clock));
         if light <= 0.0 && !open {
@@ -35,14 +30,14 @@ impl Ui<'_> {
                 ui.block(screen);
             }
 
-            ui.painter().rect(screen, VEIL.withAlpha(layout::SCRIM * light));
+            ui.painter().rect(screen, VEIL.withAlpha(skin.overlay.scrim * light));
             ui.sealed(!open, |ui| {
                 ui.faded(light, |ui| {
                     drawFrame(ui.painter(), &theme, rect, band, content);
 
                     let ink: Color = theme.palette.get(Slot::Text);
                     ui.caption(band, title, TextStyle::Heading, Align::Center, ink);
-                    ui.id(id, |ui| ui.inside("overlay", content.inset(layout::PAD), add)).0
+                    ui.id(id, |ui| ui.inside("overlay", content.inset(skin.overlay.pad), add)).0
                 })
             })
         });
@@ -64,12 +59,13 @@ fn drawFrame(painter: &mut Painter, theme: &Theme, rect: Rect, band: Rect, conte
 }
 
 fn outer(theme: &Theme, body: Vec2) -> Vec2 {
+    let skin: Style = theme.style;
     let border: f32 = theme.sizes.border;
-    body + Vec2::splat(layout::PAD * 2.0) + Vec2::new(border * 2.0, theme.sizes.title_band + border)
+    body + Vec2::splat(skin.overlay.pad * 2.0) + Vec2::new(border * 2.0, theme.sizes.title_band + border)
 }
 
-fn centred(screen: Rect, size: Vec2) -> Rect {
-    let most: Vec2 = (screen.size() - Vec2::splat(layout::MARGIN * 2.0)).max(Vec2::ZERO);
+fn centred(screen: Rect, size: Vec2, skin: &Style) -> Rect {
+    let most: Vec2 = (screen.size() - Vec2::splat(skin.overlay.margin * 2.0)).max(Vec2::ZERO);
     Rect::centered(screen.center(), size.min(most))
 }
 
@@ -80,7 +76,7 @@ mod tests {
     #[test]
     fn sheetsKeepAMarginToTheScreen() {
         let screen: Rect = Rect::new(0.0, 0.0, 800.0, 600.0);
-        assert_eq!(centred(screen, Vec2::new(400.0, 5000.0)), Rect::new(200.0, 24.0, 400.0, 552.0));
+        assert_eq!(centred(screen, Vec2::new(400.0, 5000.0), &Style::default()), Rect::new(200.0, 24.0, 400.0, 552.0));
     }
 
     #[test]

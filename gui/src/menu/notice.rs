@@ -6,20 +6,11 @@ use crate::layout::Align;
 use crate::motion::{Clock, Fade, Motion, Part};
 use crate::paint::Layer;
 use crate::text::{FontSet, TextStyle};
-use crate::theme::{Control, Slot, Theme};
+use crate::theme::{Control, Slot, Style, Theme};
 use crate::widgets::floating;
 use std::cell::RefMut;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect, spring};
-
-mod layout {
-    pub const WIDTH: f32 = 360.0;
-    pub const PAD: f32 = 20.0;
-    pub const BUTTON_WIDTH: f32 = 90.0;
-    pub const BUTTON_HEIGHT: f32 = 32.0;
-    pub const BUTTON_GAP: f32 = 10.0;
-    pub const SCRIM: f32 = 0.5;
-}
 
 const CONFIRM: &str = "OK";
 const CANCEL: &str = "Cancel";
@@ -69,17 +60,18 @@ impl Notice {
     }
 
     pub(crate) fn show(&mut self, ui: &mut Ui<'_>, window: Rect) {
+        let skin: Style = ui.theme().style;
         let theme: Theme = *ui.theme();
         let clock: Clock = ui.clock().of(Part::Popups);
         if !self.m_open && self.m_light.dark() {
             return;
         }
 
-        let wide: f32 = layout::WIDTH - layout::PAD * 2.0;
+        let wide: f32 = skin.notice.width - skin.notice.pad * 2.0;
         let rows: Vec<String> = lines(&mut ui.fonts(), &theme, &self.m_text, wide);
         let line: f32 = ui.fonts().lineHeight(TextStyle::Popup.face(), theme.fonts.popup);
         let text: f32 = line * rows.len() as f32;
-        let size: Vec2 = Vec2::new(layout::WIDTH, text + layout::BUTTON_HEIGHT + layout::PAD * 3.0);
+        let size: Vec2 = Vec2::new(skin.notice.width, text + skin.notice.button_height + skin.notice.pad * 3.0);
         let rect: Rect = Rect::centered(window.center(), size);
         let light: f32 = Fade::frame(&mut self.m_light, self.m_open, spring::extent(size.x, size.y), &clock);
 
@@ -90,7 +82,7 @@ impl Notice {
                 ui.block(window);
             }
 
-            let scrim: Color = VEIL.withAlpha((layout::SCRIM * ui.prefs().m_dim).clamp(0.0, 1.0) * light);
+            let scrim: Color = VEIL.withAlpha((skin.notice.scrim * ui.prefs().m_dim).clamp(0.0, 1.0) * light);
             ui.painter().rect(window, scrim);
             ui.sealed(!self.m_open, |ui| {
                 ui.faded(light, |ui| {
@@ -103,8 +95,8 @@ impl Notice {
                     );
 
                     for (index, row) in rows.iter().enumerate() {
-                        let top: f32 = rect.y + layout::PAD + line * index as f32;
-                        let room: Rect = Rect::new(rect.x + layout::PAD, top, wide, line);
+                        let top: f32 = rect.y + skin.notice.pad + line * index as f32;
+                        let room: Rect = Rect::new(rect.x + skin.notice.pad, top, wide, line);
                         ui.caption(room, row, TextStyle::Popup, Align::Center, theme.palette.get(Slot::Text));
                     }
 
@@ -115,11 +107,13 @@ impl Notice {
     }
 
     fn buttons(&mut self, ui: &mut Ui<'_>, rect: Rect) {
+        let skin: Style = ui.theme().style;
         let count: f32 = if self.m_key.is_some() { 2.0 } else { 1.0 };
-        let step: f32 = layout::BUTTON_WIDTH + layout::BUTTON_GAP;
-        let left: f32 = rect.center().x - (step * count - layout::BUTTON_GAP) * 0.5;
-        let top: f32 = rect.bottom() - layout::PAD - layout::BUTTON_HEIGHT;
-        let cell = |place: f32| Rect::new(left + step * place, top, layout::BUTTON_WIDTH, layout::BUTTON_HEIGHT);
+        let step: f32 = skin.notice.button_width + skin.notice.button_gap;
+        let left: f32 = rect.center().x - (step * count - skin.notice.button_gap) * 0.5;
+        let top: f32 = rect.bottom() - skin.notice.pad - skin.notice.button_height;
+        let cell =
+            |place: f32| Rect::new(left + step * place, top, skin.notice.button_width, skin.notice.button_height);
         let asks: bool = self.m_key.is_some();
         let confirm: Id = ui.makeId(CONFIRM);
         if press(ui, confirm, cell(0.0), CONFIRM, Control::Primary) {

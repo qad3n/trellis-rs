@@ -10,24 +10,14 @@ use crate::motion::{Clock, Fade, Motion};
 use crate::paint::Painter;
 use crate::response::{ItemState, Sense};
 use crate::text::{Face, TextStyle};
-use crate::theme::{Slot, Theme};
+use crate::theme::{Slot, Style, Theme};
 use crate::widgets::titleBand;
-use layout::{edge, title};
 use trellis_core::Vec2;
 use trellis_core::math::easing::smoothStep;
 use trellis_core::math::{Color, Rect};
 
 mod layout {
-    pub mod title {
-        pub const PAD: f32 = 10.0;
-        pub const LEFT: f32 = 12.0;
-        pub const TOP: f32 = 5.0;
-        pub const META: f32 = 22.0;
-    }
-
     pub mod edge {
-        pub const THICKNESS: f32 = 2.0;
-        pub const TAPER: f32 = 44.0;
         pub const SLICES: usize = 12;
     }
 }
@@ -73,21 +63,27 @@ impl Frame {
     }
 
     pub(crate) fn fit(&mut self, ui: &mut Ui<'_>) {
+        let skin: Style = ui.theme().style;
         let (screen, scale): (Vec2, f32) = (ui.screen().size(), ui.painter().scale());
         if self.m_scale > 0.0 && self.m_scale != scale {
             self.m_rect = rescaled(self.m_rect, self.m_scale / scale, screen);
         }
         self.m_scale = scale;
-        self.m_rect = snapped(clamped(self.m_rect, screen), screen, scale);
+        self.m_rect = snapped(clamped(self.m_rect, screen, &skin), screen, scale);
     }
 
     pub(crate) fn drag(&mut self, ui: &mut Ui<'_>, id: Id) {
+        let skin: Style = ui.theme().style;
         let resized: bool = self.resizing();
-        let reach: Rect = self.m_rect.inset(-window::REACH);
+        let reach: Rect = self.m_rect.inset(-skin.menu.reach);
         let over: Option<Vec2> = ui.events().pointer().filter(|point| ui.reaches(reach, *point));
-        let edges: Edges = over.map_or(Edges::default(), |point| Edges::at(self.m_rect, point));
-        let band: Rect =
-            Rect::new(self.m_rect.x + title::PAD, self.m_rect.y, self.m_rect.w - title::PAD * 2.0, window::BAND);
+        let edges: Edges = over.map_or(Edges::default(), |point| Edges::at(self.m_rect, point, &skin));
+        let band: Rect = Rect::new(
+            self.m_rect.x + skin.menu.title_pad,
+            self.m_rect.y,
+            self.m_rect.w - skin.menu.title_pad * 2.0,
+            skin.menu.band,
+        );
         let held: bool = self.m_grab.is_some();
         if held || edges.any() || over.is_some_and(|point| band.contains(point)) {
             let state: ItemState = ui.interact(id, reach, Sense::drag());
@@ -139,9 +135,10 @@ impl Frame {
         });
     }
 
-    fn band(&self) -> Rect { Rect::new(self.m_rect.x, self.m_rect.y, self.m_rect.w, window::BAND) }
+    fn band(&self, skin: &Style) -> Rect { Rect::new(self.m_rect.x, self.m_rect.y, self.m_rect.w, skin.menu.band) }
 
     pub(crate) fn draw(&mut self, ui: &mut Ui<'_>, backdrop: Option<&Backdrop>) {
+        let skin: Style = ui.theme().style;
         let theme: Theme = *ui.theme();
         let clock: Clock = *ui.clock();
         let radius: f32 = theme.rounding.panel;
@@ -150,7 +147,7 @@ impl Frame {
             backdrop.draw(ui, self.m_rect.inset(theme.sizes.border));
         }
 
-        let band: Rect = self.band();
+        let band: Rect = self.band(&ui.theme().style);
         let painter: &mut Painter = ui.painter();
         titleBand(painter, &theme, band, theme.glow());
 
@@ -159,14 +156,15 @@ impl Frame {
         painter.border(self.m_rect, radius, theme.sizes.border, theme.palette.get(Slot::Border));
 
         let glow: f32 = self.m_glow.light(&clock);
-        drawEdges(painter, self.m_rect, self.m_edges, theme.palette.get(Slot::EdgeHighlight).faded(glow));
+        drawEdges(painter, self.m_rect, self.m_edges, theme.palette.get(Slot::EdgeHighlight).faded(glow), &skin);
     }
 
     pub(crate) fn caption(&self, ui: &mut Ui<'_>, runs: &[(String, Slot)], meta: &str) {
+        let skin: Style = ui.theme().style;
         let theme: Theme = *ui.theme();
         let (face, size): (Face, f32) = (TextStyle::Heading.face(), theme.fonts.heading);
-        let band: Rect = self.band();
-        let mut at: Vec2 = band.pos() + Vec2::new(title::LEFT, title::TOP);
+        let band: Rect = self.band(&ui.theme().style);
+        let mut at: Vec2 = band.pos() + Vec2::new(skin.menu.title_left, skin.menu.title_top);
         for (run, slot) in runs {
             let width: f32 = ui.fonts().measure(face, size, run).x;
 
@@ -175,7 +173,8 @@ impl Frame {
             at.x += width;
         }
 
-        let room: Rect = Rect::new(band.x + title::PAD, band.y, band.w - title::META, band.h - theme.sizes.bar);
+        let room: Rect =
+            Rect::new(band.x + skin.menu.title_pad, band.y, band.w - skin.menu.meta, band.h - theme.sizes.bar);
         ui.caption(room, meta, TextStyle::Body, Align::End, theme.palette.get(Slot::Text));
     }
 }
@@ -190,12 +189,12 @@ impl Menu {
     }
 }
 
-fn drawEdges(painter: &mut Painter, rect: Rect, edges: Edges, color: Color) {
+fn drawEdges(painter: &mut Painter, rect: Rect, edges: Edges, color: Color, skin: &Style) {
     if color.m_a <= 0.0 {
         return;
     }
 
-    let thick: f32 = edge::THICKNESS;
+    let thick: f32 = skin.menu.edge;
     let left: f32 = if edges.m_left { thick } else { 0.0 };
     let right: f32 = if edges.m_right { thick } else { 0.0 };
     let across: f32 = rect.w - left - right;
@@ -206,15 +205,15 @@ fn drawEdges(painter: &mut Painter, rect: Rect, edges: Edges, color: Color) {
         (edges.m_bottom, Rect::new(rect.x + left, rect.bottom() - thick, across, thick)),
     ];
     for (_, side) in sides.into_iter().filter(|(lit, _)| *lit) {
-        drawEdge(painter, side, color);
+        drawEdge(painter, side, color, skin);
     }
 }
 
 // line thinning out at both ends
-fn drawEdge(painter: &mut Painter, side: Rect, color: Color) {
+fn drawEdge(painter: &mut Painter, side: Rect, color: Color, skin: &Style) {
     let upright: bool = side.h > side.w;
     let long: f32 = side.w.max(side.h);
-    let cap: f32 = edge::TAPER.min(long * 0.5);
+    let cap: f32 = skin.menu.edge_taper.min(long * 0.5);
     let part = |from: f32, length: f32| {
         if upright {
             Rect::new(side.x, side.y + from, side.w, length)
@@ -232,9 +231,9 @@ fn drawEdge(painter: &mut Painter, side: Rect, color: Color) {
     };
     painter.rect(part(cap, long - cap * 2.0), color);
 
-    let step: f32 = cap / edge::SLICES as f32;
-    for index in 0..edge::SLICES {
-        let share = |place: usize| smoothStep(place as f32 / edge::SLICES as f32);
+    let step: f32 = cap / layout::edge::SLICES as f32;
+    for index in 0..layout::edge::SLICES {
+        let share = |place: usize| smoothStep(place as f32 / layout::edge::SLICES as f32);
         let (thin, thick): (f32, f32) = (share(index), share(index + 1));
         let away: f32 = step * index as f32;
         painter.gradient(part(away, step), blend(thin, thick));

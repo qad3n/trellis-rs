@@ -1,5 +1,6 @@
 use crate::paint::grid;
-use layout::{gaps, window};
+use crate::theme::Style;
+use layout::window;
 use trellis_core::Vec2;
 use trellis_core::math::Rect;
 
@@ -13,18 +14,6 @@ pub(crate) mod layout {
         pub const AT: f32 = 50.0;
         pub const WIDTH: f32 = 850.0;
         pub const HEIGHT: f32 = 750.0;
-        pub const BAND: f32 = 32.0;
-        // resize distance on both sides of border
-        pub const REACH: f32 = 10.0;
-        // least width of band left on screen
-        pub const GRIP: f32 = 80.0;
-    }
-
-    pub mod gaps {
-        pub const PAD: f32 = 10.0;
-        pub const TABS: f32 = 88.0;
-        pub const MARGIN: f32 = 12.0;
-        pub const HEADER: f32 = 40.0;
     }
 }
 
@@ -38,20 +27,24 @@ pub(crate) struct Layout {
 }
 
 impl Layout {
-    pub(crate) fn new(rect: Rect) -> Self {
-        let half: f32 = gaps::PAD * 0.5;
-        let (_, body): (Rect, Rect) = rect.splitTop(window::BAND + gaps::PAD);
+    pub(crate) fn new(rect: Rect, skin: &Style) -> Self {
+        let half: f32 = skin.menu.pad * 0.5;
+        let (_, body): (Rect, Rect) = rect.splitTop(skin.menu.band + skin.menu.pad);
         let tall: f32 = (body.h - half).max(0.0);
-        let tabs: Rect = Rect::new(rect.x + gaps::PAD, body.y, gaps::TABS, tall);
-        let sidebar: Rect = Rect::new(rect.x + half, body.y, gaps::TABS + gaps::PAD, tall);
+        let tabs: Rect = Rect::new(rect.x + skin.menu.pad, body.y, skin.menu.tabs, tall);
+        let sidebar: Rect = Rect::new(rect.x + half, body.y, skin.menu.tabs + skin.menu.pad, tall);
         let left: f32 = sidebar.right();
         let panel: Rect = Rect::new(left, body.y, rect.right() - half - left, tall);
-        Self { m_sidebar: sidebar, m_tabs: tabs, m_panel: panel, m_grid: panel.inset(gaps::MARGIN) }
+        Self { m_sidebar: sidebar, m_tabs: tabs, m_panel: panel, m_grid: panel.inset(skin.menu.margin) }
     }
 
     // scrolled part of panel
-    pub(crate) fn view(&self, header: bool) -> Rect {
-        let taken: f32 = if header { gaps::HEADER } else { 0.0 };
+    pub(crate) fn view(&self, header: bool, skin: &Style) -> Rect {
+        let taken: f32 = if header {
+            skin.subs.height + skin.subs.gap
+        } else {
+            0.0
+        };
         self.m_grid.splitTop(taken).1
     }
 }
@@ -66,16 +59,16 @@ pub(crate) struct Edges {
 }
 
 impl Edges {
-    pub(crate) fn at(rect: Rect, point: Vec2) -> Self {
-        if !rect.inset(-window::REACH).contains(point) || rect.inset(window::REACH).contains(point) {
+    pub(crate) fn at(rect: Rect, point: Vec2, skin: &Style) -> Self {
+        if !rect.inset(-skin.menu.reach).contains(point) || rect.inset(skin.menu.reach).contains(point) {
             return Self::default();
         }
 
         Self {
-            m_left: point.x < rect.x + window::REACH,
-            m_right: point.x > rect.right() - window::REACH,
-            m_top: point.y < rect.y + window::REACH,
-            m_bottom: point.y > rect.bottom() - window::REACH,
+            m_left: point.x < rect.x + skin.menu.reach,
+            m_right: point.x > rect.right() - skin.menu.reach,
+            m_top: point.y < rect.y + skin.menu.reach,
+            m_bottom: point.y > rect.bottom() - skin.menu.reach,
         }
     }
 
@@ -103,11 +96,11 @@ fn side(start: f32, size: f32, delta: f32, least: f32, held: [bool; 2]) -> (f32,
 
 pub(crate) fn least(screen: Vec2) -> Vec2 { Vec2::new(window::WIDTH, window::HEIGHT).min(screen) }
 
-pub(crate) fn clamped(rect: Rect, screen: Vec2) -> Rect {
+pub(crate) fn clamped(rect: Rect, screen: Vec2, skin: &Style) -> Rect {
     let size: Vec2 = rect.size().max(least(screen)).min(screen);
-    let rim: f32 = window::GRIP + window::REACH;
+    let rim: f32 = skin.menu.grip + skin.menu.reach;
     let x: f32 = rect.x.min(screen.x - rim).max(rim - size.x);
-    let y: f32 = rect.y.min(screen.y - window::BAND).max(0.0);
+    let y: f32 = rect.y.min(screen.y - skin.menu.band).max(0.0);
     Rect::new(x, y, size.x, size.y)
 }
 
@@ -133,14 +126,14 @@ mod tests {
     #[test]
     fn edgesReachTenPixelsBothWays() {
         let left: Edges = Edges { m_left: true, ..Edges::default() };
-        assert_eq!(Edges::at(RECT, Vec2::new(91.0, 400.0)), left);
-        assert_eq!(Edges::at(RECT, Vec2::new(109.0, 400.0)), left);
+        assert_eq!(Edges::at(RECT, Vec2::new(91.0, 400.0), &Style::default()), left);
+        assert_eq!(Edges::at(RECT, Vec2::new(109.0, 400.0), &Style::default()), left);
 
-        assert!(!Edges::at(RECT, Vec2::new(111.0, 400.0)).any());
-        assert!(!Edges::at(RECT, Vec2::new(89.0, 400.0)).any());
+        assert!(!Edges::at(RECT, Vec2::new(111.0, 400.0), &Style::default()).any());
+        assert!(!Edges::at(RECT, Vec2::new(89.0, 400.0), &Style::default()).any());
 
         let corner: Edges = Edges { m_right: true, m_bottom: true, ..Edges::default() };
-        assert_eq!(Edges::at(RECT, Vec2::new(995.0, 895.0)), corner);
+        assert_eq!(Edges::at(RECT, Vec2::new(995.0, 895.0), &Style::default()), corner);
     }
 
     #[test]
@@ -156,25 +149,31 @@ mod tests {
 
     #[test]
     fn theBandStaysReachable() {
-        assert_eq!(clamped(Rect::new(-5000.0, -20.0, 850.0, 750.0), SCREEN).pos(), Vec2::new(-760.0, 0.0));
-        assert_eq!(clamped(Rect::new(5000.0, 5000.0, 850.0, 750.0), SCREEN).pos(), Vec2::new(1830.0, 1048.0));
+        assert_eq!(
+            clamped(Rect::new(-5000.0, -20.0, 850.0, 750.0), SCREEN, &Style::default()).pos(),
+            Vec2::new(-760.0, 0.0)
+        );
+        assert_eq!(
+            clamped(Rect::new(5000.0, 5000.0, 850.0, 750.0), SCREEN, &Style::default()).pos(),
+            Vec2::new(1830.0, 1048.0)
+        );
     }
 
     #[test]
     fn aSmallScreenShrinksTheWindow() {
         let small: Vec2 = Vec2::new(640.0, 480.0);
-        assert_eq!(clamped(RECT, small).size(), small);
-        assert_eq!(clamped(Rect::new(0.0, 0.0, 10.0, 10.0), SCREEN).size(), Vec2::new(850.0, 750.0));
+        assert_eq!(clamped(RECT, small, &Style::default()).size(), small);
+        assert_eq!(clamped(Rect::new(0.0, 0.0, 10.0, 10.0), SCREEN, &Style::default()).size(), Vec2::new(850.0, 750.0));
     }
 
     #[test]
     fn partsKeepTheirRoom() {
-        let layout: Layout = Layout::new(Rect::new(50.0, 50.0, 850.0, 750.0));
+        let layout: Layout = Layout::new(Rect::new(50.0, 50.0, 850.0, 750.0), &Style::default());
         assert_eq!(layout.m_sidebar, Rect::new(55.0, 92.0, 98.0, 703.0));
         assert_eq!(layout.m_tabs, Rect::new(60.0, 92.0, 88.0, 703.0));
         assert_eq!(layout.m_panel, Rect::new(153.0, 92.0, 742.0, 703.0));
-        assert_eq!(layout.view(false), Rect::new(165.0, 104.0, 718.0, 679.0));
-        assert_eq!(layout.view(true), Rect::new(165.0, 144.0, 718.0, 639.0));
+        assert_eq!(layout.view(false, &Style::default()), Rect::new(165.0, 104.0, 718.0, 679.0));
+        assert_eq!(layout.view(true, &Style::default()), Rect::new(165.0, 144.0, 718.0, 639.0));
     }
 
     #[test]

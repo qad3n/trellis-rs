@@ -1,36 +1,20 @@
 use super::geometry::Layout;
 use super::page::{MenuView, Stage};
 use super::press::press;
-use super::scroll::layout::bar;
-use super::scroll::{Scroller, whole};
+use super::scroll::{Scroller, reserve, whole};
 use super::switch::{Switch, Wave};
 use super::{Menu, MenuTab};
 use crate::context::{Id, Ui};
 use crate::layout::Stack;
 use crate::motion::{Clock, Fade, Part};
 use crate::paint::{Tape, Touch};
-use crate::theme::{Control, Slot, Theme};
+use crate::theme::{Control, Slot, Style, Theme};
 use crate::widgets::frame;
-use layout::{side, subs};
 use trellis_core::Vec2;
 use trellis_core::math::{Rect, lerp};
 
 mod layout {
-    // light left on content behind popup
-    pub const DIM: f32 = 0.72;
-
-    pub mod side {
-        pub const TOP: f32 = 4.0;
-        pub const HEIGHT: f32 = 32.0;
-        pub const GAP: f32 = 2.0;
-        pub const ACCENT: f32 = 3.0;
-        pub const INSET: f32 = 4.0;
-    }
-
     pub mod subs {
-        pub const HEIGHT: f32 = 28.0;
-        pub const GAP: f32 = 12.0;
-        pub const ACCENT: f32 = 2.0;
         // least width change to snap accent
         pub const EPSILON: f32 = 0.5;
     }
@@ -61,7 +45,8 @@ impl Menu {
         light: f32,
         add: &mut impl FnMut(&mut Ui<'_>, &mut MenuView<'_>),
     ) {
-        let layout: Layout = Layout::new(self.m_frame.m_rect);
+        let skin: Style = ui.theme().style;
+        let layout: Layout = Layout::new(self.m_frame.m_rect, &skin);
         let clock: Clock = ui.clock().of(Part::Tabs);
 
         self.sidebar(ui, tabs, &layout);
@@ -89,11 +74,12 @@ impl Menu {
 
         ui.m_gui.m_moving |= !self.m_shade.rest() || !self.m_switch.rest();
 
-        let shade: f32 = lerp(1.0, layout::DIM, dark.clamp(0.0, 1.0));
+        let shade: f32 = lerp(1.0, skin.menu.dim, dark.clamp(0.0, 1.0));
         ui.painter().retouch(&tape, &Touch { m_shade: shade, ..Touch::default() });
     }
 
     fn sidebar(&mut self, ui: &mut Ui<'_>, tabs: &[MenuTab<'_>], layout: &Layout) {
+        let skin: Style = ui.theme().style;
         let theme: Theme = *ui.theme();
         let column: Rect = layout.m_tabs;
 
@@ -101,8 +87,8 @@ impl Menu {
         ui.painter().pushClip(column);
 
         let cell = |index: usize| {
-            let top: f32 = column.y + side::TOP + (side::HEIGHT + side::GAP) * index as f32;
-            Rect::new(column.x, top, column.w, side::HEIGHT)
+            let top: f32 = column.y + skin.side.top + (skin.side.height + skin.side.gap) * index as f32;
+            Rect::new(column.x, top, column.w, skin.side.height)
         };
         for (index, tab) in tabs.iter().enumerate() {
             let control: Control = if index == self.m_tab {
@@ -117,7 +103,8 @@ impl Menu {
         }
 
         let open: Rect = cell(self.m_tab);
-        let target: Rect = Rect::new(open.x, open.y + side::INSET, side::ACCENT, open.h - side::INSET * 2.0);
+        let target: Rect =
+            Rect::new(open.x, open.y + skin.side.inset, skin.side.accent, open.h - skin.side.inset * 2.0);
         let marker: Id = ui.makeId("tab accent");
         ui.accent(marker, column.pos(), target, false);
         ui.painter().popClip();
@@ -165,7 +152,7 @@ impl Menu {
         add: &mut impl FnMut(&mut Ui<'_>, &mut MenuView<'_>),
     ) {
         let tab: &MenuTab<'_> = &tabs[scene.m_tab];
-        let view: Rect = layout.view(!tab.m_subs.is_empty());
+        let view: Rect = layout.view(!tab.m_subs.is_empty(), &ui.theme().style);
         ui.id(("menu tab", scene.m_tab), |ui| {
             ui.faded(scene.m_light, |ui| {
                 if !tab.m_subs.is_empty() {
@@ -181,9 +168,11 @@ impl Menu {
     }
 
     fn header(&mut self, ui: &mut Ui<'_>, tab: &MenuTab<'_>, index: usize, grid: Rect) {
+        let skin: Style = ui.theme().style;
         let count: usize = tab.m_subs.len();
-        let width: f32 = (grid.w - subs::GAP * (count as f32 - 1.0)) / count as f32;
-        let cell = |place: usize| Rect::new(grid.x + (width + subs::GAP) * place as f32, grid.y, width, subs::HEIGHT);
+        let width: f32 = (grid.w - skin.subs.gap * (count as f32 - 1.0)) / count as f32;
+        let cell =
+            |place: usize| Rect::new(grid.x + (width + skin.subs.gap) * place as f32, grid.y, width, skin.subs.height);
         for (place, label) in tab.m_subs.iter().enumerate() {
             let control: Control = if place == self.sub(index) {
                 Control::ActiveSub
@@ -197,9 +186,9 @@ impl Menu {
         }
 
         let open: Rect = cell(self.sub(index));
-        let target: Rect = Rect::new(open.x, open.bottom() - subs::ACCENT, open.w, subs::ACCENT);
+        let target: Rect = Rect::new(open.x, open.bottom() - skin.subs.accent, open.w, skin.subs.accent);
         let state: &mut TabState = &mut self.m_tabs[index];
-        let resized: bool = (state.m_width - grid.w).abs() > subs::EPSILON;
+        let resized: bool = (state.m_width - grid.w).abs() > layout::subs::EPSILON;
 
         state.m_width = grid.w;
 
@@ -226,7 +215,7 @@ impl Menu {
         let width: f32 = if tab.m_ownsScroll {
             view.w
         } else {
-            view.w - bar::RESERVE
+            view.w - reserve(ui.theme())
         };
         let region: Rect = Rect::new(view.x, view.y - offset, width, view.h + limit);
         let sub: usize = state.m_sub;

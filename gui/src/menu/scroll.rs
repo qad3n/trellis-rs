@@ -3,26 +3,19 @@ use crate::host::PointerButton;
 use crate::motion::{Clock, Fade, Motion, Part};
 use crate::paint::{Painter, grid};
 use crate::response::{ItemState, Sense};
-use crate::theme::{Slot, Theme};
+use crate::theme::{Slot, Style, Theme};
 use layout::{bar, fade};
 use trellis_core::math::easing::{edgeWeight, smoothStep};
 use trellis_core::math::{Color, Rect, spring};
 
 pub(crate) mod layout {
     pub mod bar {
-        pub const WIDTH: f32 = 8.0;
-        // room for bar beside content
-        pub const RESERVE: f32 = 20.0;
-        pub const THUMB: f32 = 20.0;
-        pub const REACH: f32 = 6.0;
         // light too faint to draw
         pub const DARK: f32 = 0.004;
         pub const TRACK: f32 = 0.1;
     }
 
     pub mod fade {
-        pub const BAND: f32 = 32.0;
-        pub const TAPER: f32 = 12.0;
         pub const SLICES: usize = 8;
         pub const TAPERS: usize = 4;
     }
@@ -65,8 +58,8 @@ impl Scroller {
 
     fn rest(&self) -> bool { [self.m_offset, self.m_length, self.m_presence, self.m_hover].iter().all(Motion::rest) }
 
-    fn thumb(&mut self, track: f32, limit: f32, clock: &Clock) -> f32 {
-        let length: f32 = length(track, limit);
+    fn thumb(&mut self, track: f32, limit: f32, clock: &Clock, skin: &Style) -> f32 {
+        let length: f32 = length(track, limit, skin);
         let known: bool = self.m_track > 0.0 && (track - self.m_track).abs() <= bar::TRACK;
 
         self.m_track = track;
@@ -80,9 +73,11 @@ impl Scroller {
     }
 
     pub(crate) fn bar(&mut self, ui: &mut Ui<'_>, id: Id, view: Rect, frozen: bool) {
+        let theme: Theme = *ui.theme();
+        let skin: Style = theme.style;
         let clock: Clock = ui.clock().of(Part::Scroll);
         let limit: f32 = self.limit(view.h);
-        let track: Rect = Rect::new(view.right() - bar::WIDTH, view.y, bar::WIDTH, view.h);
+        let track: Rect = Rect::new(view.right() - theme.sizes.scrollbar, view.y, theme.sizes.scrollbar, view.h);
         let presence: f32 = Fade::release(&mut self.m_presence, limit > 0.0, spring::extent(track.w, track.h), &clock);
 
         ui.m_gui.m_moving |= !self.rest();
@@ -93,7 +88,7 @@ impl Scroller {
         }
 
         let long: f32 = if limit > 0.0 {
-            self.thumb(track.h, limit, &clock)
+            self.thumb(track.h, limit, &clock, &skin)
         } else {
             self.m_length.goal()
         };
@@ -103,7 +98,7 @@ impl Scroller {
         }
 
         let thumb: Rect = Rect::new(track.x, track.y + self.m_start.min(travel), track.w, long);
-        let hit: Rect = Rect::new(track.x - bar::REACH, track.y, track.w + bar::REACH * 2.0, track.h);
+        let hit: Rect = Rect::new(track.x - skin.scroll.reach, track.y, track.w + skin.scroll.reach * 2.0, track.h);
         let state: ItemState = ui.sealed(frozen || limit <= 0.0, |ui| ui.interact(id, hit, Sense::drag()));
         let point: f32 = state.m_pointer.map_or(0.0, |pointer| pointer.y + hit.y);
         self.hold(ui, &state, point, thumb);
@@ -136,6 +131,7 @@ impl Scroller {
     }
 
     pub(crate) fn fades(&mut self, ui: &mut Ui<'_>, view: Rect, light: f32) {
+        let skin: Style = ui.theme().style;
         let limit: f32 = self.limit(view.h);
         if limit <= 0.0 {
             return;
@@ -144,9 +140,9 @@ impl Scroller {
         let theme: Theme = *ui.theme();
         let offset: f32 = self.m_offset.sample(ui.clock()).clamp(0.0, limit);
         let backdrop: Color = theme.panelFill().over(theme.palette.get(Slot::Window));
-        let width: f32 = view.w - bar::RESERVE + fade::TAPER * 2.0;
+        let width: f32 = view.w - reserve(&theme) + skin.scroll.taper * 2.0;
         for (hidden, top) in [(offset, true), (limit - offset, false)] {
-            let strength: f32 = (hidden / fade::BAND).clamp(0.0, 1.0) * light * light;
+            let strength: f32 = (hidden / skin.scroll.band).clamp(0.0, 1.0) * light * light;
             if strength <= 0.0 {
                 continue;
             }
@@ -154,18 +150,21 @@ impl Scroller {
             let y: f32 = if top {
                 view.y
             } else {
-                view.bottom() - fade::BAND
+                view.bottom() - skin.scroll.band
             };
-            let band: Rect = Rect::new(view.x - fade::TAPER, y, width, fade::BAND);
-            shade(ui.painter(), band, backdrop.faded(strength), top);
+            let band: Rect = Rect::new(view.x - skin.scroll.taper, y, width, skin.scroll.band);
+            shade(ui.painter(), band, backdrop.faded(strength), top, &skin);
         }
     }
 }
 
 // offset on whole device pixels
+// room for the bar beside the content
+pub(crate) fn reserve(theme: &Theme) -> f32 { theme.sizes.scrollbar + theme.style.menu.margin }
+
 pub(crate) fn whole(offset: f32, scale: f32) -> f32 { grid::roundHalfUp(offset * scale) / scale }
 
-fn length(track: f32, limit: f32) -> f32 { (track * track / (limit + track)).max(bar::THUMB) }
+fn length(track: f32, limit: f32, skin: &Style) -> f32 { (track * track / (limit + track)).max(skin.scroll.least) }
 
 fn paint(ui: &mut Ui<'_>, track: Rect, thumb: Rect, lit: f32) {
     let theme: Theme = *ui.theme();
@@ -181,11 +180,11 @@ fn paint(ui: &mut Ui<'_>, track: Rect, thumb: Rect, lit: f32) {
     painter.rect(thumb, theme.scrollGlow().faded(lit));
 }
 
-fn shade(painter: &mut Painter, band: Rect, color: Color, top: bool) {
+fn shade(painter: &mut Painter, band: Rect, color: Color, top: bool, skin: &Style) {
     let ends = |index: usize| smoothStep(index as f32 / fade::TAPERS as f32);
-    let step: f32 = fade::TAPER / fade::TAPERS as f32;
-    let middle: f32 = band.w - fade::TAPER * 2.0;
-    shadeColumn(painter, Rect::new(band.x + fade::TAPER, band.y, middle, band.h), color, [1.0, 1.0], top);
+    let step: f32 = skin.scroll.taper / fade::TAPERS as f32;
+    let middle: f32 = band.w - skin.scroll.taper * 2.0;
+    shadeColumn(painter, Rect::new(band.x + skin.scroll.taper, band.y, middle, band.h), color, [1.0, 1.0], top);
 
     for index in 0..fade::TAPERS {
         let (thin, thick): (f32, f32) = (ends(index), ends(index + 1));
@@ -219,8 +218,8 @@ mod tests {
 
     #[test]
     fn thumbsShowTheShareInViewButStayGrabbable() {
-        assert_eq!(length(400.0, 400.0), 200.0);
-        assert_eq!(length(400.0, 1000000.0), bar::THUMB);
+        assert_eq!(length(400.0, 400.0, &Style::default()), 200.0);
+        assert_eq!(length(400.0, 1000000.0, &Style::default()), Style::default().scroll.least);
     }
 
     #[test]

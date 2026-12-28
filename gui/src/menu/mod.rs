@@ -15,7 +15,7 @@ mod window;
 use crate::context::{Id, Ui};
 use crate::motion::{Clock, Fade, Motion, Part};
 use crate::paint::{Tape, Touch};
-use crate::theme::Slot;
+use crate::theme::{Slot, Style};
 pub use backdrop::Backdrop;
 use notice::Notice;
 pub use page::MenuView;
@@ -174,6 +174,7 @@ impl Menu {
 
     // closure also draw tab fading out
     pub fn show(&mut self, ui: &mut Ui<'_>, tabs: &[MenuTab<'_>], mut add: impl FnMut(&mut Ui<'_>, &mut MenuView<'_>)) {
+        let skin: Style = ui.theme().style;
         if std::mem::take(&mut self.m_toggled) {
             ui.setFocus(None);
         }
@@ -192,7 +193,7 @@ impl Menu {
         }
 
         let id: Id = ui.makeId("menu");
-        let reach: Rect = rect.inset(-geometry::layout::window::REACH);
+        let reach: Rect = rect.inset(-skin.menu.reach);
         ui.floating(id, reach, |ui| {
             ui.id(id, |ui| {
                 ui.sealed(!self.m_open, |ui| ui.faded(light, |ui| self.draw(ui, id, tabs, light, &mut add)));
