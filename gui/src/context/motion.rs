@@ -81,6 +81,31 @@ struct Underline {
     m_known: bool,
 }
 
+impl Underline {
+    fn aim(&mut self, target: Rect, pointer: Vec2, horizontal: bool, snap: bool, clock: &Clock) {
+        if !self.m_known || snap {
+            let full: Motion = Motion::at(1.0, clock);
+            *self = Self { m_target: target, m_origin: target, m_payout: full, m_known: true, ..Self::default() };
+        }
+
+        // a resized strip carries its accent along
+        let moved: bool = self.m_target.pos() != target.pos();
+        if moved {
+            self.m_leaving = blend(self.m_origin, self.m_target, self.m_payout.light(clock));
+            self.m_light = Motion::at(1.0, clock);
+
+            self.m_light.vent(0.0, clock.light(), clock);
+
+            self.m_origin = collapsed(target, pointer, horizontal);
+            self.m_payout = Motion::at(0.0, clock);
+
+            let length: f32 = if horizontal { target.w } else { target.h };
+            self.m_payout.reel(1.0, clock.payout(spring::extent(target.w, target.h), length), clock);
+        }
+        self.m_target = target;
+    }
+}
+
 // the page a switch showed last and the ghost of the one before
 #[derive(Clone, Debug, Default)]
 struct Page {
@@ -246,31 +271,17 @@ impl Ui<'_> {
 
     // paints the accent of the picked item, it grows from the pointer and fades where it was
     pub fn accent(&mut self, id: Id, anchor: Vec2, target: Rect, horizontal: bool) {
+        self.accentSnap(id, anchor, target, horizontal, false);
+    }
+
+    // a snap lands on the target at once
+    pub(crate) fn accentSnap(&mut self, id: Id, anchor: Vec2, target: Rect, horizontal: bool, snap: bool) {
         let target: Rect = target.translated(-anchor);
         let pointer: Vec2 = self.events().pointer().map_or(target.center(), |pointer| pointer - anchor);
         let gui: &mut super::Gui = &mut *self.m_gui;
         let clock: &Clock = &gui.m_clock;
         let line: &mut Underline = gui.m_storage.get::<Underline>(id);
-        if !line.m_known {
-            let full: Motion = Motion::at(1.0, clock);
-            *line = Underline { m_target: target, m_origin: target, m_payout: full, m_known: true, ..*line };
-        }
-
-        // a resized strip carries its accent along
-        let moved: bool = line.m_target.pos() != target.pos();
-        if moved {
-            line.m_leaving = blend(line.m_origin, line.m_target, line.m_payout.light(clock));
-            line.m_light = Motion::at(1.0, clock);
-
-            line.m_light.vent(0.0, clock.light(), clock);
-
-            line.m_origin = collapsed(target, pointer, horizontal);
-            line.m_payout = Motion::at(0.0, clock);
-
-            let length: f32 = if horizontal { target.w } else { target.h };
-            line.m_payout.reel(1.0, clock.payout(spring::extent(target.w, target.h), length), clock);
-        }
-        line.m_target = target;
+        line.aim(target, pointer, horizontal, snap, clock);
 
         let live: Rect = blend(line.m_origin, target, line.m_payout.light(clock)).translated(anchor);
         let (leaving, fade): (Rect, f32) = (line.m_leaving.translated(anchor), line.m_light.light(clock));
@@ -864,4 +875,60 @@ fn blend(from: Rect, to: Rect, share: f32) -> Rect {
     let left: f32 = lerp(from.x, to.x, share);
     let top: f32 = lerp(from.y, to.y, share);
     Rect::new(left, top, lerp(from.right(), to.right(), share) - left, lerp(from.bottom(), to.bottom(), share) - top)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::motion::Prefs;
+    use crate::theme::Tokens;
+
+    const FRAME: f64 = 1.0 / 60.0;
+    const UPPER: Rect = Rect::new(0.0, 8.0, 3.0, 24.0);
+    const LOWER: Rect = Rect::new(0.0, 42.0, 3.0, 24.0);
+
+    fn clock(frame: u32) -> Clock {
+        let mut clock: Clock = Clock::default();
+        for index in 0..=frame {
+            clock.sync(f64::from(index) * FRAME, Tokens::default(), Prefs::new(), false);
+        }
+        clock
+    }
+
+    fn shown(line: &mut Underline, frame: u32) -> Rect {
+        let paid: f32 = line.m_payout.light(&clock(frame));
+        blend(line.m_origin, line.m_target, paid)
+    }
+
+    #[test]
+    fn theAccentGrowsFromThePointerWhileTheOldOneFades() {
+        let mut line: Underline = Underline::default();
+        line.aim(UPPER, UPPER.center(), false, false, &clock(0));
+
+        assert_eq!(shown(&mut line, 0), UPPER);
+
+        line.aim(LOWER, LOWER.center(), false, false, &clock(1));
+
+        assert_eq!(shown(&mut line, 1), collapsed(LOWER, LOWER.center(), false));
+        assert_eq!(line.m_leaving, UPPER);
+        assert_eq!(line.m_light.light(&clock(1)), 1.0);
+
+        let partial: Rect = shown(&mut line, 4);
+        assert!(partial.h > 0.0 && partial.h < LOWER.h);
+        assert!(line.m_light.light(&clock(4)) < 1.0);
+
+        assert_eq!(shown(&mut line, 120), LOWER);
+        assert_eq!(line.m_light.light(&clock(120)), 0.0);
+    }
+
+    #[test]
+    fn aSnapPutsTheAccentInPlaceAtOnce() {
+        let mut line: Underline = Underline::default();
+        line.aim(UPPER, UPPER.center(), true, false, &clock(0));
+        line.aim(LOWER, LOWER.center(), true, true, &clock(1));
+
+        assert_eq!(shown(&mut line, 1), LOWER);
+
+        assert!(line.m_payout.rest() && line.m_light.rest());
+    }
 }
