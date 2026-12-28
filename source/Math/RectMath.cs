@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Trellis
 {
-	// Rect properties and ctor box through interop
+	// rect properties and ctor box through interop
 	internal static class RectMath
 	{
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
