@@ -1,6 +1,7 @@
 use crate::context::{Id, Ui};
 use crate::headless::Role;
 use crate::layout::{Align, aligned};
+use crate::motion::Part;
 use crate::paint::{BoxMetrics, Painter};
 use crate::response::ItemState;
 use crate::text::{Face, Fitted, TextStyle};
@@ -221,7 +222,7 @@ pub(crate) fn held(state: &ItemState) -> bool { state.m_enabled && state.m_press
 pub(crate) fn chrome(ui: &mut Ui<'_>, state: &ItemState, control: Control) -> Paint {
     let held: bool = held(state);
     let lit: bool = state.m_hovered && state.m_enabled && !held;
-    let hover: f32 = ui.light(state.m_id.with(lights::HOVER), lit);
+    let hover: f32 = ui.lightOf(Part::Hover, state.m_id.with(lights::HOVER), lit);
     ui.theme().chrome(control).paint(hover, held)
 }
 
@@ -261,7 +262,7 @@ impl Ui<'_> {
 
     // the hover and selection fills of a row as their lights have them, drawn in that order
     pub fn rowFills(&mut self, state: &ItemState, selected: bool) -> [Color; 2] {
-        let chosen: f32 = self.light(state.m_id.with(lights::ON), selected);
+        let chosen: f32 = self.toggled(state.m_id.with(lights::ON), selected);
         let lit: f32 = hovered(self, state);
         let chrome: Chrome = self.theme().chrome(Control::Item);
         [chrome.m_hover.m_fill.faded(lit), self.theme().faint().faded(chosen)]
@@ -270,7 +271,7 @@ impl Ui<'_> {
 
 // the hover light of an enabled widget
 pub(crate) fn hovered(ui: &mut Ui<'_>, state: &ItemState) -> f32 {
-    ui.light(state.m_id.with(lights::HOVER), state.m_hovered && state.m_enabled)
+    ui.lightOf(Part::Hover, state.m_id.with(lights::HOVER), state.m_hovered && state.m_enabled)
 }
 
 // the accent ring over a control the keyboard focused
@@ -290,7 +291,7 @@ pub(crate) fn ring(ui: &mut Ui<'_>, state: &ItemState) -> f32 {
 // the dark film over a held control
 pub(crate) fn pressTint(ui: &mut Ui<'_>, rect: Rect, id: Id, held: bool) {
     const PRESS: f32 = 0.25;
-    let lit: f32 = ui.light(id.with(lights::PRESS), held);
+    let lit: f32 = ui.lightOf(Part::Press, id.with(lights::PRESS), held);
     let radius: f32 = ui.theme().rounding.widget;
     ui.painter().tint(rect, radius, Color::BLACK.withAlpha(PRESS * lit));
 }

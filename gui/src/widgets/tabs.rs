@@ -4,6 +4,7 @@ use crate::context::{Id, Ui};
 use crate::headless::Role;
 use crate::host::PointerButton;
 use crate::input::Key;
+use crate::motion::Part;
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
@@ -293,14 +294,15 @@ impl<'f> Ui<'f> {
         };
         let size: f32 = theme.fonts.compact;
         let label: Vec2 = self.measure(style, tab.m_label);
-        let chosen: f32 = self.light(state.m_id.with(super::lights::ON), selected);
+        let chosen: f32 = self.toggled(state.m_id.with(super::lights::ON), selected);
         let lit: f32 = super::hovered(self, state);
         let ink: Color = theme.palette.get(Slot::MutedText).lerp(theme.palette.get(Slot::Text), chosen);
         let icon: Option<(Sprite, Rect)> =
             tab.m_icon.map(|sprite| (sprite, glyph::slot(cell, cell.x + theme.spacing.md, theme.sizes.icon)));
         let left: f32 = icon.map_or(cell.x + theme.spacing.md, |(_, slot)| slot.right() + theme.spacing.sm);
         let shown: f32 = chosen.max(lit);
-        let danger: f32 = close.map_or(0.0, |close| self.light(close.m_id.with(super::lights::HOVER), close.m_hovered));
+        let danger: f32 = close
+            .map_or(0.0, |close| self.lightOf(Part::Hover, close.m_id.with(super::lights::HOVER), close.m_hovered));
         let accent: Color = theme.palette.get(Slot::Accent);
         let ring: f32 = super::ring(self, state);
         let control: Control = if selected {

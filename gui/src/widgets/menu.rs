@@ -5,6 +5,7 @@ use crate::context::{Id, Ui};
 use crate::host::PointerButton;
 use crate::input::Button;
 use crate::layout::{Align, Stack};
+use crate::motion::Part;
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
@@ -228,8 +229,8 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, row: &Row) {
     let rect: Rect = state.m_rect;
     let ink: Color = theme.palette.get(Slot::Text);
     let hovered: bool = (state.m_hovered && state.m_enabled) || row.m_open;
-    let lit: f32 = ui.light(state.m_id.with(super::lights::HOVER), hovered);
-    let chosen: f32 = ui.light(state.m_id.with(super::lights::ON), row.m_check == Some(true));
+    let lit: f32 = ui.lightOf(Part::Hover, state.m_id.with(super::lights::HOVER), hovered);
+    let chosen: f32 = ui.toggled(state.m_id.with(super::lights::ON), row.m_check == Some(true));
     let hover: Paint = theme.chrome(Control::Item).paint(lit, false);
     let mark: Rect = Rect::new(rect.x, rect.y, theme.sizes.bar, rect.h);
 

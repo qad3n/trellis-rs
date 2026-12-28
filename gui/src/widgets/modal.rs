@@ -2,6 +2,7 @@ use super::Look;
 use crate::context::{Exit, Id, Ui};
 use crate::input::{Key, Shortcut};
 use crate::layout::{Align, Stack};
+use crate::motion::Part;
 use crate::paint::Layer;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
@@ -74,9 +75,11 @@ impl<'f> Ui<'f> {
         let mut answer: Answer = Answer::default();
         let content: Vec2 = self.layer(Layer::Modals, |ui| {
             ui.block(screen);
-            ui.surface(id, Exit::Cut, |ui| {
+            ui.surface(id, ui.exit(Part::Popups, Exit::Cut), |ui| {
                 ui.scrim(id, rect);
-                ui.sheetScope(id, rect, None, |ui| ui.dialogBody(rect, title, primary, ready, add, &mut answer))
+                ui.sheetScope(Part::Popups, id, rect, None, |ui| {
+                    ui.dialogBody(rect, title, primary, ready, add, &mut answer)
+                })
             })
         });
         let input: &mut crate::Input = self.eventsMut();
@@ -103,8 +106,9 @@ impl<'f> Ui<'f> {
     // the screen dimmed behind a dialog as it lights over the dialog's size
     fn scrim(&mut self, id: Id, rect: Rect) {
         let screen: Rect = self.screen();
-        let light: f32 = self.opening(id, spring::extent(rect.w, rect.h));
-        let scrim: Color = Color::BLACK.withAlpha(SCRIM * light);
+        let light: f32 = self.opening(Part::Popups, id, spring::extent(rect.w, rect.h));
+        let dim: f32 = (SCRIM * self.prefs().m_dim).clamp(0.0, 1.0);
+        let scrim: Color = Color::BLACK.withAlpha(dim * light);
         self.painter().rect(screen, scrim);
     }
 
@@ -171,7 +175,7 @@ impl<'f> Ui<'f> {
         let theme: Theme = *self.theme();
         let id: Id = self.makeId("close");
         let state: ItemState = self.interact(id, super::closeRect(band), Sense::click());
-        let danger: f32 = self.light(id.with(super::lights::HOVER), state.m_hovered);
+        let danger: f32 = self.lightOf(Part::Hover, id.with(super::lights::HOVER), state.m_hovered);
         super::closeMark(self.painter(), &theme, band, danger);
 
         let clicked: bool = state.m_clicked;

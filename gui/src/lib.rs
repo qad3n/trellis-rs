@@ -22,7 +22,7 @@ pub use error::GuiError;
 pub use host::Cursor;
 pub use input::{Button, Input, Key, KeyPress, Shortcut};
 pub use layout::{Align, Axis, Size, Stack};
-pub use motion::{Clock, Fade, Motion, Phase, Prefs, Profile};
+pub use motion::{Clock, Fade, Motion, Part, Parts, Phase, Prefs, Profile};
 pub use paint::{BoxMetrics, Layer, Mark, Painter, Plane};
 pub use pictures::{Cut, Picture, Source};
 pub use response::{ItemState, Response, Sense};

@@ -1,5 +1,5 @@
 use crate::context::{Exit, Id, Ui};
-use crate::motion::Profile;
+use crate::motion::{Part, Profile};
 use crate::paint::{BoxMetrics, Layer, Painter};
 use crate::response::{ItemState, Sense};
 use crate::text::{Face, TextStyle};
@@ -222,11 +222,14 @@ pub(crate) fn drawToasts(ui: &mut Ui<'_>) {
             ui.repaintAfter(Duration::from_secs_f64(f64::from(queue::READ) - age));
         }
 
-        let light: f32 = ui.motion(id.with("light"), 0.0, |light, clock| {
+        let light: f32 = ui.motionOf(Part::Toasts, id.with("light"), 0.0, |light, clock| {
             light.reel(1.0, clock.light(), clock);
             light.light(clock)
         });
-        let y: f32 = ui.body(id.with("top"), top, extent);
+        let y: f32 = ui.motionOf(Part::Toasts, id.with("top"), top, |place, clock| {
+            place.reel(top, clock.body(extent, 1.0), clock);
+            place.sample(clock)
+        });
         let height: f32 = shown.m_rect.h;
         shown.m_rect = Rect::new(screen.right() - card::MARGIN - width + slide * travel, y, width, height);
 
@@ -235,12 +238,13 @@ pub(crate) fn drawToasts(ui: &mut Ui<'_>) {
             gone.push(toast.m_serial);
         }
 
-        let glow: f32 = if toast.m_count > 1 {
+        let glows: bool = toast.m_count > 1 && ui.prefs().allows(Part::Toasts);
+        let glow: f32 = if glows {
             ui.spawn(id.with(("glow", toast.m_since.to_bits())), 0.0, extent)
         } else {
             0.0
         };
-        ui.surface(id, Exit::Cut, |ui| ui.faded(light, |ui| paint(ui, toast, &shown, glow)));
+        ui.surface(id, ui.exit(Part::Toasts, Exit::Cut), |ui| ui.faded(light, |ui| paint(ui, toast, &shown, glow)));
         ui.block(shown.m_rect);
 
         top += height + card::GAP;

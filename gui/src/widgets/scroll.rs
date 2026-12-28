@@ -1,5 +1,6 @@
 use crate::context::{Id, Ui};
 use crate::layout::{Align, Stack, WIDE};
+use crate::motion::Part;
 use crate::paint::{Painter, grid};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::{Face, FontSet, TextStyle};
@@ -320,9 +321,10 @@ impl<'f> Ui<'f> {
         }
 
         // wheel, keys and track pages ease to the target while a thumb drag follows the hand
+        let still: bool = !self.prefs().allows(Part::Scroll);
         let shown: Vec2 = Vec2::new(
-            self.shown(idX.with("ease"), offset.x, self.active() == Some(idX), 1.0),
-            self.shown(idY.with("ease"), offset.y, self.active() == Some(idY), 1.0),
+            self.shown(idX.with("ease"), offset.x, still || self.active() == Some(idX), 1.0),
+            self.shown(idY.with("ease"), offset.y, still || self.active() == Some(idY), 1.0),
         )
         .clamp(Vec2::ZERO, limit);
 
@@ -423,7 +425,8 @@ impl<'f> Ui<'f> {
         let mut knob: Knob = *self.state::<Knob>(id);
         if limit > 0.0 {
             let target: f32 = thumb(view, content, shown, length, bar::LEAST).1;
-            let instant: bool = knob.m_grab.is_some() || knob.m_track != length;
+            let still: bool = !self.prefs().allows(Part::Scroll);
+            let instant: bool = still || knob.m_grab.is_some() || knob.m_track != length;
 
             knob.m_track = length;
             knob.m_size = self.shown(id.with("thumb"), target, instant, 1.0);
@@ -462,7 +465,7 @@ impl<'f> Ui<'f> {
         }
         *self.state::<Knob>(id) = knob;
 
-        let lit: f32 = self.light(id.with(super::lights::HOVER), lit);
+        let lit: f32 = self.lightOf(Part::Hover, id.with(super::lights::HOVER), lit);
         let knob: Rect = if upright {
             Rect::new(track.x, track.y + knob.m_start, track.w, knob.m_size)
         } else {

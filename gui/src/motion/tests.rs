@@ -148,3 +148,43 @@ fn speedIsKeptInsideItsLimits() {
     let fast: Prefs = Prefs { m_speed: Prefs::SPEED_MAX * 2.0, ..Prefs::new() };
     assert_eq!(fast.clamped().m_speed, Prefs::SPEED_MAX);
 }
+
+#[test]
+fn motionsRunLikeTheSource() {
+    const GOLDEN: &str = include_str!("../../../golden/trellis.txt");
+    // the last frame the light stays on
+    const LET_GO: u32 = 20;
+    const EPSILON: f32 = 1e-4;
+    let mut clock: Clock = clock(Prefs::new(), false);
+    let mut body: Motion = Motion::at(0.0, &clock);
+    let mut light: Motion = body;
+    let mut payout: Motion = body;
+    for row in GOLDEN.lines().filter_map(|line| line.strip_prefix("motion ")) {
+        let row: Vec<f32> = row.split(' ').map(|part| part.parse().unwrap()).collect();
+        let frame: u32 = row[0] as u32;
+
+        body.reel(1.0, clock.body(200.0, 300.0), &clock);
+
+        payout.reel(1.0, clock.payout(150.0, 120.0), &clock);
+
+        Fade::release(&mut light, frame <= LET_GO, 400.0, &clock);
+
+        clock.sync(f64::from(frame) * FRAME, Tokens::default(), Prefs::new(), false);
+
+        let found: [f32; 3] = [body.sample(&clock), light.light(&clock), payout.light(&clock)];
+        let same: bool = found.iter().zip(&row[1..]).all(|(found, want)| (found - want).abs() < EPSILON);
+        assert!(same, "{found:?} is not {row:?}");
+    }
+}
+
+#[test]
+fn aSwitchedOffPartJumpsWhileTheOthersMove() {
+    let parts: Parts = Parts { m_popups: false, m_tabs: false, ..Parts::ALL };
+    let clock: Clock = clock(Prefs { m_parts: parts, ..Prefs::new() }, false);
+    let seen = |part: Part| clock.of(part).light().m_instant;
+    assert!(seen(Part::Popups) && seen(Part::Tabs) && seen(Part::Stagger));
+    assert!(!seen(Part::Hover) && !seen(Part::Window));
+
+    let off: Prefs = Prefs { m_on: false, ..Prefs::new() };
+    assert!(!off.allows(Part::Hover));
+}

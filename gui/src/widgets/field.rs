@@ -2,6 +2,7 @@ use super::Item;
 use crate::context::{Id, Ui};
 use crate::host::{Cursor, PointerButton};
 use crate::input::Button;
+use crate::motion::Part;
 use crate::paint::{BoxMetrics, Painter};
 use crate::response::{ItemState, Sense};
 use crate::text::{CharFilter, EditResult, Face, FontSet, Layout, Move, TextEdit, TextStyle, mask};
@@ -303,7 +304,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, field: &Field) {
         0.0
     };
     let body: Paint = theme.chrome(Control::Field).paint(hover, focused);
-    let lit: f32 = ui.light(state.m_id.with(super::lights::FOCUS), focused);
+    let lit: f32 = ui.lightOf(Part::Hover, state.m_id.with(super::lights::FOCUS), focused);
     let mut shown: String = field.m_text.clone();
     let mut caret: usize = saved.m_caret.min(shown.len());
     let preedit: Option<&str> = saved.m_edit.preedit().filter(|_| focused);

@@ -1,6 +1,7 @@
 use super::{Item, Look, glyph};
 use crate::context::{Id, Ui};
 use crate::layout::{Align, Axis};
+use crate::motion::Part;
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::{Face, TextStyle};
@@ -71,8 +72,8 @@ impl<'f> Ui<'f> {
 // the fill and edge of a box as its lights have them
 pub(crate) fn body(ui: &mut Ui<'_>, id: Id, on: bool, hovered: bool) -> Paint {
     let theme: Theme = *ui.theme();
-    let lit: f32 = ui.light(id.with(super::lights::ON), on);
-    let hover: f32 = ui.light(id.with(super::lights::HOVER), hovered);
+    let lit: f32 = ui.toggled(id.with(super::lights::ON), on);
+    let hover: f32 = ui.lightOf(Part::Hover, id.with(super::lights::HOVER), hovered);
     let off: Paint = theme.chrome(Control::CheckOff).paint(hover, false);
     off.lerp(theme.chrome(Control::CheckOn).paint(hover, false), lit)
 }

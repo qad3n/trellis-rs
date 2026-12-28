@@ -170,6 +170,9 @@ impl Theme {
     // the wash behind section headers and picked rows
     pub fn faint(&self) -> Color { self.accentAt(alpha::DIM) }
 
+    // the edge of a block that hops to a new place
+    pub(crate) fn hopGlow(&self) -> Color { self.accentAt(alpha::GLOW) }
+
     pub fn whisper(&self) -> Color { self.accentAt(alpha::FAINT) }
 
     // dividers and tactical header rules

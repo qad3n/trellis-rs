@@ -3,6 +3,7 @@ use super::{Item, Look};
 use crate::context::{Id, Ui};
 use crate::input::Key;
 use crate::layout::Align;
+use crate::motion::Part;
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::{Face, TextStyle};
@@ -92,7 +93,8 @@ pub(crate) fn paintTrack(ui: &mut Ui<'_>, state: &ItemState, bar: Rect, ratio: f
     let side: f32 = theme.sizes.thumb;
     let held: bool = state.m_enabled && state.m_pressed;
     let ratio: f32 = ui.shown(state.m_id.with(super::lights::ON), ratio, held, bar.w);
-    let hover: f32 = ui.light(state.m_id.with(super::lights::HOVER), state.m_hovered && state.m_enabled && !held);
+    let hover: f32 =
+        ui.lightOf(Part::Hover, state.m_id.with(super::lights::HOVER), state.m_hovered && state.m_enabled && !held);
     let body: Paint = theme.chrome(Control::Thumb).paint(hover, held);
     let center: Vec2 = Vec2::new(bar.x + side * 0.5 + ratio * (bar.w - side), bar.center().y);
 

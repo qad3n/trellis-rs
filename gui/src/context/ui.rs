@@ -6,7 +6,7 @@ use crate::headless::{Role, Widget};
 use crate::host::{Clipboard, Commands, Cursor, Modifiers, PointerButton, WindowKey};
 use crate::input::{Button, Input, Key, Shortcut};
 use crate::layout::{Align, Axis, Memory, Region, Size, Stack};
-use crate::motion::Flow;
+use crate::motion::{Flow, Part};
 use crate::paint::{Layer, Mark, Painter, Plane};
 use crate::pictures::Picture;
 use crate::response::{ItemState, Response, Sense};
@@ -535,7 +535,6 @@ impl<'f> Ui<'f> {
         let last: Vec2 = *self.state::<Vec2>(id);
         let rect: Rect =
             tipRect(state.m_rect, self.m_gui.m_input.pointer(), last, self.m_gui.m_screen, theme.spacing.lg);
-        let up: bool = rect.bottom() <= state.m_rect.y;
         let inner: Rect = Rect::new(rect.x + padding, rect.y + padding, theme.sizes.tip_width - padding * 2.0, rect.h);
 
         let layer: Layer = self.m_gui.m_painter.layer().max(Layer::Tooltips);
@@ -544,8 +543,8 @@ impl<'f> Ui<'f> {
         let shown: f32 = if last == Vec2::ZERO { 0.0 } else { 1.0 };
         let alpha: f32 = self.m_gui.m_painter.alpha();
         self.m_gui.m_painter.setAlpha(alpha * shown);
-        let measured: Vec2 = self.surface(id, Exit::Release, |ui| {
-            ui.sheetScope(id, rect, Some(up), |ui| {
+        let measured: Vec2 = self.surface(id, self.exit(Part::Tooltips, Exit::Cut), |ui| {
+            ui.sheetScope(Part::Tooltips, id, rect, None, |ui| {
                 let mark: Mark = ui.m_gui.m_painter.reserve();
                 let content: Vec2 = ui.stackAt("tip", inner, Stack::vertical(), add).1;
                 let size: Vec2 = content + Vec2::splat(padding * 2.0);
@@ -654,8 +653,8 @@ impl<'f> Ui<'f> {
 
         let previous: Layer = self.m_gui.m_painter.setLayer(layer);
         let id: Id = Id::new((TIP_KEY, text.as_str()));
-        self.surface(id, Exit::Cut, |ui| {
-            ui.sheetScope(id, rect, None, |ui| {
+        self.surface(id, self.exit(Part::Tooltips, Exit::Cut), |ui| {
+            ui.sheetScope(Part::Tooltips, id, rect, None, |ui| {
                 let painter: &mut Painter = &mut ui.m_gui.m_painter;
                 widgets::tipBox(painter, &theme, rect);
 

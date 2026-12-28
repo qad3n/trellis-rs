@@ -2,6 +2,7 @@ use crate::context::{Exit, Id, Ui};
 use crate::host::PointerButton;
 use crate::input::{Key, Shortcut};
 use crate::layout::Stack;
+use crate::motion::Part;
 use crate::paint::{Layer, Painter};
 use crate::theme::{Space, Theme};
 use trellis_core::Vec2;
@@ -104,8 +105,8 @@ pub(crate) fn show<'f>(
     let content: Vec2 = ui.layer(layer, |ui| {
         let depth: u32 = ui.m_gui.m_painter.depth() + 1;
         let previous: u32 = ui.m_gui.m_painter.setDepth(depth);
-        let content: Vec2 = ui.surface(id, Exit::Cut, |ui| {
-            ui.sheetScope(id, rect, from, |ui| {
+        let content: Vec2 = ui.surface(id, ui.exit(Part::Popups, Exit::Cut), |ui| {
+            ui.sheetScope(Part::Popups, id, rect, from, |ui| {
                 let painter: &mut Painter = ui.painter();
                 super::sheet(painter, &theme, rect);
 

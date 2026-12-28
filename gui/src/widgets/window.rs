@@ -4,6 +4,7 @@ use crate::context::{Exit, Id, Ui};
 use crate::headless::Role;
 use crate::host::Cursor;
 use crate::layout::Align;
+use crate::motion::Part;
 use crate::paint::{BoxMetrics, Painter};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
@@ -63,8 +64,8 @@ impl<'f> Ui<'f> {
 
         // a window lights over its size as it opens and cuts out from its last look when closed
         let state: ItemState = self.floating(id, rect, |ui| {
-            ui.surface(id, Exit::Cut, |ui| {
-                ui.sheetScope(id, rect, None, |ui| ui.windowBody(id, rect, title, open, add))
+            ui.surface(id, ui.exit(Part::Window, Exit::Cut), |ui| {
+                ui.sheetScope(Part::Window, id, rect, None, |ui| ui.windowBody(id, rect, title, open, add))
             })
         });
         self.add(state, Look::None).note(Role::Window, title, false)
@@ -107,7 +108,7 @@ impl<'f> Ui<'f> {
         let next: Rect = settle(rect, moved, grown, least, screen);
         self.kept::<Placement>(id).m_rect = Some(next);
 
-        let danger: f32 = self.light(closed.m_id.with(super::lights::HOVER), closed.m_hovered);
+        let danger: f32 = self.lightOf(Part::Hover, closed.m_id.with(super::lights::HOVER), closed.m_hovered);
         self.windowFrame(next, title, danger);
 
         let body: Rect = Rect::new(next.x, next.y + band.h, next.w, next.h - band.h);

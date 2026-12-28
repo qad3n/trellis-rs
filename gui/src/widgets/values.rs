@@ -3,6 +3,7 @@ use super::{Item, Look, lights};
 use crate::context::{Id, Ui};
 use crate::input::Key;
 use crate::layout::Align;
+use crate::motion::Part;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
 use crate::theme::{Control, Slot, Theme};
@@ -152,7 +153,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, segments: &Segments) {
         let chosen: bool = i == segments.m_chosen;
         let over: bool = segments.m_over == Some(i) && state.m_enabled;
         let held: bool = over && state.m_pressed;
-        let lit: f32 = ui.light(state.m_id.with((lights::HOVER, i)), over && !held);
+        let lit: f32 = ui.lightOf(Part::Hover, state.m_id.with((lights::HOVER, i)), over && !held);
         let control: Control = if chosen {
             Control::ActiveSub
         } else {

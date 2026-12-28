@@ -39,7 +39,6 @@ impl<'f> Ui<'f> {
     ) -> Response<'_, 'f> {
         let (state, amount): (ItemState, f32) = self.id(("section", key), |ui| {
             let id: Id = ui.makeId("header");
-            let theme: Theme = *ui.theme();
             let width: f32 = ui.available().w;
             let rect: Rect = ui.place(Vec2::new(width, layout::HEIGHT));
             let state: ItemState = ui.interact(id, rect, Sense::click().focusable());
@@ -49,7 +48,7 @@ impl<'f> Ui<'f> {
                 ui.kept::<Folded>(id).0 = Some(shown);
             }
 
-            let amount: f32 = ui.glide(id.with(super::lights::ON), shown, theme.sizes.icon);
+            let amount: f32 = ui.toggled(id.with(super::lights::ON), shown);
 
             ui.reveal(shown, |ui| ui.sunk(add));
             (state, amount)
