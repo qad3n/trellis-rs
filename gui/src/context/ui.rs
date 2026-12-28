@@ -413,7 +413,8 @@ impl<'f> Ui<'f> {
         self.flushItem();
 
         self.m_nextDisabled = false;
-        self.m_item = Some(Item { m_state: state, m_look: look, m_tone: Tone::Normal, m_tip: None, m_note: None });
+        self.m_item =
+            Some(Item { m_state: state, m_look: look, m_tone: Tone::Normal, m_tip: None, m_note: None, m_host: None });
         Response::new(self, state)
     }
 
@@ -442,7 +443,7 @@ impl<'f> Ui<'f> {
 
         let cut: Option<String> = self.m_cut.take();
         if let Some(tip) = item.m_tip.as_ref().or(cut.as_ref()) {
-            self.offerTip(&item.m_state, tip);
+            self.offerTip(item.m_host.as_ref().unwrap_or(&item.m_state), tip);
         }
 
         if self.recording()

@@ -12,7 +12,7 @@ use trellis_core::math::Rect;
 
 // lists longer than this get a search field at the top of the popup
 const SEARCH_FROM: usize = 10;
-const CARET: &str = "  v";
+pub(crate) const CARET: &str = "  v";
 const PAD: f32 = 10.0;
 
 // the search text of an open dropdown

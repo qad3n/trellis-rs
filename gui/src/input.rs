@@ -1,6 +1,6 @@
 use crate::host::{KeyInput, Modifiers, PointerButton, RawInput};
 use trellis_core::Vec2;
-use winit::keyboard::{Key as WindowKey, NamedKey};
+use winit::keyboard::{Key as WindowKey, KeyCode, NamedKey, PhysicalKey};
 
 // pointer thresholds in logical pixels and seconds
 mod limits {
@@ -61,6 +61,46 @@ const NAMED: [(NamedKey, Key); 27] = [
     (NamedKey::F11, Key::Function(11)),
     (NamedKey::F12, Key::Function(12)),
 ];
+
+const MODIFIERS: [(NamedKey, Bind); 5] = [
+    (NamedKey::Shift, Bind::Shift),
+    (NamedKey::Control, Bind::Ctrl),
+    (NamedKey::Alt, Bind::Alt),
+    (NamedKey::AltGraph, Bind::Alt),
+    (NamedKey::Super, Bind::Logo),
+];
+
+// digits keep their number while shift turns them into signs
+const DIGITS: [(KeyCode, char); 10] = [
+    (KeyCode::Digit0, '0'),
+    (KeyCode::Digit1, '1'),
+    (KeyCode::Digit2, '2'),
+    (KeyCode::Digit3, '3'),
+    (KeyCode::Digit4, '4'),
+    (KeyCode::Digit5, '5'),
+    (KeyCode::Digit6, '6'),
+    (KeyCode::Digit7, '7'),
+    (KeyCode::Digit8, '8'),
+    (KeyCode::Digit9, '9'),
+];
+
+// anything a key chord can hold
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Bind {
+    Key(Key),
+    Shift,
+    Ctrl,
+    Alt,
+    Logo,
+    Button(PointerButton),
+}
+
+// one key or extra mouse button going down or up
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Tap {
+    pub m_bind: Bind,
+    pub m_down: bool,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Shortcut {
@@ -171,6 +211,7 @@ pub struct Input {
     m_buttons: [Button; 3],
     m_wheel: Vec2,
     m_keys: Vec<KeyPress>,
+    m_taps: Vec<Tap>,
     m_mods: Modifiers,
     m_text: String,
     m_preedit: Option<String>,
@@ -214,6 +255,15 @@ impl Input {
         let mods: Modifiers = self.m_mods;
         self.m_keys.extend(raw.m_keys.iter().filter_map(|key| press(key, mods)));
 
+        self.m_taps.clear();
+        self.m_taps.extend(raw.m_keys.iter().filter_map(tap));
+        self.m_taps.extend(
+            raw.m_buttons
+                .iter()
+                .filter(|event| extra(event.m_button))
+                .map(|event| Tap { m_bind: Bind::Button(event.m_button), m_down: event.m_pressed }),
+        );
+
         self.m_text.clear();
         if !self.m_mods.command() {
             self.m_text.extend(raw.m_text.chars().filter(|character| !character.is_control()));
@@ -241,6 +291,9 @@ impl Input {
     pub fn focused(&self) -> bool { self.m_focused }
 
     pub fn keys(&self) -> &[KeyPress] { &self.m_keys }
+
+    // keys with their releases and modifiers, then mouse buttons past the first two
+    pub fn taps(&self) -> &[Tap] { &self.m_taps }
 
     pub fn button(&self, button: PointerButton) -> &Button {
         match BUTTONS.iter().position(|known| *known == button) {
@@ -273,19 +326,37 @@ fn press(input: &KeyInput, mods: Modifiers) -> Option<KeyPress> {
         return None;
     }
 
-    let key: Key = match &input.m_key {
-        WindowKey::Named(named) => NAMED.iter().find(|(known, _)| known == named).map(|(_, key)| *key)?,
-        WindowKey::Character(text) => Key::Char(text.chars().next()?.to_lowercase().next()?),
-        _ => return None,
+    Some(KeyPress { m_key: known(&input.m_key)?, m_mods: mods, m_repeat: input.m_repeat })
+}
+
+fn known(key: &WindowKey) -> Option<Key> {
+    match key {
+        WindowKey::Named(named) => NAMED.iter().find(|(known, _)| known == named).map(|(_, key)| *key),
+        WindowKey::Character(text) => Some(Key::Char(text.chars().next()?.to_lowercase().next()?)),
+        _ => None,
+    }
+}
+
+fn extra(button: PointerButton) -> bool { !matches!(button, PointerButton::Primary | PointerButton::Secondary) }
+
+fn tap(input: &KeyInput) -> Option<Tap> {
+    let digit: Option<char> =
+        DIGITS.iter().find(|(code, _)| input.m_code == PhysicalKey::Code(*code)).map(|(_, digit)| *digit);
+    let modifier: Option<Bind> =
+        MODIFIERS.iter().find(|(named, _)| input.m_key == WindowKey::Named(*named)).map(|(_, bind)| *bind);
+    let bind: Bind = match (digit, modifier) {
+        (Some(digit), _) => Bind::Key(Key::Char(digit)),
+        (None, Some(modifier)) => modifier,
+        (None, None) => Bind::Key(known(&input.m_key)?),
     };
-    Some(KeyPress { m_key: key, m_mods: mods, m_repeat: input.m_repeat })
+    Some(Tap { m_bind: bind, m_down: input.m_pressed })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::host::ButtonInput;
-    use winit::keyboard::{NativeKeyCode, PhysicalKey, SmolStr};
+    use winit::keyboard::{NativeKeyCode, SmolStr};
 
     fn raw() -> RawInput {
         let mut raw: RawInput = RawInput::new(2.0);
@@ -384,5 +455,33 @@ mod tests {
         assert!(input.pressed(Key::Tab));
         assert!(input.take(Shortcut::command(Key::Char('s'))));
         assert!(!input.shortcut(Shortcut::command(Key::Char('s'))));
+    }
+
+    #[test]
+    fn tapsCarryReleasesModifiersAndExtraButtons() {
+        let mut input: Input = Input::new();
+        let mut frame: RawInput = raw();
+        frame.m_keys.push(key(WindowKey::Named(NamedKey::Control)));
+        frame.m_keys.push(KeyInput {
+            m_code: PhysicalKey::Code(KeyCode::Digit1),
+            m_pressed: false,
+            ..key(WindowKey::Character(SmolStr::new("!")))
+        });
+
+        click(&mut frame, true);
+
+        frame.button(PointerButton::Back, true);
+
+        input.update(&frame, frame.m_scale, 0.0);
+
+        assert_eq!(
+            input.taps(),
+            [
+                Tap { m_bind: Bind::Ctrl, m_down: true },
+                Tap { m_bind: Bind::Key(Key::Char('1')), m_down: false },
+                Tap { m_bind: Bind::Button(PointerButton::Back), m_down: true },
+            ]
+        );
+        assert!(input.keys().is_empty());
     }
 }

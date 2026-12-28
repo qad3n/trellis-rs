@@ -25,7 +25,7 @@ fn track(theme: &Theme, rect: Rect, width: f32) -> Rect {
 }
 
 // the share of the track a pointer x sits at, the thumb centre stays inside
-fn ratioAt(track: Rect, thumb: f32, x: f32) -> f32 {
+pub(crate) fn ratioAt(track: Rect, thumb: f32, x: f32) -> f32 {
     let travel: f32 = (track.w - thumb).max(f32::EPSILON);
     ((x - track.x - thumb * 0.5) / travel).clamp(0.0, 1.0)
 }

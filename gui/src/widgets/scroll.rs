@@ -18,7 +18,7 @@ mod fade {
 
 const LEAST_THUMB: f32 = 20.0;
 // room between content and its bar
-const GUTTER: f32 = 6.0;
+pub(crate) const GUTTER: f32 = 6.0;
 
 // which axes a scroll area moves along
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
