@@ -48,6 +48,7 @@ mod checker {
     pub const DARK: u32 = 0x404040;
 }
 
+const SPEED_STEP: f32 = 0.01;
 const HEX_DIGITS: usize = 8;
 const HEX_PLAIN: usize = 6;
 // hue stops of the hue bar in sixths
@@ -337,10 +338,9 @@ impl<'f> Ui<'f> {
     }
 
     fn speedRow(&mut self, id: Id, parts: &Parts, speed: &mut f32) -> bool {
-        const STEP: f32 = 0.01;
         let row: Rect = parts.m_speed;
         let bar: Rect = parts.track();
-        let bounds: Bounds = Bounds::new(&(Rainbow::SPEED_MIN..=Rainbow::SPEED_MAX), STEP);
+        let bounds: Bounds = Bounds::new(&(Rainbow::SPEED_MIN..=Rainbow::SPEED_MAX), SPEED_STEP);
         let ink: Color = self.color(Slot::Text);
         let label: Rect = Rect::new(row.x, row.y, layout::SPEED_LABEL, row.h);
         let caption: ItemState = self.interact(id.with("label"), label, Sense::click());

@@ -17,6 +17,9 @@ pub enum PickMode {
     Folder,
 }
 
+// most of a narrow window the places take
+const PLACES: f32 = 0.25;
+
 // the confirm button and name field words of one mode
 struct Words {
     m_mode: PickMode,
@@ -261,11 +264,9 @@ impl<'f> Ui<'f> {
         picker.m_cancelled = false;
 
         let mut confirmed: bool = false;
-        // places never take more than a quarter of a narrow window
-        let share: f32 = 0.25;
         // the picker takes the height left below its host so the list grows with the window
         let width: f32 = self.fill().available().w;
-        let sidebar: f32 = self.theme().sizes.sidebar.min(width * share);
+        let sidebar: f32 = self.theme().sizes.sidebar.min(width * PLACES);
         let ((), rect): ((), Rect) = self.scope(Stack::vertical(), None, |ui| {
             ui.fill().panes(&[Size::Fixed(sidebar), Size::Fill], |ui, column| match column {
                 0 => ui.places(picker),

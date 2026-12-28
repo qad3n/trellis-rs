@@ -36,6 +36,8 @@ const LAYERS: [Layer; 6] =
 
 // furthest an arc chord strays from the true curve in device pixels, the imgui default
 const ARC_ERROR: f32 = 0.3;
+// arrow barb lean in radians
+const BARB: f32 = 0.5;
 
 // recorded shapes are in device pixels with snapping already done
 #[derive(Clone, Debug)]
@@ -278,13 +280,11 @@ impl Painter {
 
     // a line with an open head at its end, head the length of each barb
     pub fn arrow(&mut self, from: Vec2, to: Vec2, head: f32, thickness: f32, color: Color) {
-        // each barb leans this far off the shaft, in radians
-        const SPREAD: f32 = 0.5;
         self.line(from, to, thickness, color);
 
         let back: Vec2 = (from - to).normalize_or_zero() * head;
         let barbs: [Vec2; 3] =
-            [to + Vec2::from_angle(SPREAD).rotate(back), to, to + Vec2::from_angle(-SPREAD).rotate(back)];
+            [to + Vec2::from_angle(BARB).rotate(back), to, to + Vec2::from_angle(-BARB).rotate(back)];
         self.polyline(&barbs, thickness, color, false);
     }
 

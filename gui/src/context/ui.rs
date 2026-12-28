@@ -25,10 +25,15 @@ use trellis_render::{Gpu, PixelCanvas, Sprite};
 
 const ROOT_KEY: &str = "root";
 const TIP_KEY: &str = "tooltip";
-const TIP_PAD: (f32, f32) = (10.0, 6.0);
-const TIP_SLACK: f32 = 2.0;
-// room between a tip and the screen edge or pointer
-const TIP_MARGIN: f32 = 4.0;
+// drop target outline in border widths
+const DROP_EDGE: f32 = 2.0;
+
+mod tip {
+    pub const PAD: (f32, f32) = (10.0, 6.0);
+    pub const SLACK: f32 = 2.0;
+    // room between a tip and the screen edge or pointer
+    pub const MARGIN: f32 = 4.0;
+}
 
 // frame pacing for motion that never ends, so a looping widget never redraws at the display rate
 mod pace {
@@ -626,7 +631,7 @@ impl<'f> Ui<'f> {
 
         let (radius, border): (f32, f32) = (self.theme().rounding.widget, self.theme().sizes.border);
         let accent: Color = self.color(Slot::Accent);
-        self.painter().border(rect, radius, border * 2.0, accent);
+        self.painter().border(rect, radius, border * DROP_EDGE, accent);
 
         if !self.m_gui.m_input.button(PointerButton::Primary).m_released {
             return None;
@@ -642,12 +647,12 @@ impl<'f> Ui<'f> {
         };
 
         let theme: Theme = self.m_gui.m_theme;
-        let pad: Vec2 = Vec2::new(TIP_PAD.0, TIP_PAD.1);
+        let pad: Vec2 = Vec2::new(tip::PAD.0, tip::PAD.1);
         let style: TextStyle = TextStyle::Small;
         let size: f32 = style.size(&theme.fonts);
         let wrap: f32 = theme.sizes.tip_width;
         let measured: Vec2 = self.m_gui.m_fonts.borrow_mut().measureWrapped(style.face(), size, &text, wrap);
-        let content: Vec2 = Vec2::new((measured.x + TIP_SLACK).min(wrap), measured.y + TIP_SLACK);
+        let content: Vec2 = Vec2::new((measured.x + tip::SLACK).min(wrap), measured.y + tip::SLACK);
         let bounds: Vec2 = content + pad * 2.0;
         let rect: Rect = tipRect(anchor, self.m_gui.m_input.pointer(), bounds, self.m_gui.m_screen, theme.spacing.lg);
 
@@ -750,11 +755,11 @@ impl<'f> Ui<'f> {
 fn tipRect(anchor: Rect, pointer: Option<Vec2>, size: Vec2, screen: Rect, offset: f32) -> Rect {
     let at: Vec2 = pointer.unwrap_or(Vec2::new(anchor.x, anchor.bottom()));
     let side = |at: f32, size: f32, low: f32, high: f32| {
-        if at + offset + size <= high - TIP_MARGIN {
+        if at + offset + size <= high - tip::MARGIN {
             return at + offset;
         }
 
-        (at - size - TIP_MARGIN).max(low + TIP_MARGIN)
+        (at - size - tip::MARGIN).max(low + tip::MARGIN)
     };
     let x: f32 = side(at.x, size.x, screen.x, screen.right());
     let y: f32 = side(at.y, size.y, screen.y, screen.bottom());

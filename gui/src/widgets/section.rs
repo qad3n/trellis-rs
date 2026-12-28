@@ -17,6 +17,10 @@ mod layout {
     pub const TITLE: f32 = PAD * 2.0;
     // most of a header its trailing note takes
     pub const TRAILING: f32 = 0.55;
+    // rule after bare title
+    pub const RULE: f32 = 1.0;
+    // caret inset
+    pub const EDGE: f32 = 1.0;
 }
 
 // whether a section was opened or shut by the user, none keeps the default
@@ -102,7 +106,8 @@ pub(crate) fn paintHeader(ui: &mut Ui<'_>, item: &Item, text: &str, trailing: &s
         ui.caption(room, &upper, TextStyle::CompactStrong, Align::Start, title);
 
         let left: f32 = room.x + written + layout::PAD;
-        let rule: Rect = Rect::new(left, room.center().y - 0.5, (room.right() - left).max(0.0), 1.0);
+        let rule: Rect =
+            Rect::new(left, room.center().y - layout::RULE * 0.5, (room.right() - left).max(0.0), layout::RULE);
         ui.painter().stroke(rule, theme.divider());
     } else {
         let painter: &mut Painter = ui.painter();
@@ -126,7 +131,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, title: &str, open: f32) {
     let lit: f32 = open.max(hover);
     let (dim, bright): (Color, Color) = (theme.palette.get(Slot::MutedText), theme.palette.get(Slot::Text));
     let ink: Color = dim.lerp(bright, lit);
-    let caret: Rect = glyph::slot(rect, rect.x + 1.0, layout::CARET);
+    let caret: Rect = glyph::slot(rect, rect.x + layout::EDGE, layout::CARET);
     let painter: &mut Painter = ui.painter();
     painter.rect(rect, theme.faint().faded(hover));
 

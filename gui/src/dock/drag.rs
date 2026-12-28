@@ -13,6 +13,8 @@ mod look {
     // fill alpha of the preview over the spot a dragged tab lands
     pub const PREVIEW: f32 = 0.25;
     pub const HALF: f32 = 0.5;
+    // outline in border widths
+    pub const EDGE: f32 = 2.0;
 }
 
 impl Dock {
@@ -91,7 +93,7 @@ impl Dock {
             let painter: &mut Painter = ui.painter();
             painter.pushUnsnapped();
             painter.rect(shown, accent.withAlpha(look::PREVIEW * lit));
-            painter.border(shown, 0.0, theme.sizes.border * 2.0, accent.withAlpha(lit));
+            painter.border(shown, 0.0, theme.sizes.border * look::EDGE, accent.withAlpha(lit));
             painter.popUnsnapped();
         });
 

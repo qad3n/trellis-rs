@@ -19,8 +19,15 @@ use trellis_core::math::{Color, Rect};
 const PAGE: isize = 10;
 // seconds between typed letters before type to find starts over
 const FIND_SECONDS: f64 = 1.0;
-// share of a field width a search keeps beside the row bar
-const SEARCH_SHARE: f32 = 0.5;
+
+mod layout {
+    // search share of field width beside row bar
+    pub const SEARCH: f32 = 0.5;
+    // branch line place in its indent step
+    pub const BRANCH: f32 = 0.4;
+    // mark dot radius in small gaps
+    pub const DOT: f32 = 0.75;
+}
 
 // what the row bar, the delete key or a context menu asked the owner of a list to do
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -321,7 +328,7 @@ impl<'f> Ui<'f> {
     // a search field and the row bar on one line above a list, the list then skips its own bar, a column with no
     // room for both keeps the search alone and the bar stays above the rows
     pub fn listSearch(&mut self, list: &mut List, search: &mut String, hint: &str, tip: &str) {
-        let least: f32 = self.theme().sizes.field * SEARCH_SHARE;
+        let least: f32 = self.theme().sizes.field * layout::SEARCH;
         let room: f32 = self.available().w - least;
         let joined: bool = list.m_bar && self.barWidth(1) + self.moreWidth() <= room;
         if !joined {
@@ -520,7 +527,7 @@ fn paintBranches(ui: &mut Ui<'_>, row: Rect, depth: u32, below: impl Fn(u32) -> 
     let painter: &mut Painter = ui.painter();
     for level in 0..depth {
         // the column sits under the first letters of the parent label
-        let x: f32 = padded.x + level as f32 * step + step * 0.4;
+        let x: f32 = padded.x + level as f32 * step + step * layout::BRANCH;
         let own: bool = level + 1 == depth;
         let through: bool = below(level);
         if !own {
@@ -616,8 +623,7 @@ fn marksWidth(theme: &Theme, marks: Marks) -> f32 {
 // the unsaved and fault dots at the right end of a row, the fault outermost
 fn paintMarks(ui: &mut Ui<'_>, rect: Rect, marks: Marks) {
     let theme: Theme = *ui.theme();
-    let share: f32 = 0.75;
-    let radius: f32 = theme.spacing.xs * share;
+    let radius: f32 = theme.spacing.xs * layout::DOT;
     let step: f32 = theme.spacing.md;
     let y: f32 = rect.center().y;
     let shown: [(bool, Slot); 2] = [(marks.m_fault, Slot::Danger), (marks.m_dirty, Slot::Warning)];

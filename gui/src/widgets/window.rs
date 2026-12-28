@@ -12,6 +12,9 @@ use crate::theme::{Slot, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 
+// resize corner in grip widths
+const CORNER: f32 = 2.0;
+
 // where a floating window sits, kept by id
 #[derive(Clone, Copy, Debug, Default)]
 struct Placement {
@@ -83,7 +86,7 @@ impl<'f> Ui<'f> {
         let theme: Theme = *self.theme();
         let screen: Rect = self.screen();
         let band: Rect = Rect::new(rect.x, rect.y, rect.w, theme.sizes.title_band);
-        let corner: f32 = theme.sizes.grip * 2.0;
+        let corner: f32 = theme.sizes.grip * CORNER;
         let grip: Rect = Rect::new(rect.right() - corner, rect.bottom() - corner, corner, corner);
 
         let closed: ItemState = self.interact(id.with("close"), closeRect(band), Sense::click());
@@ -130,7 +133,7 @@ impl<'f> Ui<'f> {
         let room: Rect = Rect::new(band.x + pad, band.y, (closeRect(band).x - band.x - pad * 2.0).max(0.0), band.h);
         let ink: Color = theme.palette.get(Slot::Text);
         let radius: f32 = theme.rounding.panel;
-        let corner: f32 = theme.sizes.grip * 2.0;
+        let corner: f32 = theme.sizes.grip * CORNER;
         let mark: Vec2 = Vec2::new(rect.right(), rect.bottom()) - Vec2::splat(theme.sizes.grip * 0.5);
         let painter: &mut Painter = self.painter();
         let border: f32 = theme.sizes.border;
