@@ -3,27 +3,35 @@ use crate::context::{Id, Ui};
 use crate::headless::Role;
 use crate::layout::{Align, Stack};
 use crate::response::{ItemState, Response, Sense};
-use crate::text::TextStyle;
 use crate::theme::{Slot, Theme};
+use layout::{action, sheet};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 
-mod sheet {
-    pub const LEAST: f32 = 240.0;
-    pub const MOST: f32 = 380.0;
-    pub const SIDES: f32 = 80.0;
-    pub const PAD: f32 = 18.0;
-    pub const TOP: f32 = 16.0;
-    pub const BOTTOM: f32 = 18.0;
-    pub const TITLE: f32 = 24.0;
-    pub const GAP: f32 = 6.0;
-    pub const STRIPE: f32 = 3.0;
-}
+mod layout {
+    use crate::text::TextStyle;
 
-mod action {
-    pub const GAP: f32 = 12.0;
-    pub const HEIGHT: f32 = 28.0;
-    pub const WIDTH: f32 = 110.0;
+    pub mod sheet {
+        use super::TextStyle;
+
+        pub const HEADER: TextStyle = TextStyle::Heading;
+        pub const TEXT: TextStyle = TextStyle::Compact;
+        pub const LEAST: f32 = 240.0;
+        pub const MOST: f32 = 380.0;
+        pub const SIDES: f32 = 80.0;
+        pub const PAD: f32 = 18.0;
+        pub const TOP: f32 = 16.0;
+        pub const BOTTOM: f32 = 18.0;
+        pub const TITLE: f32 = 24.0;
+        pub const GAP: f32 = 6.0;
+        pub const STRIPE: f32 = 3.0;
+    }
+
+    pub mod action {
+        pub const GAP: f32 = 12.0;
+        pub const HEIGHT: f32 = 28.0;
+        pub const WIDTH: f32 = 110.0;
+    }
 }
 
 const FADE: &str = "fade";
@@ -122,22 +130,22 @@ impl<'f> Ui<'f> {
     }
 
     fn cardLine(&mut self) -> f32 {
-        let size: f32 = self.theme().fonts.compact;
-        self.fonts().lineHeight(TextStyle::Compact.face(), size)
+        let size: f32 = sheet::TEXT.size(&self.theme().fonts);
+        self.fonts().lineHeight(sheet::TEXT.face(), size)
     }
 
     fn cardText(&mut self, rect: Rect, title: &str, lines: &[String]) {
         let (ink, muted): (Color, Color) = (self.color(Slot::Text), self.color(Slot::MutedText));
         let inner: Rect = Rect::new(rect.x + sheet::PAD, rect.y + sheet::TOP, rect.w - sheet::PAD * 2.0, sheet::TITLE);
-        self.caption(inner, title, TextStyle::Heading, Align::Center, ink);
+        self.caption(inner, title, sheet::HEADER, Align::Center, ink);
 
         let tall: f32 = self.cardLine();
-        let size: f32 = self.theme().fonts.compact;
+        let size: f32 = sheet::TEXT.size(&self.theme().fonts);
         for (index, line) in lines.iter().enumerate() {
-            let wide: f32 = self.measure(TextStyle::Compact, line).x;
+            let wide: f32 = self.measure(sheet::TEXT, line).x;
             let top: f32 = inner.bottom() + sheet::GAP + index as f32 * tall;
             let at: Vec2 = Vec2::new(inner.center().x - wide * 0.5, top);
-            self.painter().text(at, TextStyle::Compact.face(), size, line, muted);
+            self.painter().text(at, sheet::TEXT.face(), size, line, muted);
         }
     }
 
@@ -152,7 +160,7 @@ impl<'f> Ui<'f> {
                 } else {
                     format!("{line} {word}")
                 };
-                if line.is_empty() || self.measure(TextStyle::Compact, &longer).x <= room {
+                if line.is_empty() || self.measure(sheet::TEXT, &longer).x <= room {
                     line = longer;
                     continue;
                 }

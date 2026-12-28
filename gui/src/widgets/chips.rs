@@ -3,20 +3,31 @@ use crate::context::{Id, Ui};
 use crate::headless::Role;
 use crate::layout::Align;
 use crate::response::{ItemState, Response, Sense};
-use crate::text::TextStyle;
 use crate::theme::{Slot, Theme};
+use layout::{HEADER, chip};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 
-mod chip {
-    pub const HEIGHT: f32 = 18.0;
-    pub const PAD: f32 = 14.0;
-    pub const GAP: f32 = 6.0;
-    pub const LINE: f32 = 4.0;
-    pub const REMOVE: f32 = 14.0;
-    pub const SHADE: f32 = 0.62;
-    pub const BORDER: f32 = 0.55;
-    pub const LIFT: f32 = 0.3;
+mod layout {
+    use crate::text::TextStyle;
+
+    pub const HEADER: TextStyle = TextStyle::Heading;
+
+    pub mod chip {
+        use super::TextStyle;
+
+        pub const TEXT: TextStyle = TextStyle::SmallStrong;
+        pub const HEIGHT: f32 = 18.0;
+        pub const PAD: f32 = 14.0;
+        pub const GAP: f32 = 6.0;
+        pub const LINE: f32 = 4.0;
+        pub const REMOVE: f32 = 14.0;
+        // shares of the chip colour
+        pub const SHADE: f32 = 0.62;
+        pub const EDGE: f32 = 0.0;
+        pub const BORDER: f32 = 0.55;
+        pub const LIFT: f32 = 0.3;
+    }
 }
 
 const MARK: &str = "x";
@@ -120,13 +131,13 @@ impl<'f> Ui<'f> {
         let free: f32 = self.tagsEnding(rect.right(), rect.y + (rect.h - chip::HEIGHT) * 0.5, tags);
         let ink: Color = self.color(Slot::Text);
         let room: Rect = Rect::new(rect.x, rect.y, free - rect.x, rect.h);
-        self.caption(room, title, TextStyle::Heading, Align::Start, ink);
+        self.caption(room, title, HEADER, Align::Start, ink);
 
         let state: ItemState = self.interact(id, rect, Sense::hover());
         self.add(state, Look::None).said(Role::Header, title, "")
     }
 
-    pub(crate) fn tagWidth(&mut self, text: &str) -> f32 { self.measure(TextStyle::SmallStrong, text).x + chip::PAD }
+    pub(crate) fn tagWidth(&mut self, text: &str) -> f32 { self.measure(chip::TEXT, text).x + chip::PAD }
 
     // paints tags that end at the right edge, returns where the room left of them ends
     pub(crate) fn tagsEnding(&mut self, right: f32, top: f32, tags: &[Tag]) -> f32 {
@@ -137,7 +148,7 @@ impl<'f> Ui<'f> {
             let rect: Rect = Rect::new(right - width, top, width, chip::HEIGHT);
             fill(self, rect, tag.m_color);
 
-            self.caption(rect, &tag.m_text, TextStyle::SmallStrong, Align::Center, ink);
+            self.caption(rect, &tag.m_text, chip::TEXT, Align::Center, ink);
 
             if self.recording() {
                 let id: Id = self.makeId(("tag", index));
@@ -153,7 +164,13 @@ impl<'f> Ui<'f> {
 
 fn fill(ui: &mut Ui<'_>, rect: Rect, color: Color) {
     let theme: Theme = *ui.theme();
-    super::frame(ui.painter(), &theme, rect, color.scaled(chip::SHADE), Color::BLACK.withAlpha(chip::BORDER));
+    super::frame(
+        ui.painter(),
+        &theme,
+        rect,
+        color.scaled(chip::SHADE),
+        color.scaled(chip::EDGE).withAlpha(chip::BORDER),
+    );
 }
 
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, chip: &Chip) {
@@ -166,8 +183,8 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, chip: &Chip) {
     let text: Rect = Rect::new(rect.x, rect.y, split, rect.h);
     let mark: Rect = Rect::new(text.right(), rect.y, chip::REMOVE, rect.h);
 
-    ui.caption(text, &chip.m_text, TextStyle::SmallStrong, Align::Center, ink);
-    ui.caption(mark, MARK, TextStyle::SmallStrong, Align::Start, ink);
+    ui.caption(text, &chip.m_text, chip::TEXT, Align::Center, ink);
+    ui.caption(mark, MARK, chip::TEXT, Align::Start, ink);
 
     super::focusRing(ui, &item.m_state);
 }

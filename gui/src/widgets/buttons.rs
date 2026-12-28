@@ -1,11 +1,14 @@
 use super::{Look, Tone};
 use crate::context::{Id, Ui};
 use crate::response::{ItemState, Response, Sense};
+use layout::GAP;
 use trellis_core::Vec2;
 use trellis_core::math::Rect;
 
-// room between buttons and after their row
-const GAP: f32 = 8.0;
+mod layout {
+    // room between buttons and after their row
+    pub const GAP: f32 = 8.0;
+}
 
 // one button of a row, an empty label keeps its place and draws nothing
 #[derive(Clone, Copy, Debug)]

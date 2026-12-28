@@ -3,45 +3,66 @@ use crate::context::{Id, Ui};
 use crate::headless::Role;
 use crate::layout::{Align, Axis};
 use crate::response::{ItemState, Response, Sense};
-use crate::text::{Face, TextStyle};
+use crate::text::TextStyle;
 use crate::theme::{Slot, Theme};
+pub(crate) use layout::LABEL;
+use layout::{NAME, accent, count, divider, info, note, picked};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 
-// width of the label column of a row
-pub(crate) const LABEL: f32 = 125.0;
+mod layout {
+    use crate::text::TextStyle;
 
-mod info {
-    pub const ROW: f32 = 22.0;
-    pub const GAP: f32 = 2.0;
-    pub const RATIO: f32 = 0.44;
-    pub const SPLIT: f32 = 8.0;
-    pub const STACKED: f32 = 20.0;
-    pub const INDENT: f32 = 12.0;
+    // width of the label column of a row
+    pub const LABEL: f32 = 125.0;
+    pub const NAME: TextStyle = TextStyle::Strong;
+
+    pub mod info {
+        use super::TextStyle;
+
+        pub const VALUE: TextStyle = TextStyle::Compact;
+        pub const ROW: f32 = 22.0;
+        pub const GAP: f32 = 2.0;
+        pub const RATIO: f32 = 0.44;
+        pub const SPLIT: f32 = 8.0;
+        pub const STACKED: f32 = 20.0;
+        pub const INDENT: f32 = 12.0;
+        pub const BELOW: f32 = 0.0;
+    }
+
+    pub mod count {
+        use super::TextStyle;
+
+        pub const NUMBER: TextStyle = TextStyle::Strong;
+        pub const TEXT: TextStyle = TextStyle::Body;
+        pub const ROW: f32 = 20.0;
+        pub const GAP: f32 = 8.0;
+    }
+
+    pub mod note {
+        use crate::text::Face;
+
+        pub const FACE: Face = Face::Sans;
+        pub const SIZE: f32 = 10.0;
+        pub const GAP: f32 = 4.0;
+    }
+
+    pub mod divider {
+        pub const PAD: f32 = 10.0;
+        pub const INSET: f32 = 2.0;
+        pub const GAP: f32 = 0.0;
+    }
+
+    pub mod accent {
+        pub const TINT: f32 = 0.12;
+        pub const STRIPE: f32 = 3.0;
+        pub const INSET: f32 = 2.0;
+    }
+
+    pub mod picked {
+        pub const TINT: f32 = 0.242;
+    }
 }
-
-mod count {
-    pub const ROW: f32 = 20.0;
-    pub const GAP: f32 = 8.0;
-}
-
-mod note {
-    pub const SIZE: f32 = 10.0;
-    pub const GAP: f32 = 4.0;
-}
-
-mod divider {
-    pub const PAD: f32 = 10.0;
-    pub const INSET: f32 = 2.0;
-}
-
-mod accent {
-    pub const TINT: f32 = 0.12;
-    pub const STRIPE: f32 = 3.0;
-    pub const INSET: f32 = 2.0;
-}
-
-const SELECTED: Color = Color::rgba(0.55, 0.55, 0.55, 0.28);
 
 // the noun of a count line with its plural and suffix
 fn counted(count: usize, noun: &str, suffix: &str) -> String {
@@ -55,7 +76,7 @@ impl<'f> Ui<'f> {
         let id: Id = self.makeId(("info", label));
         let width: f32 = self.available().w;
         let room: f32 = width * (1.0 - info::RATIO) - info::SPLIT;
-        let inline: bool = !value.contains('\n') && self.measure(TextStyle::Compact, value).x <= room;
+        let inline: bool = !value.contains('\n') && self.measure(info::VALUE, value).x <= room;
         let ink: Color = self.color(Slot::Text);
         let muted: Color = self.color(Slot::MutedText);
         let state: ItemState = if inline {
@@ -67,23 +88,23 @@ impl<'f> Ui<'f> {
             let left: Rect = Rect::new(rect.x, rect.y, split, rect.h);
             let right: Rect = Rect::new(left.right() + info::SPLIT, rect.y, rect.w - split - info::SPLIT, rect.h);
 
-            self.caption(left, label, TextStyle::Strong, Align::Start, ink);
-            self.caption(right, value, TextStyle::Compact, Align::End, muted);
+            self.caption(left, label, NAME, Align::Start, ink);
+            self.caption(right, value, info::VALUE, Align::End, muted);
             self.interact(id, rect, Sense::hover())
         } else {
-            let size: f32 = TextStyle::Compact.size(&self.theme().fonts);
+            let size: f32 = info::VALUE.size(&self.theme().fonts);
             let wrap: f32 = (width - info::INDENT).max(0.0);
-            let tall: f32 = self.fonts().measureWrapped(Face::Sans, size, value, wrap).y;
+            let tall: f32 = self.fonts().measureWrapped(info::VALUE.face(), size, value, wrap).y;
             let below: f32 = tall.max(info::ROW);
             let rect: Rect = self.place(Vec2::new(width, info::STACKED + below));
 
-            self.trail(0.0);
+            self.trail(info::BELOW);
 
             let at: Vec2 = Vec2::new(rect.x + info::INDENT, rect.y + info::STACKED + (below - tall) * 0.5);
 
-            self.caption(Rect::new(rect.x, rect.y, rect.w, info::ROW), label, TextStyle::Strong, Align::Start, ink);
+            self.caption(Rect::new(rect.x, rect.y, rect.w, info::ROW), label, NAME, Align::Start, ink);
 
-            self.painter().textWrapped(at, Face::Sans, size, wrap, value, muted);
+            self.painter().textWrapped(at, info::VALUE.face(), size, wrap, value, muted);
             self.interact(id, rect, Sense::hover())
         };
         self.add(state, Look::None).said(Role::Label, label, value)
@@ -101,7 +122,7 @@ impl<'f> Ui<'f> {
         let noun: String = counted(count, noun, suffix);
         let (ink, muted): (Color, Color) = (self.color(Slot::Text), self.color(Slot::MutedText));
         let parts: [(&str, TextStyle, Color); 3] =
-            [(&number, TextStyle::Strong, ink), (&noun, TextStyle::Body, muted), (trailing, TextStyle::Body, ink)];
+            [(&number, count::NUMBER, ink), (&noun, count::TEXT, muted), (trailing, count::TEXT, ink)];
         let mut left: f32 = rect.x;
         for (text, style, color) in parts {
             let room: Rect = Rect::new(left, rect.y, rect.right() - left, rect.h);
@@ -130,12 +151,12 @@ impl<'f> Ui<'f> {
     pub fn noteTinted(&mut self, text: &str, color: Color) -> Response<'_, 'f> {
         let id: Id = self.makeId(("note", text));
         let width: f32 = self.available().w;
-        let measured: Vec2 = self.fonts().measureWrapped(Face::Sans, note::SIZE, text, width);
+        let measured: Vec2 = self.fonts().measureWrapped(note::FACE, note::SIZE, text, width);
         let rect: Rect = self.place(Vec2::new(width, measured.y));
 
         self.trail(note::GAP);
 
-        self.painter().textWrapped(rect.pos(), Face::Sans, note::SIZE, rect.w, text, color);
+        self.painter().textWrapped(rect.pos(), note::FACE, note::SIZE, rect.w, text, color);
 
         let state: ItemState = self.interact(id, rect, Sense::hover());
         self.add(state, Look::None).said(Role::Label, text, "")
@@ -146,7 +167,7 @@ impl<'f> Ui<'f> {
         let width: f32 = self.available().w;
         let rect: Rect = self.place(Vec2::new(width, divider::PAD * 2.0));
 
-        self.trail(0.0);
+        self.trail(divider::GAP);
 
         let color: Color = self.theme().divider();
         let thickness: f32 = self.theme().sizes.border;
@@ -166,8 +187,9 @@ impl<'f> Ui<'f> {
     // the picked row of a list, a zero bar leaves only the tint
     pub fn rowHighlight(&mut self, rect: Rect, bar: f32) {
         let accent: Color = self.color(Slot::Accent);
+        let tint: Color = self.color(Slot::MutedText).faded(picked::TINT);
 
-        self.painter().rect(rect, SELECTED);
+        self.painter().rect(rect, tint);
         self.painter().stroke(Rect::new(rect.x, rect.y, bar, rect.h), accent);
     }
 
@@ -196,7 +218,7 @@ impl<'f> Ui<'f> {
     pub(crate) fn rowLabel(&mut self, row: &ItemState, rect: Rect, text: &str) {
         let over: bool = row.m_hovered && row.m_enabled;
         let ink: Color = self.color(if over { Slot::HoverText } else { Slot::Text });
-        self.dimmed(row, |ui| ui.caption(rect, text, TextStyle::Strong, Align::Start, ink));
+        self.dimmed(row, |ui| ui.caption(rect, text, NAME, Align::Start, ink));
     }
 
     // applies a pending enabled call to every widget of the closure
