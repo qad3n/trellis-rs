@@ -17,10 +17,6 @@ const NICE: [f64; 4] = [1.0, 2.0, 5.0, 10.0];
 mod look {
     // grid lines a plot aims for, the nice step may give one more or less
     pub const TICKS: f64 = 4.0;
-    pub const LINE: f32 = 2.0;
-    pub const POINT: f32 = 3.0;
-    // share of its slot a bar takes, the rest is the gap between bars
-    pub const BAR: f32 = 0.7;
     pub const PERCENT: f64 = 100.0;
 }
 
@@ -70,12 +66,12 @@ impl<'f> Ui<'f> {
             let points: Vec<Vec2> =
                 values.iter().enumerate().map(|(n, value)| point(n, longest, *value, (bottom, top), area)).collect();
             let ink: Color = self.color(INKS[i % INKS.len()]);
-            self.painter().polyline(&points, look::LINE, ink, false);
+            self.painter().polyline(&points, theme.style.chart.line, ink, false);
             let Some(index) = at.filter(|index| *index < values.len()) else {
                 continue;
             };
 
-            self.painter().disc(points[index], look::POINT, ink);
+            self.painter().disc(points[index], theme.style.chart.point, ink);
 
             readings.push(reading(name, &number(values[index])));
         }
@@ -109,9 +105,9 @@ impl<'f> Ui<'f> {
             .map(|pointer| ((rect.x + pointer.x - area.x) / slot).floor().max(0.0) as usize);
         let zero: f32 = level(0.0, (low, high), area);
         for (i, (name, value)) in bars.iter().enumerate() {
-            let left: f32 = area.x + slot * i as f32 + slot * (1.0 - look::BAR) * 0.5;
+            let left: f32 = area.x + slot * i as f32 + slot * (1.0 - theme.style.chart.bar) * 0.5;
             let top: f32 = level(*value, (low, high), area);
-            let bar: Rect = Rect::new(left, top.min(zero), slot * look::BAR, (top - zero).abs());
+            let bar: Rect = Rect::new(left, top.min(zero), slot * theme.style.chart.bar, (top - zero).abs());
             let lit: f32 = self.light(id.with(i), over == Some(i));
             let ink: Color = self.color(Slot::Accent).lerp(self.color(Slot::AccentHover), lit);
             self.painter().rect(bar, ink);

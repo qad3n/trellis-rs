@@ -3,14 +3,10 @@ use crate::context::{Id, Ui};
 use crate::layout::Align;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
+use crate::theme::style::ChipStyle;
 use crate::theme::{Slot, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect, timeWave};
-
-// seconds one pulse of a running badge's dot takes
-const PULSE: f64 = 1.2;
-// the dimmest a running dot breathes down to
-const PULSE_LOW: f32 = 0.5;
 
 // the state a badge reports, which sets its dot colour
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -57,7 +53,7 @@ impl<'f> Ui<'f> {
 }
 
 // a running dot breathes between dim and full
-fn pulse(time: f64) -> f32 { 1.0 - timeWave(time, PULSE) * (1.0 - PULSE_LOW) }
+fn pulse(time: f64, chip: &ChipStyle) -> f32 { 1.0 - timeWave(time, f64::from(chip.pulse)) * (1.0 - chip.pulse_low) }
 
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, status: Status, press: bool) {
     let skin: Style = ui.theme().style;
@@ -72,11 +68,11 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, status: Status, pr
     };
     let lifted: Color = color.lerp(theme.palette.get(Slot::Text), skin.chip.lift * hover);
     let alpha: f32 = if status == Status::Running {
-        pulse(ui.time())
+        pulse(ui.time(), &skin.chip)
     } else {
         1.0
     };
-    let edge: Color = Color::BLACK.withAlpha(skin.chip.border);
+    let edge: Color = theme.palette.get(Slot::Veil).withAlpha(skin.chip.border);
     super::frame(ui.painter(), &theme, rect, lifted.scaled(skin.chip.shade).faded(alpha), edge);
 
     ui.caption(rect, text, TextStyle::SmallStrong, Align::Center, theme.palette.get(Slot::Text));

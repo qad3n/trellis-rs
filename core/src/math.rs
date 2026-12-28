@@ -112,6 +112,10 @@ pub fn wrapFrom(value: f32, start: f32, span: f32) -> f32 { start + (value - sta
 
 // rises from 0 to 1 and back once per period of seconds
 pub fn timeWave(seconds: f64, period: f64) -> f32 {
+    if period <= 0.0 {
+        return 0.0;
+    }
+
     let turn: f32 = (seconds / period).fract() as f32;
     0.5 - 0.5 * (turn * std::f32::consts::TAU).cos()
 }

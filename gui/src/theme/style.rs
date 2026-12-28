@@ -13,9 +13,16 @@ impl Checked for f32 {
     fn check(&self, name: &str) -> Result<(), GuiError> { super::within(name, *self, 0.0, MOST) }
 }
 
-impl Checked for TextStyle {
-    fn check(&self, _name: &str) -> Result<(), GuiError> { Ok(()) }
+// closed sets hold no value to reject
+macro_rules! checked {
+    ($($kind:ty),*) => {
+        $(impl Checked for $kind {
+            fn check(&self, _name: &str) -> Result<(), GuiError> { Ok(()) }
+        })*
+    };
 }
+
+checked!(TextStyle);
 
 // one struct per widget with its trellis values
 macro_rules! sections {
@@ -83,7 +90,14 @@ sections! {
         unknown: f32 = 80.0,
     }
     button: ButtonStyle {
+        pad: f32 = 8.0,
+        primary: f32 = 12.0,
         gap: f32 = 8.0,
+    }
+    chart: ChartStyle {
+        line: f32 = 2.0,
+        point: f32 = 3.0,
+        bar: f32 = 0.7,
     }
     check: CheckStyle {
         edge: f32 = 1.0,
@@ -95,6 +109,8 @@ sections! {
         shade: f32 = 0.62,
         border: f32 = 0.55,
         lift: f32 = 0.3,
+        pulse: f32 = 1.2,
+        pulse_low: f32 = 0.5,
         title: TextStyle = TextStyle::Heading,
         text: TextStyle = TextStyle::SmallStrong,
         gap: f32 = 6.0,
@@ -213,6 +229,10 @@ sections! {
         dot_alpha: f32 = 0.6,
     }
     menu: MenuStyle {
+        start: f32 = 50.0,
+        // least size as well as first
+        width: f32 = 850.0,
+        height: f32 = 750.0,
         band: f32 = 32.0,
         reach: f32 = 10.0,
         grip: f32 = 80.0,
@@ -337,6 +357,9 @@ sections! {
         split: f32 = 8.0,
         dim: f32 = 0.5,
     }
+    segments: SegmentsStyle {
+        gap: f32 = 12.0,
+    }
     shade: ShadeStyle {
         line: f32 = 1.0,
         factor: f32 = 0.7,
@@ -350,6 +373,8 @@ sections! {
         meta_size: f32 = 12.0,
     }
     side: SideStyle {
+        before: f32 = 14.0,
+        after: f32 = 4.0,
         top: f32 = 4.0,
         height: f32 = 32.0,
         gap: f32 = 2.0,
@@ -363,6 +388,7 @@ sections! {
         picked: f32 = 0.242,
     }
     subs: SubsStyle {
+        pad: f32 = 12.0,
         height: f32 = 28.0,
         gap: f32 = 12.0,
         accent: f32 = 2.0,

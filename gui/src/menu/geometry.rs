@@ -1,21 +1,7 @@
 use crate::paint::grid;
 use crate::theme::Style;
-use layout::window;
 use trellis_core::Vec2;
 use trellis_core::math::Rect;
-
-pub(crate) mod layout {
-    use trellis_core::math::Color;
-
-    // behind popups and over held buttons
-    pub const VEIL: Color = Color::BLACK;
-
-    pub mod window {
-        pub const AT: f32 = 50.0;
-        pub const WIDTH: f32 = 850.0;
-        pub const HEIGHT: f32 = 750.0;
-    }
-}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Layout {
@@ -94,24 +80,24 @@ fn side(start: f32, size: f32, delta: f32, least: f32, held: [bool; 2]) -> (f32,
     }
 }
 
-pub(crate) fn least(screen: Vec2) -> Vec2 { Vec2::new(window::WIDTH, window::HEIGHT).min(screen) }
+pub(crate) fn least(screen: Vec2, skin: &Style) -> Vec2 { Vec2::new(skin.menu.width, skin.menu.height).min(screen) }
 
 pub(crate) fn clamped(rect: Rect, screen: Vec2, skin: &Style) -> Rect {
-    let size: Vec2 = rect.size().max(least(screen)).min(screen);
+    let size: Vec2 = rect.size().max(least(screen, skin)).min(screen);
     let rim: f32 = skin.menu.grip + skin.menu.reach;
     let x: f32 = rect.x.min(screen.x - rim).max(rim - size.x);
     let y: f32 = rect.y.min(screen.y - skin.menu.band).max(0.0);
     Rect::new(x, y, size.x, size.y)
 }
 
-pub(crate) fn snapped(rect: Rect, screen: Vec2, scale: f32) -> Rect {
+pub(crate) fn snapped(rect: Rect, screen: Vec2, scale: f32, skin: &Style) -> Rect {
     let whole = |value: f32| grid::roundHalfUp(value * scale) / scale;
-    let size: Vec2 = Vec2::new(whole(rect.w), whole(rect.h)).max(least(screen));
+    let size: Vec2 = Vec2::new(whole(rect.w), whole(rect.h)).max(least(screen, skin));
     Rect::new(whole(rect.x), whole(rect.y), size.x, size.y)
 }
 
-pub(crate) fn rescaled(rect: Rect, ratio: f32, screen: Vec2) -> Rect {
-    let size: Vec2 = rect.size().max(least(screen)).min(screen);
+pub(crate) fn rescaled(rect: Rect, ratio: f32, screen: Vec2, skin: &Style) -> Rect {
+    let size: Vec2 = rect.size().max(least(screen, skin)).min(screen);
     let place: Vec2 = rect.center() * ratio - size * 0.5;
     Rect::fromPosSize(place.min(screen - size).max(Vec2::ZERO), size)
 }
@@ -179,13 +165,13 @@ mod tests {
     #[test]
     fn aNewScaleKeepsTheWindowAroundItsSpot() {
         let rect: Rect = Rect::new(500.0, 100.0, 850.0, 750.0);
-        assert_eq!(rescaled(rect, 1.0, SCREEN), rect);
-        assert_eq!(rescaled(rect, 2.0, SCREEN).pos(), Vec2::new(1070.0, 330.0));
+        assert_eq!(rescaled(rect, 1.0, SCREEN, &Style::default()), rect);
+        assert_eq!(rescaled(rect, 2.0, SCREEN, &Style::default()).pos(), Vec2::new(1070.0, 330.0));
     }
 
     #[test]
     fn snappingNeverGoesUnderTheLeast() {
-        let rect: Rect = snapped(Rect::new(10.3, 10.3, 850.1, 750.0), SCREEN, 1.5);
+        let rect: Rect = snapped(Rect::new(10.3, 10.3, 850.1, 750.0), SCREEN, 1.5, &Style::default());
         assert!((rect.x - 10.0).abs() < 0.001 && rect.w >= 850.0);
     }
 }

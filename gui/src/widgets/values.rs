@@ -24,7 +24,7 @@ impl Segments {
     // each part's rect in the widget, parts keep their share of the measured width when the widget narrows
     fn parts(&self, rect: Rect, skin: &Style) -> Vec<Rect> {
         let total: f32 = self.m_widths.iter().sum();
-        let gaps: f32 = skin.subs.gap * self.m_widths.len().saturating_sub(1) as f32;
+        let gaps: f32 = skin.segments.gap * self.m_widths.len().saturating_sub(1) as f32;
         let scale: f32 = if total > 0.0 {
             (rect.w - gaps).max(0.0) / total
         } else {
@@ -35,7 +35,7 @@ impl Segments {
             .iter()
             .map(|width| {
                 let part: Rect = Rect::new(left, rect.y, width * scale, rect.h);
-                left += part.w + skin.subs.gap;
+                left += part.w + skin.segments.gap;
                 part
             })
             .collect()
@@ -92,7 +92,7 @@ impl<'f> Ui<'f> {
             .iter()
             .map(|option| self.measure(TextStyle::CompactStrong, &option.to_uppercase()).x + pad * 2.0)
             .collect();
-        let gaps: f32 = skin.subs.gap * widths.len().saturating_sub(1) as f32;
+        let gaps: f32 = skin.segments.gap * widths.len().saturating_sub(1) as f32;
         let total: f32 = widths.iter().sum::<f32>() + gaps;
         let rect: Rect = self.place(Vec2::new(total, theme.sizes.control));
         let mut state: ItemState = self.interact(id, rect, Sense::click().focusable());

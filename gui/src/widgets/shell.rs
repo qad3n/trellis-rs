@@ -71,7 +71,10 @@ impl Ui<'_> {
 
         if shell.m_stripe {
             painter.rect(Rect::new(screen.x, screen.y, screen.w, skin.shell.stripe), theme.palette.get(Slot::Accent));
-            painter.rect(Rect::new(screen.x, screen.y + skin.shell.stripe, screen.w, theme.sizes.border), Color::BLACK);
+            painter.rect(
+                Rect::new(screen.x, screen.y + skin.shell.stripe, screen.w, theme.sizes.border),
+                theme.palette.get(Slot::Veil),
+            );
         }
 
         let left: f32 = band.right() - band.h * 2.0;

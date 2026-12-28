@@ -35,6 +35,7 @@ pub enum Slot {
     Danger,
     HoverText,
     Selection,
+    Veil,
 }
 
 // how far a derived state moves from its base colour in hsv
@@ -114,6 +115,8 @@ mod colors {
     pub const POSITIVE: Color = Color::hex(0x4CAF50);
     pub const WARNING: Color = Color::hex(0xD4A017);
     pub const DANGER: Color = Color::hex(0xE05555);
+    // scrims, shadows and film over held controls
+    pub const VEIL: Color = Color::BLACK;
 }
 
 mod shares {
@@ -125,7 +128,7 @@ mod shares {
 }
 
 // enum order, so a slot indexes its own row
-const SLOTS: [SlotRow; 28] = [
+const SLOTS: [SlotRow; 29] = [
     row(Slot::Window, "window", Source::Base(colors::WINDOW)),
     row(Slot::TitleBar, "title_bar", Source::Surface(colors::TITLE_BAR)),
     row(Slot::Panel, "panel", Source::Surface(colors::PANEL)),
@@ -158,6 +161,7 @@ const SLOTS: [SlotRow; 28] = [
     row(Slot::Danger, "danger", Source::Plain(colors::DANGER)),
     row(Slot::HoverText, "hover_text", Source::Lit(Slot::Accent, shares::HOVER_LUMINANCE)),
     row(Slot::Selection, "selection", Source::Alpha(Slot::Accent, shares::SELECTION)),
+    row(Slot::Veil, "veil", Source::Plain(colors::VEIL)),
 ];
 
 impl Slot {

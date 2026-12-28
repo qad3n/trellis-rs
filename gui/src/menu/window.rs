@@ -1,6 +1,5 @@
 use super::Menu;
 use super::backdrop::Backdrop;
-use super::geometry::layout::window;
 use super::geometry::{Edges, clamped, least, rescaled, snapped};
 use crate::context::{Id, Ui};
 use crate::host::PointerButton;
@@ -10,6 +9,7 @@ use crate::motion::{Clock, Fade, Motion};
 use crate::paint::Painter;
 use crate::response::{ItemState, Sense};
 use crate::text::{Face, TextStyle};
+use crate::theme::style::MenuStyle;
 use crate::theme::{Slot, Style, Theme};
 use crate::widgets::titleBand;
 use trellis_core::Vec2;
@@ -44,7 +44,7 @@ pub(crate) struct Frame {
 impl Frame {
     pub(crate) fn new() -> Self {
         Self {
-            m_rect: Rect::new(window::AT, window::AT, window::WIDTH, window::HEIGHT),
+            m_rect: Rect::default(),
             m_grab: None,
             m_edges: Edges::default(),
             m_glow: Motion::default(),
@@ -65,11 +65,16 @@ impl Frame {
     pub(crate) fn fit(&mut self, ui: &mut Ui<'_>) {
         let skin: Style = ui.theme().style;
         let (screen, scale): (Vec2, f32) = (ui.screen().size(), ui.painter().scale());
+        if self.m_rect == Rect::default() {
+            let menu: MenuStyle = skin.menu;
+            self.m_rect = Rect::new(menu.start, menu.start, menu.width, menu.height);
+        }
+
         if self.m_scale > 0.0 && self.m_scale != scale {
-            self.m_rect = rescaled(self.m_rect, self.m_scale / scale, screen);
+            self.m_rect = rescaled(self.m_rect, self.m_scale / scale, screen, &skin);
         }
         self.m_scale = scale;
-        self.m_rect = snapped(clamped(self.m_rect, screen, &skin), screen, scale);
+        self.m_rect = snapped(clamped(self.m_rect, screen, &skin), screen, scale, &skin);
     }
 
     pub(crate) fn drag(&mut self, ui: &mut Ui<'_>, id: Id) {
@@ -93,7 +98,9 @@ impl Frame {
         if let (Some(grab), Some(point)) = (self.m_grab, ui.events().pointer()) {
             self.m_rect = match grab {
                 Grab::Move(at) => Rect::fromPosSize(point - at, self.m_rect.size()),
-                Grab::Resize { edges, from, start } => edges.resize(start, point - from, least(ui.screen().size())),
+                Grab::Resize { edges, from, start } => {
+                    edges.resize(start, point - from, least(ui.screen().size(), &skin))
+                }
             };
             self.fit(ui);
         }

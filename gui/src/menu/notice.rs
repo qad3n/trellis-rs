@@ -1,4 +1,3 @@
-use super::geometry::layout::VEIL;
 use super::press::press;
 use crate::context::{Id, Ui};
 use crate::input::{Input, Key, Shortcut};
@@ -82,7 +81,8 @@ impl Notice {
                 ui.block(window);
             }
 
-            let scrim: Color = VEIL.withAlpha((skin.notice.scrim * ui.prefs().m_dim).clamp(0.0, 1.0) * light);
+            let scrim: Color =
+                ui.color(Slot::Veil).withAlpha((skin.notice.scrim * ui.prefs().m_dim).clamp(0.0, 1.0) * light);
             ui.painter().rect(window, scrim);
             ui.sealed(!self.m_open, |ui| {
                 ui.faded(light, |ui| {

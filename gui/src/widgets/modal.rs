@@ -102,7 +102,7 @@ impl<'f> Ui<'f> {
         let screen: Rect = self.screen();
         let light: f32 = self.opening(Part::Popups, id, spring::extent(rect.w, rect.h));
         let dim: f32 = (skin.modal.scrim * self.prefs().m_dim).clamp(0.0, 1.0);
-        let scrim: Color = Color::BLACK.withAlpha(dim * light);
+        let scrim: Color = self.color(Slot::Veil).withAlpha(dim * light);
         self.painter().rect(screen, scrim);
     }
 

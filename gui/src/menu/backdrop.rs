@@ -1,8 +1,9 @@
-use super::geometry::layout::VEIL;
 use crate::context::Ui;
+use crate::paint::Painter;
 use crate::pictures::Source;
+use crate::theme::Slot;
 use crate::widgets::Fit;
-use trellis_core::math::Rect;
+use trellis_core::math::{Color, Rect};
 
 mod layout {
     pub const DIM: f32 = 0.35;
@@ -42,8 +43,9 @@ impl Backdrop {
             })
         });
 
-        let painter: &mut crate::Painter = ui.painter();
-        painter.rect(rect, VEIL.withAlpha(self.m_dim));
+        let veil: Color = ui.color(Slot::Veil);
+        let painter: &mut Painter = ui.painter();
+        painter.rect(rect, veil.withAlpha(self.m_dim));
         painter.popClip();
     }
 }

@@ -271,7 +271,7 @@ fn paint(ui: &mut Ui<'_>, toast: &Toast, shown: &Card, glow: f32) {
     let accent: Color = theme.palette.get(toast.m_level.slot());
     let inner: Rect = rect.inset(border);
     let size: f32 = theme.fonts.compact;
-    let shadow: Color = Color::BLACK.withAlpha(skin.toast.shadow);
+    let shadow: Color = theme.palette.get(Slot::Veil).withAlpha(skin.toast.shadow);
     let ink: Color = theme.palette.get(Slot::Text);
     let body: Color = if toast.m_level == Level::Error || toast.m_level == Level::Warning {
         accent

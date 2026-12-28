@@ -342,7 +342,8 @@ pub(crate) fn pressTint(ui: &mut Ui<'_>, rect: Rect, id: Id, held: bool) {
     let skin: Style = ui.theme().style;
     let lit: f32 = ui.lightOf(Part::Press, id.with(lights::PRESS), held);
     let radius: f32 = ui.theme().rounding.widget;
-    ui.painter().tint(rect, radius, Color::BLACK.withAlpha(skin.touch.film * lit));
+    let veil: Color = ui.color(Slot::Veil);
+    ui.painter().tint(rect, radius, veil.withAlpha(skin.touch.film * lit));
 }
 
 // a control box with the theme rounding and border
