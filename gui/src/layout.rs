@@ -446,6 +446,13 @@ impl Region {
         self.m_want += amount;
     }
 
+    // takes back gap before next item
+    pub(crate) fn abut(&mut self) {
+        if self.m_count > 0 {
+            self.advance(-self.m_gap);
+        }
+    }
+
     // size of everything placed so far, main then cross folded into x and y
     pub(crate) fn content(&self) -> Vec2 {
         let Some(grid) = &self.m_grid else {

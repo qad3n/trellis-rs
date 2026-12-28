@@ -66,7 +66,7 @@ impl<'f> Ui<'f> {
         let state: ItemState = self.interact(id, rect, Sense::hover());
         let painter: &mut Painter = self.painter();
         painter.rect(rect, theme.palette.get(Slot::TitleBar));
-        painter.hline(rect.x, rect.right(), rect.bottom(), theme.sizes.border, theme.palette.get(Slot::Border));
+        painter.underline(rect, theme.sizes.border, theme.palette.get(Slot::Border));
 
         let outer: Option<Id> = self.m_popups.m_bar.replace(id);
         let stack: Stack = Stack::horizontal().withGap(Space::None).withPadding(Space::Xs);

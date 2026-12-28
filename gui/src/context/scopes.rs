@@ -311,6 +311,13 @@ impl Ui<'_> {
         self.region().advance(amount);
     }
 
+    // next item touches one before it
+    pub(crate) fn abut(&mut self) {
+        self.flushItem();
+
+        self.region().abut();
+    }
+
     // a thin line across the stack
     pub fn separator(&mut self) {
         let theme: &Theme = self.theme();

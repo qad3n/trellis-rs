@@ -42,3 +42,15 @@ fn tabRowsJoinWhatIsBelow() {
         ui.tabs(&mut bar, &TABS);
     })));
 }
+
+#[test]
+fn aDockSitsFlushUnderTheMenuBar() {
+    let mut foot: f32 = 0.0;
+    let mut dock: Dock = Dock::new("tabs", vec![View::new("front", FRONT)]);
+    let capture: Capture = drive(|ui| {
+        foot = ui.menuBar(|_| {}).rect().bottom();
+
+        dock.show(ui, |_, _| {});
+    });
+    assert_eq!(rect(&capture, FRONT).y, foot);
+}

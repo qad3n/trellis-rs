@@ -179,6 +179,8 @@ impl Dock {
             return None;
         }
 
+        ui.abut();
+
         let available: Rect = ui.available();
         let area: Rect = ui.place(available.size());
         let resized: bool = self.m_area != area;
