@@ -6,9 +6,9 @@ use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 use trellis_gui::host::{App, Commands, Frame, WindowKey, WindowSpec};
 use trellis_gui::{
-    Cell, Column, Dock, FilePicker, Fit, FontSet, Gui, GuiError, Home, Id, Level, List, PickMode, Rainbow, Response,
-    RowAction, Scale, Scroll, Size, Slot, Sort, Space, Stack, Status, Tab, TabBar, Table, TextStyle, Theme, Tree, Ui,
-    View,
+    Cell, CheckMark, Column, Dock, FilePicker, Fit, FontSet, Gui, GuiError, HeaderShape, Home, Id, Level, List,
+    PickMode, Preset, Rainbow, Response, RowAction, Scale, Scroll, Size, Slot, Sort, Space, Stack, Status, Tab, TabBar,
+    TabMark, Table, TextStyle, Theme, ThumbShape, Tree, Ui, View,
 };
 use trellis_render::{Gpu, PixelCanvas, Sprite, TextureId};
 
@@ -84,6 +84,18 @@ enum Page {
 }
 
 // one sidebar entry and the page it opens
+const CHECKS: [(CheckMark, &str); 3] =
+    [(CheckMark::Fill, "Fill"), (CheckMark::Tick, "Tick"), (CheckMark::Switch, "Switch")];
+const TAB_MARKS: [(TabMark, &str); 3] =
+    [(TabMark::Under, "Under"), (TabMark::Over, "Over"), (TabMark::Hidden, "Hidden")];
+const HEADERS: [(HeaderShape, &str); 4] = [
+    (HeaderShape::Band, "Band"),
+    (HeaderShape::Rule, "Rule"),
+    (HeaderShape::Tactical, "Tactical"),
+    (HeaderShape::Plain, "Plain"),
+];
+const THUMBS: [(ThumbShape, &str); 2] = [(ThumbShape::Round, "Round"), (ThumbShape::Square, "Square")];
+
 struct PageRow {
     m_page: Page,
     m_label: &'static str,
@@ -179,6 +191,7 @@ struct Demo {
 
 // the widget gallery in a dock, one interface per system window sharing one font atlas
 pub struct Gallery {
+    m_theme: Theme,
     m_fonts: Option<Rc<RefCell<FontSet>>>,
     m_guis: Vec<(WindowKey, Gui)>,
     m_demo: Demo,
@@ -186,11 +199,11 @@ pub struct Gallery {
 }
 
 impl Gallery {
-    pub fn new() -> Self {
+    pub fn new(theme: Theme) -> Self {
         let demo: Demo = Demo::new();
         let mut dock: Dock = Dock::new("gallery", dockViews());
         loadLayout(&mut dock, &demo.m_layoutPath);
-        Self { m_fonts: None, m_guis: Vec::new(), m_demo: demo, m_dock: dock }
+        Self { m_theme: theme, m_fonts: None, m_guis: Vec::new(), m_demo: demo, m_dock: dock }
     }
 }
 
@@ -213,12 +226,13 @@ fn windowGui<'a>(
     guis: &'a mut Vec<(WindowKey, Gui)>,
     fonts: Option<&Rc<RefCell<FontSet>>>,
     window: WindowKey,
+    theme: Theme,
 ) -> Option<&'a mut Gui> {
     if let Some(index) = guis.iter().position(|(key, _)| *key == window) {
         return Some(&mut guis[index].1);
     }
 
-    let theme: Theme = guis.first().map_or(Theme::default(), |(_, gui)| *gui.theme());
+    let theme: Theme = guis.first().map_or(theme, |(_, gui)| *gui.theme());
     match Gui::withFonts(Rc::clone(fonts?), theme) {
         Ok(gui) => guis.push((window, gui)),
         Err(error) => {
@@ -274,6 +288,40 @@ fn checker(gpu: &mut Gpu) -> Sprite {
 
     let texture: TextureId = gpu.createTexture(&canvas);
     Sprite { m_texture: texture, m_uv: Rect::new(0.0, 0.0, 1.0, 1.0), m_size: Vec2::splat(side as f32) }
+}
+
+// a whole style to start from and the shapes it draws with
+fn styles(ui: &mut Ui<'_>, theme: &mut Theme) {
+    ui.field("Start from", |ui| {
+        ui.row(|ui| {
+            for preset in Preset::all() {
+                if !ui.button(preset.label()).tip("Replace the whole theme with this style").clicked() {
+                    continue;
+                }
+
+                match preset.theme() {
+                    Ok(fresh) => *theme = fresh,
+                    Err(error) => ui.toast(Level::Error, &error.to_string()),
+                }
+            }
+        });
+    });
+
+    let shapes: &mut trellis_gui::Style = &mut theme.style;
+    shape(ui, "Checks", &mut shapes.check.mark, &CHECKS);
+    shape(ui, "Tabs", &mut shapes.tabs.mark, &TAB_MARKS);
+    shape(ui, "Headers", &mut shapes.section.header, &HEADERS);
+    shape(ui, "Slider thumbs", &mut shapes.slider.thumb, &THUMBS);
+}
+
+fn shape<T: Copy + PartialEq>(ui: &mut Ui<'_>, name: &str, value: &mut T, rows: &[(T, &str)]) {
+    let names: Vec<&str> = rows.iter().map(|(_, label)| *label).collect();
+    let mut picked: usize = rows.iter().position(|(kind, _)| kind == value).unwrap_or_default();
+    ui.field(name, |ui| {
+        if ui.dropdown(&mut picked, &names).changed() {
+            *value = rows[picked].0;
+        }
+    });
 }
 
 fn plain(slot: Slot) -> String { slot.key().replace('_', " ") }
@@ -801,6 +849,10 @@ impl Demo {
             }
         });
 
+        ui.section("Style", true, |ui| {
+            ui.form(|ui| styles(ui, &mut theme));
+        });
+
         ui.section("Palette", true, |ui| {
             ui.form(|ui| {
                 for slot in Slot::all().filter(|slot| !slot.derived()) {
@@ -1006,7 +1058,7 @@ impl App for Gallery {
     }
 
     fn frame(&mut self, window: WindowKey, frame: &mut Frame<'_>) {
-        let Some(gui) = windowGui(&mut self.m_guis, self.m_fonts.as_ref(), window) else {
+        let Some(gui) = windowGui(&mut self.m_guis, self.m_fonts.as_ref(), window, self.m_theme) else {
             return;
         };
 

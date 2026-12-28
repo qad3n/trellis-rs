@@ -6,6 +6,9 @@ use trellis_gui::host::{self, App, Commands, Frame, WindowKey, WindowSpec};
 use trellis_gui::{Gui, GuiError, Key, Menu, MenuTab, Shortcut, Slot, TextStyle, Theme, Ui};
 use trellis_render::Gpu;
 
+#[path = "common/style.rs"]
+mod style;
+
 const OUT: &str = "--out";
 const SIZE: (u32, u32) = (1280, 860);
 const RESET: &str = "reset";
@@ -31,16 +34,17 @@ impl Default for Options {
 }
 
 struct Sample {
+    m_theme: Theme,
     m_gui: Option<Gui>,
     m_menu: Menu,
     m_options: Options,
 }
 
 impl Sample {
-    fn new() -> Self {
+    fn new(theme: Theme) -> Self {
         let mut menu: Menu = Menu::new("SAMPLE").withMeta("Trellis");
         menu.setOpen(true);
-        Self { m_gui: None, m_menu: menu, m_options: Options::default() }
+        Self { m_theme: theme, m_gui: None, m_menu: menu, m_options: Options::default() }
     }
 
     fn draw(&mut self, ui: &mut Ui<'_>) {
@@ -91,7 +95,7 @@ impl App for Sample {
     }
 
     fn load(&mut self, gpu: &mut Gpu) -> Result<(), GuiError> {
-        self.m_gui = Some(Gui::new(gpu, Theme::default())?);
+        self.m_gui = Some(Gui::new(gpu, self.m_theme)?);
         Ok(())
     }
 
@@ -121,18 +125,19 @@ fn danger(ui: &mut Ui<'_>, enabled: bool) -> bool {
     ui.disabled(!enabled, |ui| ui.button("Reset").clicked())
 }
 
-// menu <steps> --out <png> draw offscreen
+// menu [--style <name>] <steps> --out <png> draw offscreen
 fn main() -> Result<(), GuiError> {
     let mut words: Vec<String> = std::env::args().skip(1).collect();
+    let theme: Theme = style::chosen(&mut words)?;
     let Some(index) = words.iter().position(|word| word == OUT) else {
-        return host::run(Sample::new());
+        return host::run(Sample::new(theme));
     };
 
     let out: PathBuf =
         words.get(index + 1).map(PathBuf::from).ok_or_else(|| GuiError::Script("--out takes a path".to_string()))?;
     words.drain(index..=index + 1);
 
-    let capture: Capture = headless::run(&mut Sample::new(), Shot::new(SIZE.0, SIZE.1), &Script::parse(&words)?)?;
+    let capture: Capture = headless::run(&mut Sample::new(theme), Shot::new(SIZE.0, SIZE.1), &Script::parse(&words)?)?;
     save(&capture, &out)
 }
 
