@@ -3,9 +3,10 @@ use super::{Item, Look};
 use crate::context::{Id, Ui};
 use crate::host::Cursor;
 use crate::input::{Key, Shortcut};
+use crate::layout::Align;
 use crate::response::{ItemState, Response, Sense};
-use crate::text::{CharFilter, EditResult, Face};
-use crate::theme::{Slot, Theme};
+use crate::text::{CharFilter, EditResult, TextStyle};
+use crate::theme::{Control, Paint, Slot, Theme};
 use std::ops::RangeInclusive;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
@@ -124,7 +125,7 @@ impl<'f> Ui<'f> {
     pub fn number<T: Number>(&mut self, value: &mut T, range: RangeInclusive<T>, step: T) -> Response<'_, 'f> {
         let id: Id = self.makeId("number");
         let theme: Theme = *self.theme();
-        let rect: Rect = self.place(Vec2::new(theme.sizes.field, theme.sizes.control));
+        let rect: Rect = self.place(Vec2::new(theme.sizes.field, theme.sizes.entry));
         let bounds: Bounds = Bounds::new(&range, step);
         let mut current: f64 = value.toF64();
         if self.state::<Scrub>(id).m_editing {
@@ -245,18 +246,15 @@ pub(crate) fn editValue(ui: &mut Ui<'_>, id: Id, rect: Rect, value: &mut f64, bo
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, editing: bool) {
     let theme: Theme = *ui.theme();
     let state: &ItemState = &item.m_state;
-    let rect: Rect = state.m_rect;
-    let container: Color = theme.palette.get(Slot::Container);
-    let fill: Color = super::fill(ui, state, (container, theme.palette.get(Slot::Widget), container));
-    let edge: Color = super::edge(ui, state);
-    let size: f32 = theme.fonts.body;
-    let measured: Vec2 = ui.fonts().measure(Face::Sans, size, text);
-    let origin: Vec2 = rect.center() - measured * 0.5;
-    let slot: Slot = if editing { Slot::MutedText } else { Slot::Text };
-    let painter: &mut crate::Painter = ui.painter();
-    super::frame(painter, &theme, rect, fill, edge);
+    let hover: f32 = super::hovered(ui, state);
+    let body: Paint = theme.chrome(Control::Field).paint(hover, super::held(state));
+    let ink: Color = theme.palette.get(if editing { Slot::MutedText } else { Slot::Text });
 
-    painter.text(origin, Face::Sans, size, text, theme.palette.get(slot));
+    super::frame(ui.painter(), &theme, state.m_rect, body.m_fill, body.m_border);
+
+    ui.caption(state.m_rect, text, TextStyle::Compact, Align::Center, ink);
+
+    super::focusRing(ui, state);
 }
 
 #[cfg(test)]

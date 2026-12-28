@@ -1,7 +1,7 @@
 use crate::error::GuiError;
 use crate::headless::WidgetTree;
 pub use clipboard::Clipboard;
-pub use commands::{Commands, Cursor, WindowKey, WindowSpec};
+pub use commands::{Commands, Cursor, WindowIcon, WindowKey, WindowSpec};
 pub use headless::Headless;
 pub use input::{ButtonInput, KeyInput, Modifiers, PointerButton, RawInput};
 pub use runner::run;

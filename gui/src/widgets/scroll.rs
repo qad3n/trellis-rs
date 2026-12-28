@@ -3,12 +3,22 @@ use crate::layout::{Align, Stack, WIDE};
 use crate::paint::{Painter, grid};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::{Face, FontSet, TextStyle};
-use crate::theme::{Shade, Slot, Theme, shade};
+use crate::theme::{Slot, Theme};
 use std::cell::RefMut;
 use std::hash::BuildHasher;
 use std::ops::Range;
+use trellis_core::math::easing::edgeWeight;
 use trellis_core::math::{Color, Rect, spring};
 use trellis_core::{FxBuildHasher, FxHashMap, Vec2};
+
+mod fade {
+    pub const BAND: f32 = 32.0;
+    pub const SLICES: usize = 8;
+}
+
+const LEAST_THUMB: f32 = 20.0;
+// room between content and its bar
+const GUTTER: f32 = 6.0;
 
 // which axes a scroll area moves along
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -250,12 +260,12 @@ impl<'f> Ui<'f> {
         let tall: f32 = room.h.max(theme.sizes.popup);
         // a view that only scrolls across grows by its bar so the bar never covers the last row
         let across: bool = !axes.vertical() && axes.horizontal() && saved.m_content.x > room.w;
-        let below: f32 = if across { bar } else { 0.0 };
+        let below: f32 = if across { bar + GUTTER } else { 0.0 };
         let desired: Vec2 = Vec2::new(saved.m_content.x.min(room.w), saved.m_content.y.min(tall) + below);
         let rect: Rect = self.place(desired);
         let showY: bool = axes.vertical() && saved.m_content.y > rect.h;
-        let showX: bool = axes.horizontal() && saved.m_content.x > rect.w - if showY { bar } else { 0.0 };
-        let gutter: Vec2 = Vec2::new(if showY { bar } else { 0.0 }, if showX { bar } else { 0.0 });
+        let showX: bool = axes.horizontal() && saved.m_content.x > rect.w - if showY { bar + GUTTER } else { 0.0 };
+        let gutter: Vec2 = Vec2::new(if showY { bar + GUTTER } else { 0.0 }, if showX { bar + GUTTER } else { 0.0 });
         let view: Rect = Rect::fromPosSize(rect.pos(), (rect.size() - gutter).max(Vec2::ZERO));
         let hover: ItemState = self.interact(id, rect, Sense::hover());
 
@@ -290,7 +300,7 @@ impl<'f> Ui<'f> {
             offset.y = reveal(offset.y, view.h, top..top + target.h).clamp(0.0, (content.y - view.h).max(0.0));
             self.m_gui.m_reveal = None;
         }
-        self.edges(id, view, shown, (content - view.size()).max(Vec2::ZERO));
+        self.edges(view, shown, (content - view.size()).max(Vec2::ZERO));
 
         self.painter().popClip();
 
@@ -307,12 +317,12 @@ impl<'f> Ui<'f> {
 
         let limit: Vec2 = (content - view.size()).max(Vec2::ZERO);
         if showY {
-            let track: Rect = Rect::new(view.right(), view.y, bar, view.h);
+            let track: Rect = Rect::new(rect.right() - bar, view.y, bar, view.h);
             offset.y = self.scrollbar(idY, track, true, (view.h, content.y), (offset.y, shown.y));
         }
 
         if showX {
-            let track: Rect = Rect::new(view.x, view.bottom(), view.w, bar);
+            let track: Rect = Rect::new(view.x, rect.bottom() - bar, view.w, bar);
             offset.x = self.scrollbar(idX, track, false, (view.w, content.x), (offset.x, shown.x));
         }
 
@@ -327,23 +337,36 @@ impl<'f> Ui<'f> {
     }
 
     // bands at the view's edges fading in while more content lies past them
-    fn edges(&mut self, id: Id, view: Rect, shown: Vec2, limit: Vec2) {
+    fn edges(&mut self, view: Rect, shown: Vec2, limit: Vec2) {
         let theme: Theme = *self.theme();
-        let band: f32 = theme.spacing.lg.min(view.h * 0.5);
-        let rest: f32 = theme.motion.solver.rest;
-        let above: f32 = self.light(id.with("above"), shown.y > rest);
-        let below: f32 = self.light(id.with("below"), shown.y < limit.y - rest);
-        let panel: Color = theme.palette.get(Slot::Panel);
-        let (solid, clear): (Color, Color) = (panel, panel.withAlpha(0.0));
+        let band: f32 = fade::BAND.min(view.h * 0.5);
+        let backdrop: Color = theme.panelFill().over(theme.palette.get(Slot::Window));
+        let above: f32 = (shown.y / fade::BAND).clamp(0.0, 1.0);
+        let below: f32 = ((limit.y - shown.y) / fade::BAND).clamp(0.0, 1.0);
         let painter: &mut Painter = self.painter();
-        if above > 0.0 {
-            let shade: Color = solid.withAlpha(solid.m_a * above);
-            painter.gradient(Rect::new(view.x, view.y, view.w, band), [shade, shade, clear, clear]);
-        }
+        for (strength, top) in [(above, true), (below, false)] {
+            if strength <= 0.0 {
+                continue;
+            }
 
-        if below > 0.0 {
-            let shade: Color = solid.withAlpha(solid.m_a * below);
-            painter.gradient(Rect::new(view.x, view.bottom() - band, view.w, band), [clear, clear, shade, shade]);
+            // slices follow the curve between their edges
+            let slice: f32 = band / fade::SLICES as f32;
+            for index in 0..fade::SLICES {
+                let near = |step: usize| backdrop.faded(strength * edgeWeight(step as f32 / fade::SLICES as f32));
+                let (from, to): (Color, Color) = (near(index), near(index + 1));
+                let depth: f32 = slice * index as f32;
+                let y: f32 = if top {
+                    view.y + depth
+                } else {
+                    view.bottom() - depth - slice
+                };
+                let colors: [Color; 4] = if top {
+                    [from, from, to, to]
+                } else {
+                    [to, to, from, from]
+                };
+                painter.gradient(Rect::new(view.x, y, view.w, slice), colors);
+            }
         }
     }
 
@@ -353,7 +376,7 @@ impl<'f> Ui<'f> {
         let theme: Theme = *self.theme();
         let ((view, content), (offset, shown)): ((f32, f32), (f32, f32)) = (sizes, offsets);
         let length: f32 = if upright { track.h } else { track.w };
-        let least: f32 = theme.sizes.thumb * 2.0;
+        let least: f32 = LEAST_THUMB;
         let (start, size): (f32, f32) = thumb(view, content, shown, length, least);
         let knob: Rect = if upright {
             Rect::new(track.x, track.y + start, track.w, size)
@@ -380,15 +403,28 @@ impl<'f> Ui<'f> {
             next += if at < start { -view } else { view };
         }
 
-        let rest: Color = theme.palette.get(Slot::Widget);
-        let moving: bool = (shown - offset).abs() > theme.motion.solver.rest;
-        let used: f32 = self.presence(id.with("used"), moving || grab.m_hovered || grab.m_dragged, length);
-        let held: f32 = self.light(id.with(super::lights::PRESS), grab.m_pressed);
-        let color: Color =
-            rest.lerp(shade(rest, Shade::Hover), used).lerp(theme.palette.get(Slot::WidgetPressed), held);
+        let lit: f32 = self.light(id.with(super::lights::HOVER), grab.m_hovered || grab.m_dragged);
+        let back: Color = theme.palette.get(Slot::TitleBar);
         let painter: &mut Painter = self.painter();
-        painter.rect(track, theme.palette.get(Slot::Panel));
-        painter.roundRect(knob.inset(theme.sizes.border), theme.rounding.widget, color);
+        let knob: Rect = painter.snap(knob);
+        let (before, after): (Rect, Rect) = if upright {
+            let end: f32 = knob.bottom();
+            (
+                Rect::new(track.x, track.y, track.w, knob.y - track.y),
+                Rect::new(track.x, end, track.w, track.bottom() - end),
+            )
+        } else {
+            let end: f32 = knob.right();
+            (
+                Rect::new(track.x, track.y, knob.x - track.x, track.h),
+                Rect::new(end, track.y, track.right() - end, track.h),
+            )
+        };
+        for part in [before, after].into_iter().filter(|part| part.w > 0.0 && part.h > 0.0) {
+            painter.rect(part, back);
+        }
+        painter.rect(knob, theme.scrollThumb());
+        painter.rect(knob, theme.scrollGlow().faded(lit));
         next
     }
 }

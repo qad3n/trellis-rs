@@ -37,22 +37,20 @@ pub(crate) fn turned(painter: &mut Painter, center: Vec2, size: f32, quarters: f
     painter.polyline(&placed, thickness, color, false);
 }
 
+// a solid triangle turning from right to down as it opens
+pub(crate) fn caret(painter: &mut Painter, rect: Rect, open: f32, color: Color) {
+    const INSET: f32 = 0.18;
+    let reach: f32 = rect.w * (0.5 - INSET);
+    let turn: Vec2 = Vec2::from_angle(open.clamp(0.0, 1.0) * std::f32::consts::FRAC_PI_2);
+    let point = |x: f32, y: f32| rect.center() + turn.rotate(Vec2::new(x, y));
+    painter.triangle([point(-reach, -reach), point(reach, 0.0), point(-reach, reach)], color);
+}
+
 // two crossed strokes for close buttons
 pub(crate) fn cross(painter: &mut Painter, center: Vec2, size: f32, thickness: f32, color: Color) {
     let reach: f32 = size * SPAN;
     painter.line(center - Vec2::splat(reach), center + Vec2::splat(reach), thickness, color);
     painter.line(center + Vec2::new(-reach, reach), center + Vec2::new(reach, -reach), thickness, color);
-}
-
-// a check mark inside the box
-pub(crate) fn tick(painter: &mut Painter, rect: Rect, thickness: f32, color: Color) {
-    let center: Vec2 = rect.center();
-    let reach: f32 = rect.w.min(rect.h) * SPAN;
-    let elbow: f32 = reach * 0.3;
-    let rise: f32 = reach * 0.7;
-    let points: [Vec2; 3] =
-        [center + Vec2::new(-reach, 0.0), center + Vec2::new(-elbow, rise), center + Vec2::new(reach, -rise)];
-    painter.polyline(&points, thickness, color, false);
 }
 
 // a square icon box of the given side centred vertically at the left of a rect

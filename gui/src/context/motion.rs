@@ -5,7 +5,7 @@ use crate::motion::{Clock, Fade, Flow, Motion, Prefs, Profile};
 use crate::paint::{Snapshot, Tape};
 use crate::theme::{Slot, Space};
 use std::hash::Hash;
-use trellis_core::math::{Rect, lerp, spring};
+use trellis_core::math::{Color, Rect, lerp, spring};
 use trellis_core::{FxHashSet, Vec2};
 
 const DAWN_KEY: &str = "window dawn";
@@ -67,6 +67,17 @@ struct Marker {
     m_from: Rect,
     m_to: Rect,
     m_payout: Motion,
+    m_known: bool,
+}
+
+// an accent that grows from the pointer while the one before it fades
+#[derive(Clone, Copy, Debug, Default)]
+struct Underline {
+    m_target: Rect,
+    m_origin: Rect,
+    m_payout: Motion,
+    m_leaving: Rect,
+    m_light: Motion,
     m_known: bool,
 }
 
@@ -213,6 +224,62 @@ impl Ui<'_> {
 
         gui.m_moving |= !marker.m_payout.rest();
         blend(marker.m_from, marker.m_to, paid)
+    }
+
+    // the share a card sits off its side and whether it came to rest there
+    pub(crate) fn slide(&mut self, id: Id, leaving: bool, extent: f32, travel: f32) -> (f32, bool) {
+        let mut rests: bool = false;
+        let share: f32 = self.motion(id, 1.0, |slide, clock| {
+            if leaving {
+                slide.vent(1.0, clock.body(extent, travel), clock);
+            } else {
+                slide.reel(0.0, clock.body(extent, travel), clock);
+            }
+
+            let share: f32 = slide.sample(clock);
+
+            rests = slide.rest();
+            share
+        });
+        (share, rests)
+    }
+
+    // paints the accent of the picked item, it grows from the pointer and fades where it was
+    pub fn accent(&mut self, id: Id, anchor: Vec2, target: Rect, horizontal: bool) {
+        let target: Rect = target.translated(-anchor);
+        let pointer: Vec2 = self.events().pointer().map_or(target.center(), |pointer| pointer - anchor);
+        let gui: &mut super::Gui = &mut *self.m_gui;
+        let clock: &Clock = &gui.m_clock;
+        let line: &mut Underline = gui.m_storage.get::<Underline>(id);
+        if !line.m_known {
+            let full: Motion = Motion::at(1.0, clock);
+            *line = Underline { m_target: target, m_origin: target, m_payout: full, m_known: true, ..*line };
+        }
+
+        // a resized strip carries its accent along
+        let moved: bool = line.m_target.pos() != target.pos();
+        if moved {
+            line.m_leaving = blend(line.m_origin, line.m_target, line.m_payout.light(clock));
+            line.m_light = Motion::at(1.0, clock);
+
+            line.m_light.vent(0.0, clock.light(), clock);
+
+            line.m_origin = collapsed(target, pointer, horizontal);
+            line.m_payout = Motion::at(0.0, clock);
+
+            let length: f32 = if horizontal { target.w } else { target.h };
+            line.m_payout.reel(1.0, clock.payout(spring::extent(target.w, target.h), length), clock);
+        }
+        line.m_target = target;
+
+        let live: Rect = blend(line.m_origin, target, line.m_payout.light(clock)).translated(anchor);
+        let (leaving, fade): (Rect, f32) = (line.m_leaving.translated(anchor), line.m_light.light(clock));
+
+        gui.m_moving |= !line.m_payout.rest() || !line.m_light.rest();
+
+        let color: Color = gui.m_theme.palette.get(Slot::Accent);
+        gui.m_painter.stroke(leaving, color.faded(fade));
+        gui.m_painter.stroke(live, color);
     }
 
     // a marker that glides in the frame of the anchor so moving the window or panel around it carries it at once
@@ -726,6 +793,15 @@ impl Ui<'_> {
 
         gui.m_exits.clear();
     }
+}
+
+// a rect with no length at the point nearest the pointer
+fn collapsed(target: Rect, pointer: Vec2, horizontal: bool) -> Rect {
+    if horizontal {
+        return Rect::new(pointer.x.max(target.x).min(target.right()), target.y, 0.0, target.h);
+    }
+
+    Rect::new(target.x, pointer.y.max(target.y).min(target.bottom()), target.w, 0.0)
 }
 
 // the rect between two by the share, edges blended so size and place glide together

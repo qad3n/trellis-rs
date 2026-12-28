@@ -69,7 +69,7 @@ pub struct Stack {
 
 impl Stack {
     pub const fn vertical() -> Self {
-        Self { m_axis: Axis::Vertical, m_gap: Space::Sm, m_padding: Space::None, m_align: Align::Stretch }
+        Self { m_axis: Axis::Vertical, m_gap: Space::Snug, m_padding: Space::None, m_align: Align::Stretch }
     }
 
     pub const fn horizontal() -> Self {

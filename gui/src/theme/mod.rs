@@ -1,9 +1,13 @@
 use crate::error::GuiError;
+pub use chrome::{Chrome, Control, Paint};
+pub use look::Look;
 pub use motion::{Dwell, Load, Solver, Tokens};
 pub use palette::{Palette, Shade, Slot, shade};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
+mod chrome;
+mod look;
 mod motion;
 mod palette;
 
@@ -17,12 +21,13 @@ mod limits {
 }
 
 const SIDEBAR_WIDTH: f32 = 240.0;
-const TIP_WIDTH: f32 = 320.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Space {
     None,
+    Hair,
     Xs,
+    Snug,
     Sm,
     Md,
     Lg,
@@ -35,6 +40,7 @@ pub enum Space {
 #[serde(default, deny_unknown_fields)]
 pub struct Spacing {
     pub xs: f32,
+    pub snug: f32,
     pub sm: f32,
     pub md: f32,
     pub lg: f32,
@@ -46,7 +52,9 @@ impl Spacing {
     pub fn get(&self, space: Space) -> f32 {
         match space {
             Space::None => 0.0,
+            Space::Hair => 2.0,
             Space::Xs => self.xs,
+            Space::Snug => self.snug,
             Space::Sm => self.sm,
             Space::Md => self.md,
             Space::Lg => self.lg,
@@ -55,13 +63,21 @@ impl Spacing {
         }
     }
 
-    fn scale(&self) -> [(&'static str, f32); 6] {
-        [("xs", self.xs), ("sm", self.sm), ("md", self.md), ("lg", self.lg), ("xl", self.xl), ("xxl", self.xxl)]
+    fn scale(&self) -> [(&'static str, f32); 7] {
+        [
+            ("xs", self.xs),
+            ("snug", self.snug),
+            ("sm", self.sm),
+            ("md", self.md),
+            ("lg", self.lg),
+            ("xl", self.xl),
+            ("xxl", self.xxl),
+        ]
     }
 }
 
 impl Default for Spacing {
-    fn default() -> Self { Self { xs: 4.0, sm: 8.0, md: 12.0, lg: 16.0, xl: 24.0, xxl: 32.0 } }
+    fn default() -> Self { Self { xs: 4.0, snug: 6.0, sm: 8.0, md: 12.0, lg: 16.0, xl: 24.0, xxl: 32.0 } }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -69,6 +85,8 @@ impl Default for Spacing {
 pub struct Sizes {
     pub row: f32,
     pub control: f32,
+    pub entry: f32,
+    pub progress: f32,
     pub header: f32,
     pub title_band: f32,
     pub nav_rail: f32,
@@ -98,10 +116,12 @@ pub struct Sizes {
 }
 
 impl Sizes {
-    fn checked(&self) -> [(&'static str, f32); 28] {
+    fn checked(&self) -> [(&'static str, f32); 30] {
         [
             ("row", self.row),
             ("control", self.control),
+            ("entry", self.entry),
+            ("progress", self.progress),
             ("header", self.header),
             ("title_band", self.title_band),
             ("nav_rail", self.nav_rail),
@@ -135,23 +155,25 @@ impl Sizes {
 impl Default for Sizes {
     fn default() -> Self {
         Self {
-            row: 32.0,
+            row: 24.0,
             control: 28.0,
-            header: 40.0,
-            title_band: 36.0,
-            nav_rail: 56.0,
+            entry: 24.0,
+            progress: 8.0,
+            header: 22.0,
+            title_band: 32.0,
+            nav_rail: 88.0,
             sidebar: SIDEBAR_WIDTH,
-            scrollbar: 10.0,
+            scrollbar: 8.0,
             border: 1.0,
             switch_width: 36.0,
             switch_height: 20.0,
-            tip_width: TIP_WIDTH,
+            tip_width: 300.0,
             field: 200.0,
-            check: 16.0,
-            thumb: 14.0,
-            track: 6.0,
+            check: 20.0,
+            thumb: 16.0,
+            track: 4.0,
             popup: 320.0,
-            toast_width: 320.0,
+            toast_width: 440.0,
             picker: 168.0,
             column: 48.0,
             window_width: 480.0,
@@ -160,7 +182,7 @@ impl Default for Sizes {
             dot: 8.0,
             icon: 16.0,
             grip: 6.0,
-            bar: 3.0,
+            bar: 2.0,
             scrub: 4.0,
             pane: 120.0,
         }
@@ -180,13 +202,15 @@ pub struct Rounding {
 #[serde(default, deny_unknown_fields)]
 pub struct Fonts {
     pub body: f32,
+    pub compact: f32,
     pub small: f32,
+    pub popup: f32,
     pub heading: f32,
     pub mono: f32,
 }
 
 impl Default for Fonts {
-    fn default() -> Self { Self { body: 14.0, small: 12.0, heading: 17.0, mono: 13.0 } }
+    fn default() -> Self { Self { body: 15.0, compact: 14.0, small: 13.0, popup: 16.0, heading: 17.0, mono: 13.0 } }
 }
 
 // every colour, gap, size and timing a widget reads
@@ -194,6 +218,7 @@ impl Default for Fonts {
 #[serde(default, deny_unknown_fields)]
 pub struct Theme {
     pub palette: Palette,
+    pub look: Look,
     pub spacing: Spacing,
     pub sizes: Sizes,
     pub rounding: Rounding,
@@ -206,21 +231,31 @@ impl Default for Theme {
     fn default() -> Self {
         Self {
             palette: Palette::new(),
+            look: Look::default(),
             spacing: Spacing::default(),
             sizes: Sizes::default(),
             rounding: Rounding::default(),
             fonts: Fonts::default(),
             motion: Tokens::default(),
-            disabled: 0.4,
+            disabled: 0.35,
         }
     }
 }
 
 impl Theme {
     pub fn parse(text: &str) -> Result<Self, GuiError> {
-        let theme: Self = toml::from_str(text).map_err(|error| GuiError::Theme(error.to_string()))?;
+        let mut theme: Self = toml::from_str(text).map_err(|error| GuiError::Theme(error.to_string()))?;
+        theme.palette.retune(&theme.look);
+
         theme.validate()?;
         Ok(theme)
+    }
+
+    // swaps the look and works the palette out again
+    pub fn setLook(&mut self, look: Look) {
+        self.look = look;
+
+        self.palette.retune(&look);
     }
 
     pub fn toToml(&self) -> Result<String, GuiError> {
@@ -261,15 +296,19 @@ impl Theme {
             within(&format!("rounding.{name}"), value, 0.0, limits::ROUNDING_MAX)?;
         }
 
-        let fonts: [(&str, f32); 4] = [
+        let fonts: [(&str, f32); 6] = [
             ("body", self.fonts.body),
+            ("compact", self.fonts.compact),
             ("small", self.fonts.small),
+            ("popup", self.fonts.popup),
             ("heading", self.fonts.heading),
             ("mono", self.fonts.mono),
         ];
         for (name, value) in fonts {
             within(&format!("fonts.{name}"), value, limits::FONT_MIN, limits::FONT_MAX)?;
         }
+
+        self.look.validate()?;
 
         self.motion.validate()?;
         within("disabled", self.disabled, 0.0, 1.0)

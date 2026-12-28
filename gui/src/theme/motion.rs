@@ -26,8 +26,8 @@ mod defaults {
     pub const FIXATION: f32 = 0.225;
     pub const RADIUS: f32 = 4.0;
     pub const STRETCH: f32 = 0.02;
-    pub const TIP: f32 = 0.5;
-    pub const TOAST: f32 = 4.0;
+    pub const TIP: f32 = FIXATION;
+    pub const TOAST: f32 = 5.0;
 }
 
 // the size one profile is tuned on, how long it takes to settle there and how long it takes to leave

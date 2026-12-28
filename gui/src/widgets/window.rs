@@ -3,9 +3,10 @@ use super::{Look, glyph};
 use crate::context::{Exit, Id, Ui};
 use crate::headless::Role;
 use crate::host::Cursor;
+use crate::layout::Align;
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
-use crate::text::Face;
+use crate::text::TextStyle;
 use crate::theme::{Slot, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
@@ -25,11 +26,11 @@ pub(crate) fn settle(rect: Rect, moved: Vec2, grown: Vec2, least: Vec2, screen: 
 // where the close cross sits at the end of a title band
 pub(crate) fn closeRect(band: Rect) -> Rect { Rect::new(band.right() - band.h, band.y, band.h, band.h) }
 
-// the close cross of a title band, its red hover fill stays under the accent rule like the band it sits in
+// the close cross of a title band, its red hover fill stays above the accent rule like the band it sits in
 pub(crate) fn closeMark(painter: &mut Painter, theme: &Theme, band: Rect, danger: f32) {
     let close: Rect = closeRect(band);
     let red: Color = theme.palette.get(Slot::Danger);
-    let fill: Rect = Rect::new(close.x, close.y + theme.sizes.bar, close.w, close.h - theme.sizes.bar);
+    let fill: Rect = Rect::new(close.x, close.y, close.w, close.h - theme.sizes.bar);
     painter.rect(fill, red.withAlpha(red.m_a * danger));
 
     let cross: Color = theme.palette.get(Slot::MutedText).lerp(theme.palette.get(Slot::Text), danger);
@@ -124,31 +125,26 @@ impl<'f> Ui<'f> {
     fn windowFrame(&mut self, rect: Rect, title: &str, danger: f32) {
         let theme: Theme = *self.theme();
         let band: Rect = Rect::new(rect.x, rect.y, rect.w, theme.sizes.title_band);
-        let size: f32 = theme.fonts.body;
-        let room: f32 = (closeRect(band).x - band.x - theme.spacing.md * 2.0).max(0.0);
-        let shown: String = self.fonts().ellipsize(Face::Sans, size, title, room).into_owned();
-        let height: f32 = self.fonts().lineHeight(Face::Sans, size);
+        let pad: f32 = theme.spacing.md;
+        let room: Rect = Rect::new(band.x + pad, band.y, (closeRect(band).x - band.x - pad * 2.0).max(0.0), band.h);
         let ink: Color = theme.palette.get(Slot::Text);
         let radius: f32 = theme.rounding.panel;
         let corner: f32 = theme.sizes.grip * 2.0;
         let mark: Vec2 = Vec2::new(rect.right(), rect.bottom()) - Vec2::splat(theme.sizes.grip * 0.5);
-
         let painter: &mut Painter = self.painter();
-        painter.roundRect(rect, radius, theme.palette.get(Slot::Panel));
-        painter.rect(band, theme.palette.get(Slot::TitleBar));
-        painter.stroke(Rect::new(band.x, band.y, band.w, theme.sizes.bar), theme.palette.get(Slot::Accent));
-        painter.hline(band.x, band.right(), band.bottom(), theme.sizes.border, theme.palette.get(Slot::Border));
-        painter.text(
-            Vec2::new(band.x + theme.spacing.md, band.center().y - height * 0.5),
-            Face::Sans,
-            size,
-            &shown,
-            ink,
-        );
+        painter.roundRect(rect, radius, theme.palette.get(Slot::Window));
+        painter.roundRect(rect, radius, theme.panelFill());
+
+        super::titleBand(painter, &theme, band, theme.glow());
+
         closeMark(painter, &theme, band, danger);
 
         painter.line(mark - Vec2::new(corner, 0.0), mark - Vec2::new(0.0, corner), theme.sizes.border, ink);
         painter.border(rect, radius, theme.sizes.border, theme.palette.get(Slot::Border));
+
+        super::footShade(painter, &theme, rect, theme.panelFill());
+
+        self.caption(room, title, TextStyle::Heading, Align::Start, ink);
     }
 }
 

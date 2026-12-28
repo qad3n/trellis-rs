@@ -1,14 +1,15 @@
 use super::Look;
 use crate::context::{Exit, Id, Ui};
 use crate::input::{Key, Shortcut};
-use crate::layout::Stack;
+use crate::layout::{Align, Stack};
 use crate::paint::{Layer, Painter};
 use crate::response::{ItemState, Response, Sense};
-use crate::text::Face;
+use crate::text::TextStyle;
 use crate::theme::{Slot, Space, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect, spring};
 
+const SCRIM: f32 = 0.5;
 const CANCEL: &str = "Cancel";
 const CANCEL_TIP: &str = "Close without changes, same as Escape";
 const CLOSE: &str = "Close";
@@ -95,10 +96,9 @@ impl<'f> Ui<'f> {
 
     // the screen dimmed behind a dialog as it lights over the dialog's size
     fn scrim(&mut self, id: Id, rect: Rect) {
-        let theme: Theme = *self.theme();
         let screen: Rect = self.screen();
         let light: f32 = self.opening(id, spring::extent(rect.w, rect.h));
-        let scrim: Color = theme.palette.get(Slot::Window).withAlpha((1.0 - theme.disabled) * light);
+        let scrim: Color = Color::BLACK.withAlpha(SCRIM * light);
         self.painter().rect(screen, scrim);
     }
 
@@ -159,16 +159,19 @@ impl<'f> Ui<'f> {
     fn dialogFrame(&mut self, rect: Rect, title: &str) {
         let theme: Theme = *self.theme();
         let band: Rect = Rect::new(rect.x, rect.y, rect.w, theme.sizes.title_band);
-        let size: f32 = theme.fonts.body;
-        let height: f32 = self.fonts().lineHeight(Face::Sans, size);
-        let radius: f32 = theme.rounding.popup;
+        let (radius, pad): (f32, f32) = (theme.rounding.popup, theme.spacing.md);
+        let window: Color = theme.palette.get(Slot::Window);
+        let edge: Color = theme.palette.get(Slot::PopupBorder);
         let painter: &mut Painter = self.painter();
-        painter.roundRect(rect, radius, theme.palette.get(Slot::Panel));
-        painter.rect(band, theme.palette.get(Slot::TitleBar));
-        painter.stroke(Rect::new(band.x, band.y, band.w, theme.sizes.bar), theme.palette.get(Slot::Accent));
+        painter.roundRect(rect, radius, window);
 
-        let origin: Vec2 = Vec2::new(band.x + theme.spacing.md, band.center().y - height * 0.5);
-        painter.text(origin, Face::Sans, size, title, theme.palette.get(Slot::Text));
-        painter.border(rect, radius, theme.sizes.border, theme.palette.get(Slot::Border));
+        super::titleBand(painter, &theme, band, edge);
+
+        painter.border(rect, radius, theme.sizes.border, edge);
+
+        super::footShade(painter, &theme, rect, window);
+
+        let room: Rect = Rect::new(band.x + pad, band.y, (super::closeRect(band).x - band.x - pad).max(0.0), band.h);
+        self.caption(room, title, TextStyle::Heading, Align::Start, theme.palette.get(Slot::Text));
     }
 }

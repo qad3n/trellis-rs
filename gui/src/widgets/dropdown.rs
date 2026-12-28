@@ -1,18 +1,19 @@
 use super::menu::Row;
 use super::popup::{self, Side};
-use super::{Item, Look, glyph};
+use super::{Item, Look};
 use crate::context::{Id, Ui};
 use crate::input::Key;
-use crate::layout::Size;
-use crate::paint::Painter;
+use crate::layout::{Align, Size};
 use crate::response::{ItemState, Response, Sense};
-use crate::text::Face;
-use crate::theme::{Slot, Theme};
+use crate::text::TextStyle;
+use crate::theme::{Control, Paint, Slot, Theme};
 use trellis_core::Vec2;
-use trellis_core::math::{Color, Rect};
+use trellis_core::math::Rect;
 
 // lists longer than this get a search field at the top of the popup
 const SEARCH_FROM: usize = 10;
+const CARET: &str = "  v";
+const PAD: f32 = 10.0;
 
 // the search text of an open dropdown
 #[derive(Clone, Debug, Default)]
@@ -29,7 +30,7 @@ impl<'f> Ui<'f> {
     pub fn dropdown(&mut self, selected: &mut usize, options: &[&str]) -> Response<'_, 'f> {
         let id: Id = self.makeId("dropdown");
         let theme: Theme = *self.theme();
-        let rect: Rect = self.place(Vec2::new(theme.sizes.field, theme.sizes.control));
+        let rect: Rect = self.place(Vec2::new(theme.sizes.field, theme.sizes.entry));
         let mut state: ItemState = self.interact(id, rect, Sense::click().focusable());
         let mut open: bool = popup::opened(self, id);
         if state.m_clicked {
@@ -59,7 +60,7 @@ impl<'f> Ui<'f> {
 
             ui.state::<Query>(id).0 = query;
 
-            let row: f32 = ui.theme().sizes.control;
+            let row: f32 = ui.theme().sizes.row;
             let height: f32 = (rows.len() as f32 * row).min(ui.theme().sizes.popup);
             ui.size(Size::Fixed(height)).scrollRows(rows.len(), row, |ui, index| {
                 let option: usize = rows[index];
@@ -94,26 +95,20 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, open: bool) {
     let theme: Theme = *ui.theme();
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
-    let fill: Color = super::fill(ui, state, super::Tone::Normal.fills(&theme));
-    let opened: f32 = ui.glide(state.m_id.with(super::lights::ON), open, theme.sizes.icon);
-    let edge: Color = super::edge(ui, state).lerp(theme.palette.get(Slot::Accent), opened);
-    let icon: f32 = theme.sizes.icon;
-    let gap: f32 = theme.spacing.sm;
-    let size: f32 = theme.fonts.body;
-    let room: f32 = (rect.w - gap * 3.0 - icon).max(0.0);
-    let shown: String = ui.fit(Face::Sans, size, text, room);
-    let measured: Vec2 = ui.fonts().measure(Face::Sans, size, &shown);
-    let arrow: Rect = glyph::slot(rect, rect.right() - gap - icon, icon);
+    let control: Control = if open {
+        Control::DropdownOpen
+    } else {
+        Control::Dropdown
+    };
+    let body: Paint = super::chrome(ui, state, control);
+    super::frame(ui.painter(), &theme, rect, body.m_fill, body.m_border);
 
-    let painter: &mut Painter = ui.painter();
-    super::frame(painter, &theme, rect, fill, edge);
+    let shift: f32 = if super::held(state) { 1.0 } else { 0.0 };
+    let left: f32 = rect.x + PAD;
+    let label: Rect = Rect::new(left, rect.y + shift, (rect.right() - left).max(0.0), rect.h);
+    ui.caption(label, &format!("{text}{CARET}"), TextStyle::Compact, Align::Start, theme.palette.get(Slot::Text));
 
-    let origin: Vec2 = Vec2::new(rect.x + gap, rect.center().y - measured.y * 0.5);
-    painter.text(origin, Face::Sans, size, &shown, theme.palette.get(Slot::Text));
-
-    // down turns over to up as it opens
-    let quarters: f32 = 1.0 - opened * 2.0;
-    glyph::turned(painter, arrow.center(), icon, quarters, theme.sizes.border * 2.0, theme.palette.get(Slot::Text));
+    super::focusRing(ui, state);
 }
 
 #[cfg(test)]

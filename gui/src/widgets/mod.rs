@@ -1,9 +1,10 @@
 use crate::context::Ui;
 use crate::headless::Role;
+use crate::layout::{Align, aligned};
 use crate::paint::Painter;
 use crate::response::ItemState;
-use crate::text::Face;
-use crate::theme::{Palette, Shade, Slot, Theme, shade};
+use crate::text::{Face, Fitted, TextStyle};
+use crate::theme::{Chrome, Control, Paint, Slot, Theme};
 pub use badge::Status;
 pub use board::{Board, View as BoardView};
 pub use chart::Scale;
@@ -18,6 +19,7 @@ pub(crate) use nav::Nav;
 pub use number::Number;
 pub use scroll::Scroll;
 pub use selection::Selection;
+pub use shell::{Shell, ShellAction};
 pub(crate) use slider::Slide;
 pub use table::{Cell, Column, Sort, Table};
 pub(crate) use tabs::{Shift, crossRect, keyedTip};
@@ -25,6 +27,7 @@ pub use tabs::{Tab, TabBar};
 pub use toast::Level;
 pub(crate) use toast::{Toast, drawToasts};
 pub use tree::{Place, Reorder, Tree};
+use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 pub(crate) use window::{closeMark, closeRect};
 
@@ -54,6 +57,7 @@ mod progress;
 mod scroll;
 mod section;
 mod selection;
+mod shell;
 mod slider;
 mod table;
 mod tabs;
@@ -73,23 +77,11 @@ pub enum Tone {
 }
 
 impl Tone {
-    // rest, hover and pressed fills for this tone
-    pub fn fills(self, theme: &Theme) -> (Color, Color, Color) {
-        let palette: &Palette = &theme.palette;
+    pub(crate) fn control(self) -> Control {
         match self {
-            Self::Normal => {
-                (palette.get(Slot::Widget), palette.get(Slot::WidgetHover), palette.get(Slot::WidgetPressed))
-            }
-
-            Self::Primary => {
-                let accent: Color = palette.get(Slot::Accent);
-                (accent, palette.get(Slot::AccentHover), shade(accent, Shade::Pressed))
-            }
-
-            Self::Danger => {
-                let danger: Color = palette.get(Slot::Danger);
-                (danger, shade(danger, Shade::Hover), shade(danger, Shade::Pressed))
-            }
+            Self::Normal => Control::Button,
+            Self::Primary => Control::Primary,
+            Self::Danger => Control::Danger,
         }
     }
 }
@@ -108,6 +100,7 @@ pub(crate) enum Look {
     Slide(Slide),
     Dropdown { text: String, open: bool },
     Section { title: String, open: f32 },
+    Header { text: String, trailing: String },
     Badge { text: String, status: Status, press: bool },
     Progress(Option<f32>),
     Image { sprite: Option<trellis_render::Sprite>, fit: Fit },
@@ -161,6 +154,7 @@ pub(crate) fn describe(item: &Item) -> Option<Note> {
         Look::Slide(slide) => Note::new(Role::Slider, "", &slide.m_text, false),
         Look::Dropdown { text, open } => Note::new(Role::Dropdown, "", text, *open),
         Look::Section { title, open } => Note::new(Role::Section, title, "", *open > 0.0),
+        Look::Header { text, trailing } => Note::new(Role::Header, text, trailing, false),
         Look::Badge { text, .. } => Note::new(Role::Badge, text, "", false),
         Look::Progress(amount) => Note::new(Role::Progress, "", &amount.map_or(String::new(), percent), false),
         Look::Image { .. } => Note::new(Role::Image, "", "", false),
@@ -189,13 +183,14 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item) {
         Look::Text(text) => label::paint(ui, item, text),
         Look::Button { text, icon } => button::paint(ui, item, text, icon.as_ref()),
         Look::Link(text) => label::paintLink(ui, item, text),
-        Look::Toggle { text, on } => toggle::paint(ui, item, text, *on),
+        Look::Toggle { text, on } => check::paint(ui, item, text, *on, Choice::Check),
         Look::Check { text, on, mark } => check::paint(ui, item, text, *on, *mark),
         Look::Field(field) => field::paint(ui, item, field),
         Look::Value { text, editing } => number::paint(ui, item, text, *editing),
         Look::Slide(slide) => slider::paint(ui, item, slide),
         Look::Dropdown { text, open } => dropdown::paint(ui, item, text, *open),
         Look::Section { title, open } => section::paint(ui, item, title, *open),
+        Look::Header { text, trailing } => section::paintHeader(ui, item, text, trailing),
         Look::Badge { text, status, press } => badge::paint(ui, item, text, *status, *press),
         Look::Progress(amount) => progress::paint(ui, item, *amount),
         Look::Image { sprite, fit } => image::paint(ui, item, sprite.as_ref(), *fit),
@@ -215,22 +210,44 @@ pub(crate) mod lights {
     pub const ON: &str = "on";
 }
 
-// fill lit from rest to hover and on to pressed while held, each light cut fast when it goes
-pub(crate) fn fill(ui: &mut Ui<'_>, state: &ItemState, fills: (Color, Color, Color)) -> Color {
-    let (rest, hover, pressed): (Color, Color, Color) = fills;
-    let lit: f32 = hovered(ui, state);
-    let held: f32 = ui.light(state.m_id.with(lights::PRESS), state.m_pressed);
-    rest.lerp(hover, lit).lerp(pressed, held)
-}
+// caps sit low in the line box so labels rise a pixel
+const LIFT: f32 = 1.0;
 
-// rest, hover and pressed fills part way from one tone to another, such as off to on
-pub(crate) fn toward(from: Tone, to: Tone, theme: &Theme, share: f32) -> (Color, Color, Color) {
-    let (rest, hover, pressed): (Color, Color, Color) = from.fills(theme);
-    let (lit, lifted, held): (Color, Color, Color) = to.fills(theme);
-    (rest.lerp(lit, share), hover.lerp(lifted, share), pressed.lerp(held, share))
+pub(crate) fn held(state: &ItemState) -> bool { state.m_enabled && state.m_pressed && state.m_hovered }
+
+// the control's box with its hover light, the held state shows at once
+pub(crate) fn chrome(ui: &mut Ui<'_>, state: &ItemState, control: Control) -> Paint {
+    let held: bool = held(state);
+    let lit: bool = state.m_hovered && state.m_enabled && !held;
+    let hover: f32 = ui.light(state.m_id.with(lights::HOVER), lit);
+    ui.theme().chrome(control).paint(hover, held)
 }
 
 impl Ui<'_> {
+    // one line of text in a rect, shrunk or cut when it does not fit
+    pub fn caption(&mut self, rect: Rect, text: &str, style: TextStyle, align: Align, color: Color) {
+        if rect.w <= 0.0 || text.is_empty() {
+            return;
+        }
+
+        let (face, size): (Face, f32) = (style.face(), style.size(&self.theme().fonts));
+        let fitted: Fitted = self.fonts().fitted(face, size, text, rect.size());
+        if fitted.m_text.len() != text.len() {
+            self.m_cut = Some(text.to_string());
+        }
+
+        let left: f32 = rect.x + aligned(align, rect.w, fitted.m_measured.x);
+        let top: f32 = rect.y + (rect.h - fitted.m_measured.y) * 0.5 - LIFT;
+        let at: Vec2 = Vec2::new(left, top);
+        match fitted.m_wrap {
+            Some(width) => {
+                self.m_gui.m_painter.textWrapped(at, face, fitted.m_size, width, &fitted.m_text, color);
+            }
+
+            None => self.m_gui.m_painter.text(at, face, fitted.m_size, &fitted.m_text, color),
+        }
+    }
+
     // the text cut with an ellipsis to the width, a cut text shows in full as the painted widget's tip
     pub fn fit(&mut self, face: Face, size: f32, text: &str, width: f32) -> String {
         let shown: String = self.fonts().ellipsize(face, size, text, width).into_owned();
@@ -244,8 +261,8 @@ impl Ui<'_> {
     pub fn rowFills(&mut self, state: &ItemState, selected: bool) -> [Color; 2] {
         let chosen: f32 = self.light(state.m_id.with(lights::ON), selected);
         let lit: f32 = hovered(self, state);
-        let (hover, selection): (Color, Color) = (self.color(Slot::WidgetHover), self.color(Slot::Selection));
-        [hover.withAlpha(hover.m_a * lit * (1.0 - chosen)), selection.withAlpha(selection.m_a * chosen)]
+        let chrome: Chrome = self.theme().chrome(Control::Item);
+        [chrome.m_hover.m_fill.faded(lit), self.theme().faint().faded(chosen)]
     }
 }
 
@@ -254,10 +271,12 @@ pub(crate) fn hovered(ui: &mut Ui<'_>, state: &ItemState) -> f32 {
     ui.light(state.m_id.with(lights::HOVER), state.m_hovered && state.m_enabled)
 }
 
-// the accent edge fading in when the keyboard put focus here, the plain border otherwise
-pub(crate) fn edge(ui: &mut Ui<'_>, state: &ItemState) -> Color {
+// the accent ring over a control the keyboard focused
+pub(crate) fn focusRing(ui: &mut Ui<'_>, state: &ItemState) {
     let lit: f32 = ring(ui, state);
-    ui.color(Slot::Border).lerp(ui.color(Slot::Accent), lit)
+    let theme: Theme = *ui.theme();
+    let accent: Color = theme.palette.get(Slot::Accent).faded(lit);
+    ui.m_gui.m_painter.border(state.m_rect, theme.rounding.widget, theme.sizes.border, accent);
 }
 
 // the focus ring's light, on while the keyboard put focus here
@@ -271,6 +290,43 @@ pub(crate) fn frame(painter: &mut Painter, theme: &Theme, rect: Rect, fill: Colo
     let radius: f32 = theme.rounding.widget;
     painter.roundRect(rect, radius, fill);
     painter.border(rect, radius, theme.sizes.border, edge);
+}
+
+// a one pixel shade at the foot of a floating box
+pub(crate) fn footShade(painter: &mut Painter, theme: &Theme, rect: Rect, surface: Color) {
+    const SHADE: f32 = 0.7;
+    let line: f32 = theme.sizes.border;
+    let y: f32 = rect.bottom() - line * 2.0;
+    painter.stroke(Rect::new(rect.x + line, y, rect.w - line * 2.0, line), surface.scaled(SHADE));
+}
+
+// the sheet behind menus and dropdowns
+pub(crate) fn sheet(painter: &mut Painter, theme: &Theme, rect: Rect) {
+    let window: Color = theme.palette.get(Slot::Window);
+    painter.roundRect(rect, theme.rounding.popup, window);
+    painter.border(rect, theme.rounding.popup, theme.sizes.border, theme.palette.get(Slot::Border));
+
+    footShade(painter, theme, rect, window);
+}
+
+// the box behind tooltips
+pub(crate) fn tipBox(painter: &mut Painter, theme: &Theme, rect: Rect) {
+    let fill: Color = theme.palette.get(Slot::Widget);
+    painter.roundRect(rect, theme.rounding.popup, fill);
+    painter.border(rect, theme.rounding.popup, theme.sizes.border, theme.palette.get(Slot::WidgetPressed));
+
+    footShade(painter, theme, rect, fill);
+}
+
+// a title band with its accent rule and the shade under it
+pub(crate) fn titleBand(painter: &mut Painter, theme: &Theme, band: Rect, rule: Color) {
+    let fill: Color = theme.sidebarFill();
+    let (border, bar): (f32, f32) = (theme.sizes.border, theme.sizes.bar);
+    let under: Rect = Rect::new(band.x, band.bottom() - bar, band.w, bar);
+
+    painter.rect(band, fill);
+    painter.stroke(under, rule);
+    painter.stroke(Rect::new(band.x, band.bottom(), band.w, border), fill.scaled(0.7));
 }
 
 // the item's rect with text padding taken off both sides

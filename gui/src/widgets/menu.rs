@@ -4,11 +4,11 @@ use super::{Item, Look};
 use crate::context::{Id, Ui};
 use crate::host::PointerButton;
 use crate::input::Button;
-use crate::layout::Stack;
+use crate::layout::{Align, Stack};
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
-use crate::text::{Face, TextStyle};
-use crate::theme::{Slot, Space, Theme};
+use crate::text::TextStyle;
+use crate::theme::{Control, Paint, Slot, Space, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 
@@ -98,8 +98,8 @@ impl<'f> Ui<'f> {
 
     fn topMenu(&mut self, id: Id, text: &str, add: impl FnOnce(&mut Self)) -> Response<'_, 'f> {
         let theme: Theme = *self.theme();
-        let width: f32 = self.measure(TextStyle::Body, text).x + theme.spacing.md * 2.0;
-        let rect: Rect = self.place(Vec2::new(width, theme.sizes.control));
+        let width: f32 = self.measure(TextStyle::Compact, text).x + theme.spacing.md * 2.0;
+        let rect: Rect = self.place(Vec2::new(width, theme.sizes.row));
         let state: ItemState = self.interact(id, rect, Sense::click());
         let mut open: bool = popup::opened(self, id);
         let bar: Option<Id> = self.m_popups.m_bar;
@@ -162,7 +162,7 @@ impl<'f> Ui<'f> {
     pub(crate) fn rowRect(&mut self, text: &str, shortcut: &str, sub: bool) -> Rect {
         let theme: Theme = *self.theme();
         let gap: f32 = theme.spacing.sm;
-        let mut width: f32 = gap * 2.0 + theme.sizes.icon + gap + self.measure(TextStyle::Body, text).x;
+        let mut width: f32 = gap * 2.0 + theme.sizes.icon + gap + self.measure(TextStyle::Compact, text).x;
         if !shortcut.is_empty() {
             width += theme.spacing.xl + self.measure(TextStyle::Small, shortcut).x;
         }
@@ -171,7 +171,7 @@ impl<'f> Ui<'f> {
             width += gap + theme.sizes.icon;
         }
         popup::want(self, width);
-        self.place(Vec2::new(width, theme.sizes.control))
+        self.place(Vec2::new(width, theme.sizes.row))
     }
 }
 
@@ -215,39 +215,36 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, row: &Row) {
     let theme: Theme = *ui.theme();
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
-    let lit: f32 = ui.light(state.m_id.with(super::lights::HOVER), (state.m_hovered && state.m_enabled) || row.m_open);
-    let ticked: f32 = ui.light(state.m_id.with(super::lights::ON), row.m_check == Some(true));
-    let hover: Color = theme.palette.get(Slot::WidgetHover);
-    let gap: f32 = theme.spacing.sm;
-    let body: f32 = theme.fonts.body;
-    let small: f32 = theme.fonts.small;
-    let text: Vec2 = ui.fonts().measure(Face::Sans, body, &row.m_text);
-    let shortcut: Vec2 = ui.fonts().measure(Face::Sans, small, &row.m_shortcut);
     let ink: Color = theme.palette.get(Slot::Text);
-    let thin: f32 = theme.sizes.border * 2.0;
+    let hovered: bool = (state.m_hovered && state.m_enabled) || row.m_open;
+    let lit: f32 = ui.light(state.m_id.with(super::lights::HOVER), hovered);
+    let chosen: f32 = ui.light(state.m_id.with(super::lights::ON), row.m_check == Some(true));
+    let hover: Paint = theme.chrome(Control::Item).paint(lit, false);
+    let mark: Rect = Rect::new(rect.x, rect.y, theme.sizes.bar, rect.h);
 
     let painter: &mut Painter = ui.painter();
-    painter.rect(rect, hover.withAlpha(hover.m_a * lit));
+    painter.rect(rect, theme.faint().faded(chosen));
+
+    super::frame(painter, &theme, rect, hover.m_fill, hover.m_border);
+
+    painter.stroke(mark, theme.palette.get(Slot::Accent).faded(chosen));
 
     if row.m_kind == RowKind::Bar {
-        painter.text(rect.center() - text * 0.5, Face::Sans, body, &row.m_text, ink);
+        ui.caption(rect, &row.m_text, TextStyle::Compact, Align::Center, ink);
         return;
     }
 
-    let icon: Rect = glyph::slot(rect, rect.x + gap, theme.sizes.icon);
-    if ticked > 0.0 {
-        glyph::tick(painter, icon, thin, ink.withAlpha(ink.m_a * ticked));
-    }
-
-    let middle: f32 = rect.center().y;
-    painter.text(Vec2::new(icon.right() + gap, middle - text.y * 0.5), Face::Sans, body, &row.m_text, ink);
+    let gap: f32 = theme.spacing.sm;
+    let left: f32 = rect.x + gap * 2.0;
+    let label: Rect = Rect::new(left, rect.y, rect.right() - gap - left, rect.h);
+    ui.caption(label, &row.m_text, TextStyle::Compact, Align::Start, ink);
     if !row.m_shortcut.is_empty() {
-        let at: Vec2 = Vec2::new(rect.right() - gap - shortcut.x, middle - shortcut.y * 0.5);
-        painter.text(at, Face::Sans, small, &row.m_shortcut, theme.palette.get(Slot::MutedText));
+        ui.caption(label, &row.m_shortcut, TextStyle::Small, Align::End, theme.palette.get(Slot::MutedText));
     }
 
     if row.m_kind == RowKind::Sub {
         let arrow: Rect = glyph::slot(rect, rect.right() - gap - theme.sizes.icon, theme.sizes.icon);
-        glyph::chevron(painter, arrow.center(), theme.sizes.icon, Facing::Right, thin, ink);
+        let painter: &mut Painter = ui.painter();
+        glyph::chevron(painter, arrow.center(), theme.sizes.icon, Facing::Right, theme.sizes.border * 2.0, ink);
     }
 }

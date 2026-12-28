@@ -27,6 +27,35 @@ pub struct WindowSpec {
     pub m_title: String,
     pub m_width: u32,
     pub m_height: u32,
+    // false for an app that draws its own title band
+    pub m_decorated: bool,
+    pub m_resizable: bool,
+    // opens in the middle of the screen where the system allows it
+    pub m_centered: bool,
+    pub m_icon: Option<WindowIcon>,
+}
+
+impl Default for WindowSpec {
+    fn default() -> Self {
+        const SIZE: (u32, u32) = (850, 750);
+        Self {
+            m_title: String::new(),
+            m_width: SIZE.0,
+            m_height: SIZE.1,
+            m_decorated: true,
+            m_resizable: true,
+            m_centered: false,
+            m_icon: None,
+        }
+    }
+}
+
+// straight alpha pixels, four bytes each
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WindowIcon {
+    pub m_pixels: Vec<u8>,
+    pub m_width: u32,
+    pub m_height: u32,
 }
 
 // what the app asks of the host during a call, applied once the call returns
@@ -41,6 +70,8 @@ pub struct Commands {
     pub(crate) m_cursor: Vec<(WindowKey, Cursor)>,
     pub(crate) m_ime: Vec<(WindowKey, Rect)>,
     pub(crate) m_visible: Vec<(WindowKey, bool)>,
+    pub(crate) m_drag: Vec<WindowKey>,
+    pub(crate) m_minimize: Vec<WindowKey>,
     pub(crate) m_exit: bool,
 }
 
@@ -72,6 +103,11 @@ impl Commands {
     // hides or shows a window without closing it
     pub fn setVisible(&mut self, window: WindowKey, visible: bool) { self.m_visible.push((window, visible)); }
 
+    // moves the window with the pointer until the button lets go
+    pub fn drag(&mut self, window: WindowKey) { self.m_drag.push(window); }
+
+    pub fn minimize(&mut self, window: WindowKey) { self.m_minimize.push(window); }
+
     pub fn exit(&mut self) { self.m_exit = true; }
 
     // a key the host keeps for itself, such as the headless window
@@ -95,7 +131,7 @@ pub(crate) fn earliest(current: Option<Instant>, next: Instant) -> Instant {
 mod tests {
     use super::*;
 
-    fn spec() -> WindowSpec { WindowSpec { m_title: String::new(), m_width: 1, m_height: 1 } }
+    fn spec() -> WindowSpec { WindowSpec { m_width: 1, m_height: 1, ..WindowSpec::default() } }
 
     #[test]
     fn everyOpenGetsItsOwnKey() {

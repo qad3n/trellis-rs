@@ -122,7 +122,7 @@ impl<'f> Ui<'f> {
         let width: f32 = self.available().w;
         let size: Size = std::mem::take(&mut self.region().m_next);
         let header: Rect = self.place(Vec2::new(width, theme.sizes.row));
-        self.header(table, header);
+        self.headings(table, header);
 
         self.size(size);
 
@@ -201,10 +201,10 @@ impl<'f> Ui<'f> {
         self.add(state, Look::None)
     }
 
-    fn header(&mut self, table: &mut Table, rect: Rect) {
+    fn headings(&mut self, table: &mut Table, rect: Rect) {
         let theme: Theme = *self.theme();
         let grip: f32 = theme.sizes.grip;
-        let size: f32 = theme.fonts.body;
+        let size: f32 = theme.fonts.compact;
         let painter: &mut Painter = self.painter();
         painter.rect(rect, theme.palette.get(Slot::TitleBar));
         painter.hline(rect.x, rect.right(), rect.bottom(), theme.sizes.border, theme.palette.get(Slot::Border));

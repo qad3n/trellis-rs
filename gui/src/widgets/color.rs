@@ -3,7 +3,7 @@ use super::{Item, Look};
 use crate::context::{Id, Ui};
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
-use crate::theme::{Slot, Theme};
+use crate::theme::{Control, Paint, Slot, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect, inverseLerp};
 
@@ -176,12 +176,11 @@ pub(crate) fn paintSwatch(ui: &mut Ui<'_>, item: &Item, color: Color) {
     let theme: Theme = *ui.theme();
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
-    let edge: Color = super::edge(ui, state);
     let inner: Rect = rect.inset(theme.spacing.xs);
     let half: Rect = Rect::new(inner.center().x, inner.y, inner.w * 0.5, inner.h);
-    let fill: Color = super::fill(ui, state, super::Tone::Normal.fills(&theme));
+    let body: Paint = super::chrome(ui, state, Control::Button);
     let painter: &mut Painter = ui.painter();
-    super::frame(painter, &theme, rect, fill, edge);
+    super::frame(painter, &theme, rect, body.m_fill, body.m_border);
 
     painter.rect(inner, color.withAlpha(1.0));
     painter.rect(half, color);
@@ -191,11 +190,11 @@ pub(crate) fn paintInk(ui: &mut Ui<'_>, item: &Item, color: Color, chosen: bool)
     let theme: Theme = *ui.theme();
     let state: &ItemState = &item.m_state;
     let lit: f32 = ui.light(state.m_id.with(CHOSEN), chosen);
-    let edge: Color = super::edge(ui, state).lerp(ui.color(Slot::Accent), lit);
-    let fill: Color = super::fill(ui, state, super::Tone::Normal.fills(&theme));
+    let edge: Color = theme.palette.get(Slot::Accent).faded(lit);
+    let body: Paint = super::chrome(ui, state, Control::Button);
     let inner: Rect = state.m_rect.inset(theme.spacing.xs);
     let painter: &mut Painter = ui.painter();
-    super::frame(painter, &theme, state.m_rect, fill, edge);
+    super::frame(painter, &theme, state.m_rect, body.m_fill, edge);
 
     painter.rect(inner, color);
 }

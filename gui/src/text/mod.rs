@@ -1,6 +1,7 @@
 use crate::error::GuiError;
 use crate::theme::Fonts;
 pub use edit::{CharFilter, EditResult, Move, TextEdit};
+pub use faces::Faces;
 use std::borrow::Cow;
 use std::path::Path;
 use trellis_core::Vec2;
@@ -8,12 +9,11 @@ use trellis_core::math::Color;
 use trellis_render::{DrawList, Font, Gpu};
 
 mod edit;
+mod faces;
 pub(crate) mod mask;
 mod motion;
 
-const SANS: &[u8] = include_bytes!("../../fonts/Inter.ttf");
-const MONO: &[u8] = include_bytes!("../../fonts/LiberationMono.ttf");
-const ELLIPSIS: &str = "\u{2026}";
+const ELLIPSIS: &str = "...";
 
 // text past the sharp size snaps to coarse steps so a zooming canvas reuses glyphs instead of filling the atlas
 mod sizes {
@@ -22,11 +22,14 @@ mod sizes {
     pub const MAX: f32 = 160.0;
     // a width sized to the text can come back a hair short at a fractional zoom
     pub const SLACK: f32 = 0.5;
+    // text never shrinks below this to fit
+    pub const LEAST: u32 = 9;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Face {
     Sans,
+    Bold,
     Mono,
     // a font added to the set at run time, such as a project's own, by its index there
     Named(u16),
@@ -36,7 +39,12 @@ pub enum Face {
 pub enum TextStyle {
     #[default]
     Body,
+    Strong,
+    Compact,
+    CompactStrong,
     Small,
+    SmallStrong,
+    Popup,
     Heading,
     Mono,
 }
@@ -45,14 +53,17 @@ impl TextStyle {
     pub fn face(self) -> Face {
         match self {
             Self::Mono => Face::Mono,
-            Self::Body | Self::Small | Self::Heading => Face::Sans,
+            Self::Strong | Self::CompactStrong | Self::SmallStrong | Self::Heading => Face::Bold,
+            Self::Body | Self::Compact | Self::Small | Self::Popup => Face::Sans,
         }
     }
 
     pub fn size(self, fonts: &Fonts) -> f32 {
         match self {
-            Self::Body => fonts.body,
-            Self::Small => fonts.small,
+            Self::Body | Self::Strong => fonts.body,
+            Self::Compact | Self::CompactStrong => fonts.compact,
+            Self::Small | Self::SmallStrong => fonts.small,
+            Self::Popup => fonts.popup,
             Self::Heading => fonts.heading,
             Self::Mono => fonts.mono,
         }
@@ -62,6 +73,7 @@ impl TextStyle {
 // the bundled sans and mono fonts and any added by name, sizes in logical pixels rasterized at the window scale
 pub struct FontSet {
     m_sans: Font,
+    m_bold: Font,
     m_mono: Font,
     m_named: Vec<(String, Font)>,
     // names whose file failed so it is not read again every frame
@@ -70,10 +82,13 @@ pub struct FontSet {
 }
 
 impl FontSet {
-    pub fn load(gpu: &mut Gpu) -> Result<Self, GuiError> {
+    pub fn load(gpu: &mut Gpu) -> Result<Self, GuiError> { Self::loadWith(&Faces::system(), gpu) }
+
+    pub fn loadWith(faces: &Faces, gpu: &mut Gpu) -> Result<Self, GuiError> {
         Ok(Self {
-            m_sans: Font::load(SANS, gpu)?,
-            m_mono: Font::load(MONO, gpu)?,
+            m_sans: Font::load(&faces.m_sans, gpu)?,
+            m_bold: Font::load(&faces.m_bold, gpu)?,
+            m_mono: Font::load(&faces.m_mono, gpu)?,
             m_named: Vec::new(),
             m_failed: Vec::new(),
             m_scale: 1.0,
@@ -130,6 +145,7 @@ impl FontSet {
     fn font(&mut self, face: Face) -> &mut Font {
         match face {
             Face::Sans => &mut self.m_sans,
+            Face::Bold => &mut self.m_bold,
             Face::Mono => &mut self.m_mono,
             Face::Named(index) => match self.m_named.get_mut(usize::from(index)) {
                 Some((_, font)) => font,
@@ -164,6 +180,37 @@ impl FontSet {
         let room: f32 = width - self.measure(face, size, ELLIPSIS).x;
         let end: usize = fit(text, room, |prefix| self.measure(face, size, prefix).x);
         Cow::Owned(format!("{}{ELLIPSIS}", &text[..end]))
+    }
+
+    // the text at the largest size that fits a room, wrapped then cut once even the smallest is too big
+    pub fn fitted(&mut self, face: Face, size: f32, text: &str, room: Vec2) -> Fitted {
+        let whole = |size: f32, measured: Vec2| Fitted {
+            m_text: text.to_string(),
+            m_size: size,
+            m_wrap: None,
+            m_measured: measured,
+        };
+        let natural: Vec2 = self.measure(face, size, text);
+        if fits(natural, room) {
+            return whole(size, natural);
+        }
+
+        for smaller in (sizes::LEAST..size as u32).rev() {
+            let measured: Vec2 = self.measure(face, smaller as f32, text);
+            if fits(measured, room) {
+                return whole(smaller as f32, measured);
+            }
+        }
+
+        let least: f32 = sizes::LEAST as f32;
+        let wrapped: Vec2 = self.measureWrapped(face, least, text, room.x);
+        if fits(wrapped, room) {
+            return Fitted { m_wrap: Some(room.x), ..whole(least, wrapped) };
+        }
+
+        let cut: String = self.ellipsize(face, least, text, room.x).into_owned();
+        let measured: Vec2 = self.measure(face, least, &cut);
+        Fitted { m_text: cut, ..whole(least, measured) }
     }
 
     // x of the caret before the byte index in one line
@@ -203,6 +250,8 @@ impl FontSet {
     pub(crate) fn flush(&mut self, gpu: &mut Gpu) -> Result<(), GuiError> {
         self.m_sans.flush(gpu)?;
 
+        self.m_bold.flush(gpu)?;
+
         self.m_mono.flush(gpu)?;
 
         for (_, font) in &mut self.m_named {
@@ -211,6 +260,17 @@ impl FontSet {
         Ok(())
     }
 }
+
+// one line of text as a room lets it show
+#[derive(Clone, Debug, PartialEq)]
+pub struct Fitted {
+    pub m_text: String,
+    pub m_size: f32,
+    pub m_wrap: Option<f32>,
+    pub m_measured: Vec2,
+}
+
+fn fits(size: Vec2, room: Vec2) -> bool { size.x <= room.x + sizes::SLACK && size.y <= room.y + sizes::SLACK }
 
 // whole pixels up to the sharp size, then coarse steps up to the largest size the atlas takes
 fn snap(pixels: f32) -> f32 {

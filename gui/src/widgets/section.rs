@@ -1,12 +1,21 @@
 use super::{Item, Look, glyph};
 use crate::context::{Id, Ui};
+use crate::layout::Align;
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
-use crate::text::Face;
+use crate::text::TextStyle;
 use crate::theme::{Slot, Theme};
 use std::hash::Hash;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
+
+mod layout {
+    pub const HEIGHT: f32 = 20.0;
+    pub const CARET: f32 = 10.0;
+    pub const PAD: f32 = 10.0;
+    // most of a header its trailing note takes
+    pub const TRAILING: f32 = 0.55;
+}
 
 // whether a section was opened or shut by the user, none keeps the default
 #[derive(Clone, Copy, Debug, Default)]
@@ -30,7 +39,7 @@ impl<'f> Ui<'f> {
             let id: Id = ui.makeId("header");
             let theme: Theme = *ui.theme();
             let width: f32 = ui.available().w;
-            let rect: Rect = ui.place(Vec2::new(width, theme.sizes.row));
+            let rect: Rect = ui.place(Vec2::new(width, layout::HEIGHT));
             let state: ItemState = ui.interact(id, rect, Sense::click().focusable());
             let mut shown: bool = ui.kept::<Folded>(id).0.unwrap_or(open);
             if state.m_clicked {
@@ -40,31 +49,85 @@ impl<'f> Ui<'f> {
 
             let amount: f32 = ui.glide(id.with(super::lights::ON), shown, theme.sizes.icon);
 
-            ui.reveal(shown, add);
+            ui.reveal(shown, |ui| ui.sunk(add));
             (state, amount)
         });
         self.add(state, Look::Section { title: title.to_string(), open: amount })
     }
 }
 
+impl<'f> Ui<'f> {
+    // a title over an accent rule that opens a group of rows
+    pub fn header(&mut self, text: &str) -> Response<'_, 'f> { self.headerWith(text, "") }
+
+    // the same with a note at its right end
+    pub fn headerWith(&mut self, text: &str, trailing: &str) -> Response<'_, 'f> {
+        let id: Id = self.makeId(("header", text));
+        let width: f32 = self.available().w;
+        let height: f32 = self.theme().sizes.header;
+        let rect: Rect = self.place(Vec2::new(width, height));
+        let state: ItemState = self.interact(id, rect, Sense::hover());
+        self.add(state, Look::Header { text: text.to_string(), trailing: trailing.to_string() })
+    }
+
+    // small capitals over a part of a group
+    pub fn subHeader(&mut self, text: &str) -> Response<'_, 'f> {
+        self.text(&text.to_uppercase(), TextStyle::CompactStrong, Slot::MutedText)
+    }
+}
+
+pub(crate) fn paintHeader(ui: &mut Ui<'_>, item: &Item, text: &str, trailing: &str) {
+    let theme: Theme = *ui.theme();
+    let rect: Rect = item.m_state.m_rect;
+    let title: Color = theme.palette.get(Slot::HeaderTitle);
+    let note: f32 = ui.measure(TextStyle::Compact, trailing).x.min(rect.w * layout::TRAILING);
+    let past: f32 = if trailing.is_empty() {
+        0.0
+    } else {
+        note + layout::PAD * 2.0
+    };
+    let end: Rect = Rect::new(rect.right() - past, rect.y, (past - layout::PAD).max(0.0), rect.h);
+    if theme.look.tactical_headers {
+        let upper: String = text.to_uppercase();
+        let room: Rect = Rect::new(rect.x, rect.y, rect.w - past, rect.h);
+        let written: f32 = ui.measure(TextStyle::CompactStrong, &upper).x.min(room.w);
+
+        ui.caption(room, &upper, TextStyle::CompactStrong, Align::Start, title);
+
+        let left: f32 = room.x + written + layout::PAD;
+        let rule: Rect = Rect::new(left, room.center().y - 0.5, (room.right() - left).max(0.0), 1.0);
+        ui.painter().stroke(rule, theme.divider());
+    } else {
+        let hovered: bool = item.m_state.m_hovered && item.m_tip.is_some();
+        let painter: &mut Painter = ui.painter();
+        painter.rect(rect, theme.faint());
+        if hovered {
+            painter.rect(rect, theme.whisper());
+        }
+        painter.stroke(Rect::new(rect.x, rect.bottom() - theme.sizes.bar, rect.w, theme.sizes.bar), theme.glow());
+
+        let room: Rect = Rect::new(rect.x + layout::PAD, rect.y, rect.w - layout::PAD - past, rect.h);
+        ui.caption(room, text, TextStyle::Strong, Align::Start, title);
+    }
+    ui.caption(end, trailing, TextStyle::Compact, Align::End, theme.palette.get(Slot::MutedText));
+}
+
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, title: &str, open: f32) {
     let theme: Theme = *ui.theme();
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
-    let container: Color = theme.palette.get(Slot::Container);
-    let fill: Color = super::fill(ui, state, (container, theme.palette.get(Slot::WidgetHover), container));
-    let edge: Color = super::edge(ui, state);
-    let icon: f32 = theme.sizes.icon;
-    let arrow: Rect = glyph::slot(rect, rect.x + theme.spacing.xs, icon);
-    let size: f32 = theme.fonts.body;
-    let height: f32 = ui.fonts().lineHeight(Face::Sans, size);
-    let ink: Color = theme.palette.get(Slot::Text);
-
+    let hover: f32 = super::hovered(ui, state);
+    let lit: f32 = open.max(hover);
+    let (dim, bright): (Color, Color) = (theme.palette.get(Slot::MutedText), theme.palette.get(Slot::Text));
+    let ink: Color = dim.lerp(bright, lit);
+    let caret: Rect = glyph::slot(rect, rect.x + 1.0, layout::CARET);
     let painter: &mut Painter = ui.painter();
-    super::frame(painter, &theme, rect, fill, edge);
+    painter.rect(rect, theme.faint().faded(hover));
 
-    glyph::turned(painter, arrow.center(), icon, open, theme.sizes.border * 2.0, ink);
+    glyph::caret(painter, caret, open, ink);
 
-    let origin: Vec2 = Vec2::new(arrow.right() + theme.spacing.sm, rect.center().y - height * 0.5);
-    painter.text(origin, Face::Sans, size, title, ink);
+    let left: f32 = caret.right() + theme.spacing.snug;
+    ui.caption(Rect::new(left, rect.y, rect.right() - left, rect.h), title, TextStyle::Compact, Align::Start, ink);
+
+    super::focusRing(ui, state);
 }

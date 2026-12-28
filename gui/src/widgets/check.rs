@@ -1,9 +1,10 @@
-use super::{Item, Look, Tone, glyph};
+use super::{Item, Look, glyph};
 use crate::context::{Id, Ui};
+use crate::layout::Align;
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
-use crate::text::{Face, TextStyle};
-use crate::theme::{Slot, Theme};
+use crate::text::TextStyle;
+use crate::theme::{Control, Paint, Slot, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 
@@ -37,11 +38,11 @@ impl<'f> Ui<'f> {
         self.add(state, Look::Check { text: text.to_string(), on: *value == option, mark: Choice::Radio })
     }
 
-    fn choice(&mut self, id: Id, text: &str) -> ItemState {
+    pub(super) fn choice(&mut self, id: Id, text: &str) -> ItemState {
         let theme: Theme = *self.theme();
-        let label: Vec2 = self.measure(TextStyle::Body, text);
-        let width: f32 = theme.sizes.check + theme.spacing.sm + label.x;
-        let rect: Rect = self.place(Vec2::new(width, theme.sizes.control));
+        let label: Vec2 = self.measure(TextStyle::Strong, text);
+        let width: f32 = theme.sizes.check + theme.spacing.sm + label.x + 1.0;
+        let rect: Rect = self.place(Vec2::new(width, theme.sizes.entry));
         self.interact(id, rect, Sense::click().focusable())
     }
 }
@@ -50,38 +51,28 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, on: bool, mark: Ch
     let theme: Theme = *ui.theme();
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
-    let side: f32 = theme.sizes.check;
-    let square: Rect = glyph::slot(rect, rect.x, side);
+    let square: Rect = glyph::slot(rect, rect.x, theme.sizes.check);
     let lit: f32 = ui.light(state.m_id.with(super::lights::ON), on);
-    let fill: Color = super::fill(ui, state, super::toward(Tone::Normal, Tone::Primary, &theme, lit));
-    let edge: Color = super::edge(ui, state);
-    let size: f32 = theme.fonts.body;
-    let left: f32 = square.right() + theme.spacing.sm;
-    let shown: String = ui.fit(Face::Sans, size, text, rect.right() - left);
-    let label: Vec2 = ui.fonts().measure(Face::Sans, size, &shown);
-    let origin: Vec2 = Vec2::new(left, rect.center().y - label.y * 0.5);
-    let ink: Color = theme.palette.get(Slot::Text);
-    let stroke: f32 = theme.sizes.border * 2.0;
-
+    let hover: f32 = super::hovered(ui, state);
+    let off: Paint = theme.chrome(Control::CheckOff).paint(hover, false);
+    let body: Paint = off.lerp(theme.chrome(Control::CheckOn).paint(hover, false), lit);
     let painter: &mut Painter = ui.painter();
     match mark {
-        Choice::Check => {
-            super::frame(painter, &theme, square, fill, edge);
-
-            if lit > 0.0 {
-                glyph::tick(painter, square, stroke, ink.withAlpha(ink.m_a * lit));
-            }
-        }
+        Choice::Check => super::frame(painter, &theme, square, body.m_fill, body.m_border),
 
         Choice::Radio => {
-            let radius: f32 = side * 0.5;
-            painter.disc(square.center(), radius, fill);
-            painter.ring(square.center(), radius, theme.sizes.border, edge);
-            if lit > 0.0 {
-                let pip: f32 = 0.4;
-                painter.disc(square.center(), radius * pip * lit, ink);
-            }
+            painter.disc(square.center(), square.w * 0.5, body.m_fill);
+            painter.ring(square.center(), square.w * 0.5, theme.sizes.border, body.m_border);
         }
     }
-    painter.text(origin, Face::Sans, size, &shown, ink);
+
+    let over: bool = state.m_hovered && state.m_enabled;
+    let ink: Color = theme.palette.get(if over { Slot::HoverText } else { Slot::Text });
+    let left: f32 = square.right() + theme.spacing.sm;
+    let label: Rect = Rect::new(left, rect.y, rect.right() - left, rect.h);
+    ui.caption(label, text, TextStyle::Strong, Align::Start, ink);
+
+    let lit: f32 = super::ring(ui, state);
+    let accent: Color = theme.palette.get(Slot::Accent).faded(lit);
+    ui.painter().border(square.inset(-theme.sizes.bar), 0.0, theme.sizes.border, accent);
 }

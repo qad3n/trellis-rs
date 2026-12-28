@@ -172,6 +172,10 @@ impl Headless {
 
         commands.m_visible.clear();
 
+        commands.m_drag.clear();
+
+        commands.m_minimize.clear();
+
         commands.m_exit = false;
     }
 

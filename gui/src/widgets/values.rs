@@ -2,13 +2,16 @@ use super::number::Number;
 use super::{Item, Look, lights};
 use crate::context::{Id, Ui};
 use crate::input::Key;
-use crate::paint::Painter;
+use crate::layout::Align;
 use crate::response::{ItemState, Response, Sense};
-use crate::text::{Face, TextStyle};
-use crate::theme::{Slot, Theme};
+use crate::text::TextStyle;
+use crate::theme::{Control, Slot, Theme};
 use std::ops::RangeInclusive;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
+
+// room between the parts of a segmented choice
+const GAP: f32 = 12.0;
 
 // the options of a segmented choice and which one is picked
 #[derive(Clone, Debug)]
@@ -23,13 +26,18 @@ impl Segments {
     // each part's rect in the widget, parts keep their share of the measured width when the widget narrows
     fn parts(&self, rect: Rect) -> Vec<Rect> {
         let total: f32 = self.m_widths.iter().sum();
-        let scale: f32 = if total > 0.0 { rect.w / total } else { 0.0 };
+        let gaps: f32 = GAP * self.m_widths.len().saturating_sub(1) as f32;
+        let scale: f32 = if total > 0.0 {
+            (rect.w - gaps).max(0.0) / total
+        } else {
+            0.0
+        };
         let mut left: f32 = rect.x;
         self.m_widths
             .iter()
             .map(|width| {
                 let part: Rect = Rect::new(left, rect.y, width * scale, rect.h);
-                left += part.w;
+                left += part.w + GAP;
                 part
             })
             .collect()
@@ -81,9 +89,12 @@ impl<'f> Ui<'f> {
         let id: Id = self.makeId("segmented");
         let theme: Theme = *self.theme();
         let pad: f32 = theme.spacing.md;
-        let widths: Vec<f32> =
-            options.iter().map(|option| self.measure(TextStyle::Body, option).x + pad * 2.0).collect();
-        let total: f32 = widths.iter().sum();
+        let widths: Vec<f32> = options
+            .iter()
+            .map(|option| self.measure(TextStyle::CompactStrong, &option.to_uppercase()).x + pad * 2.0)
+            .collect();
+        let gaps: f32 = GAP * widths.len().saturating_sub(1) as f32;
+        let total: f32 = widths.iter().sum::<f32>() + gaps;
         let rect: Rect = self.place(Vec2::new(total, theme.sizes.control));
         let mut state: ItemState = self.interact(id, rect, Sense::click().focusable());
         let mut segments: Segments = Segments {
@@ -137,32 +148,32 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, segments: &Segments) {
     let rect: Rect = state.m_rect;
     let radius: f32 = theme.rounding.widget;
     let parts: Vec<Rect> = segments.parts(rect);
-    let edge: Color = super::edge(ui, state);
-    let base: Color = ui.color(Slot::Widget);
-    ui.painter().roundRect(rect, radius, base);
+    for (i, (part, option)) in parts.iter().zip(&segments.m_options).enumerate() {
+        let chosen: bool = i == segments.m_chosen;
+        let over: bool = segments.m_over == Some(i) && state.m_enabled;
+        let held: bool = over && state.m_pressed;
+        let lit: f32 = ui.light(state.m_id.with((lights::HOVER, i)), over && !held);
+        let control: Control = if chosen {
+            Control::ActiveSub
+        } else {
+            Control::SubTab
+        };
+        let fill: Color = theme.chrome(control).paint(lit, held).m_fill;
+        ui.painter().roundRect(*part, radius, fill);
 
-    for (i, part) in parts.iter().enumerate() {
-        let lit: f32 = ui.light(state.m_id.with((lights::HOVER, i)), segments.m_over == Some(i) && state.m_enabled);
-        let hover: Color = ui.color(Slot::WidgetHover);
-        ui.painter().roundRect(*part, radius, hover.withAlpha(hover.m_a * lit));
+        let (style, slot): (TextStyle, Slot) = if chosen {
+            (TextStyle::CompactStrong, Slot::Text)
+        } else {
+            (TextStyle::Compact, Slot::MutedText)
+        };
+        ui.caption(*part, &option.to_uppercase(), style, Align::Center, theme.palette.get(slot));
     }
 
     if let Some(chosen) = parts.get(segments.m_chosen) {
-        let marker: Rect = ui.marker(state.m_id.with(lights::ON), *chosen, false);
-        let selection: Color = ui.color(Slot::Selection);
-        ui.painter().roundRect(marker, radius, selection);
+        let bar: Rect = Rect::new(chosen.x, chosen.bottom() - theme.sizes.bar, chosen.w, theme.sizes.bar);
+        ui.accent(state.m_id.with(lights::ON), rect.pos(), bar, true);
     }
-
-    let size: f32 = theme.fonts.body;
-    let ink: Color = ui.color(Slot::Text);
-    for (part, option) in parts.iter().zip(&segments.m_options) {
-        let shown: String = ui.fit(Face::Sans, size, option, (part.w - theme.spacing.sm * 2.0).max(0.0));
-        let measured: Vec2 = ui.fonts().measure(Face::Sans, size, &shown);
-        let painter: &mut Painter = ui.painter();
-        painter.text(part.center() - measured * 0.5, Face::Sans, size, &shown, ink);
-    }
-
-    ui.painter().border(rect, radius, theme.sizes.border, edge);
+    super::focusRing(ui, state);
 }
 
 #[cfg(test)]
@@ -181,7 +192,7 @@ mod tests {
         let segments: Segments =
             Segments { m_options: Vec::new(), m_widths: vec![10.0, 30.0], m_chosen: 0, m_over: None };
         let parts: Vec<Rect> = segments.parts(Rect::new(0.0, 0.0, 20.0, 8.0));
-        assert_eq!(parts[1], Rect::new(5.0, 0.0, 15.0, 8.0));
-        assert_eq!(segments.at(Rect::new(0.0, 0.0, 20.0, 8.0), Vec2::new(6.0, 1.0)), Some(1));
+        assert_eq!(parts[1], Rect::new(14.0, 0.0, 6.0, 8.0));
+        assert_eq!(segments.at(Rect::new(0.0, 0.0, 20.0, 8.0), Vec2::new(15.0, 1.0)), Some(1));
     }
 }

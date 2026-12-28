@@ -191,8 +191,8 @@ impl<'f> Ui<'f> {
 }
 
 fn backdrop(painter: &mut Painter, theme: &Theme, rect: Rect) {
-    painter.roundRect(rect, theme.rounding.widget, theme.palette.get(Slot::Container));
-    painter.border(rect, theme.rounding.widget, theme.sizes.border, theme.palette.get(Slot::Border));
+    painter.roundRect(rect, theme.rounding.widget, theme.blockFill());
+    painter.border(rect, theme.rounding.widget, theme.sizes.border, theme.palette.get(Slot::ContainerBorder));
 }
 
 fn reading(name: &str, value: &str) -> String {

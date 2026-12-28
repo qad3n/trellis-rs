@@ -6,8 +6,8 @@ use crate::host::PointerButton;
 use crate::input::Key;
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
-use crate::text::{Face, TextStyle};
-use crate::theme::{Slot, Theme};
+use crate::text::TextStyle;
+use crate::theme::{Control, Slot, Theme};
 use std::borrow::Cow;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
@@ -261,7 +261,7 @@ impl<'f> Ui<'f> {
 
     pub(crate) fn tabWidth(&mut self, tab: &Tab<'_>) -> f32 {
         let theme: Theme = *self.theme();
-        let mut width: f32 = self.measure(TextStyle::Body, tab.m_label).x + theme.spacing.md * 2.0;
+        let mut width: f32 = self.measure(TextStyle::CompactStrong, tab.m_label).x + theme.spacing.md * 2.0;
         if tab.m_icon.is_some() {
             width += theme.sizes.icon + theme.spacing.sm;
         }
@@ -276,22 +276,23 @@ impl<'f> Ui<'f> {
         width
     }
 
-    // the accent band over the selected tab, gliding when the selection moves and riding with the strip
+    // the accent band under the selected tab, gliding when the selection moves and riding with the strip
     pub(crate) fn tabMarker(&mut self, id: Id, strip: Vec2, cell: Rect) {
         let theme: Theme = *self.theme();
-        let target: Rect = Rect::new(cell.x, cell.y, cell.w, theme.sizes.bar);
-        let band: Rect = self.anchored(id.with("marker"), strip, target, false);
-        let painter: &mut Painter = self.painter();
-        painter.pushUnsnapped();
-        painter.stroke(band, theme.palette.get(Slot::Accent));
-        painter.popUnsnapped();
+        let target: Rect = Rect::new(cell.x, cell.bottom() - theme.sizes.bar, cell.w, theme.sizes.bar);
+        self.accent(id.with("marker"), strip, target, true);
     }
 
     pub(crate) fn paintTab(&mut self, state: &ItemState, tab: &Tab<'_>, selected: bool, close: Option<&ItemState>) {
         let theme: Theme = *self.theme();
         let cell: Rect = state.m_rect;
-        let size: f32 = theme.fonts.body;
-        let label: Vec2 = self.measure(TextStyle::Body, tab.m_label);
+        let style: TextStyle = if selected {
+            TextStyle::CompactStrong
+        } else {
+            TextStyle::Compact
+        };
+        let size: f32 = theme.fonts.compact;
+        let label: Vec2 = self.measure(style, tab.m_label);
         let chosen: f32 = self.light(state.m_id.with(super::lights::ON), selected);
         let lit: f32 = super::hovered(self, state);
         let ink: Color = theme.palette.get(Slot::MutedText).lerp(theme.palette.get(Slot::Text), chosen);
@@ -300,19 +301,22 @@ impl<'f> Ui<'f> {
         let left: f32 = icon.map_or(cell.x + theme.spacing.md, |(_, slot)| slot.right() + theme.spacing.sm);
         let shown: f32 = chosen.max(lit);
         let danger: f32 = close.map_or(0.0, |close| self.light(close.m_id.with(super::lights::HOVER), close.m_hovered));
-        let hover: Color = theme.palette.get(Slot::WidgetHover);
-        let panel: Color = theme.palette.get(Slot::Panel);
         let accent: Color = theme.palette.get(Slot::Accent);
         let ring: f32 = super::ring(self, state);
+        let control: Control = if selected {
+            Control::ActiveSub
+        } else {
+            Control::SubTab
+        };
+        let fill: Color = theme.chrome(control).paint(lit, super::held(state)).m_fill;
 
         let painter: &mut Painter = self.painter();
-        painter.rect(cell, hover.withAlpha(hover.m_a * lit * (1.0 - chosen)));
-        painter.rect(cell, panel.withAlpha(panel.m_a * chosen));
+        painter.rect(cell, fill);
         painter.border(cell, 0.0, theme.sizes.border, accent.withAlpha(accent.m_a * ring));
         if let Some((sprite, slot)) = icon {
             painter.sprite(sprite, slot, Color::WHITE);
         }
-        painter.text(Vec2::new(left, cell.center().y - label.y * 0.5), Face::Sans, size, tab.m_label, ink);
+        painter.text(Vec2::new(left, cell.center().y - label.y * 0.5 - 1.0), style.face(), size, tab.m_label, ink);
         if tab.m_dirty {
             let center: Vec2 = Vec2::new(left + label.x + theme.spacing.sm + theme.sizes.dot * 0.5, cell.center().y);
             painter.disc(center, theme.sizes.dot * 0.5, ink);

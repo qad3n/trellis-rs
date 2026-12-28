@@ -979,6 +979,7 @@ impl App for Gallery {
             m_title: "Widget gallery".to_string(),
             m_width: layout::WINDOW_WIDTH,
             m_height: layout::WINDOW_HEIGHT,
+            ..WindowSpec::default()
         };
         commands.open(spec);
 

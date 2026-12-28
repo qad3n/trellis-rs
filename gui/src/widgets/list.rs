@@ -489,7 +489,7 @@ pub(crate) fn paintRow(
     let rect: Rect = state.m_rect;
     let padded: Rect = super::padded(&theme, rect);
     let inner: Rect = Rect::new(padded.x + lead, padded.y, (padded.w - lead - trail).max(0.0), padded.h);
-    let size: f32 = theme.fonts.body;
+    let size: f32 = theme.fonts.compact;
     let shown: String = ui.fonts().ellipsize(Face::Sans, size, text, inner.w).into_owned();
     let height: f32 = ui.fonts().lineHeight(Face::Sans, size);
     let fills: [Color; 2] = ui.rowFills(state, selected);

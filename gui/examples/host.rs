@@ -5,7 +5,7 @@ use trellis_gui::GuiError;
 use trellis_gui::host::{self, App, Commands, Frame, WindowKey, WindowSpec};
 use trellis_render::{Font, Gpu};
 
-const FONT: &[u8] = include_bytes!("../fonts/Inter.ttf");
+const FONT: &[u8] = include_bytes!("../fonts/DejaVuSans.ttf");
 const TITLES: [&str; 2] = ["Host demo one", "Host demo two"];
 const PULSE: Duration = Duration::from_millis(500);
 
@@ -66,6 +66,7 @@ impl App for Demo {
                 m_title: title.to_string(),
                 m_width: layout::WINDOW_WIDTH,
                 m_height: layout::WINDOW_HEIGHT,
+                ..WindowSpec::default()
             };
             self.m_windows.push(commands.open(spec));
         }

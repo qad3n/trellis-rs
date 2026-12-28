@@ -1,11 +1,11 @@
 use super::image::{Fit, fitRect};
-use super::{Item, Look, glyph};
+use super::{Item, Look, Tone, glyph};
 use crate::context::{Id, Ui};
-use crate::paint::Painter;
+use crate::layout::{Align, Axis};
 use crate::pictures::Source;
 use crate::response::{ItemState, Response, Sense};
-use crate::text::{Face, TextStyle};
-use crate::theme::{Slot, Theme};
+use crate::text::TextStyle;
+use crate::theme::{Paint, Slot, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 use trellis_render::Sprite;
@@ -25,6 +25,11 @@ impl<'f> Ui<'f> {
         let theme: Theme = *self.theme();
         let width: f32 = content(self, text, icon.is_some()) + inset(&theme, text) * 2.0;
         let rect: Rect = self.place(Vec2::new(width, theme.sizes.control));
+        // a button sits a little further from the next row
+        if self.region().axis() == Axis::Vertical {
+            self.region().advance(theme.spacing.sm - theme.spacing.snug);
+        }
+
         let state: ItemState = self.interact(id, rect, Sense::click().focusable());
         self.add(state, Look::Button { text: text.to_string(), icon })
     }
@@ -45,7 +50,7 @@ fn content(ui: &mut Ui<'_>, text: &str, icon: bool) -> f32 {
     let written: f32 = if text.is_empty() {
         0.0
     } else {
-        ui.measure(TextStyle::Body, text).x
+        ui.measure(TextStyle::Strong, text).x
     };
     if !icon {
         return written;
@@ -60,38 +65,59 @@ fn content(ui: &mut Ui<'_>, text: &str, icon: bool) -> f32 {
 }
 
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, icon: Option<&Sprite>) {
+    const PRESS_TINT: f32 = 0.25;
     let theme: Theme = *ui.theme();
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
-    let fill: Color = super::fill(ui, state, item.m_tone.fills(&theme));
-    let edge: Color = super::edge(ui, state);
+    let held: bool = super::held(state);
+    let body: Paint = super::chrome(ui, state, item.m_tone.control());
+    let pressed: f32 = ui.light(state.m_id.with(super::lights::PRESS), held);
+    let (style, ink): (TextStyle, Color) = match item.m_tone {
+        Tone::Normal => (TextStyle::Body, theme.palette.get(Slot::Text)),
+        Tone::Primary => (TextStyle::Strong, theme.onAccent()),
+        Tone::Danger => (TextStyle::Strong, theme.palette.get(Slot::Text)),
+    };
+
     let radius: f32 = theme.rounding.widget;
 
-    let size: f32 = theme.fonts.body;
-    let side: f32 = if icon.is_some() {
-        theme.sizes.icon
-    } else {
-        0.0
-    };
-    let gap: f32 = if icon.is_some() && !text.is_empty() {
-        theme.spacing.sm
-    } else {
-        0.0
-    };
-    let room: f32 = (rect.w - inset(&theme, text) * 2.0 - side - gap).max(0.0);
-    let shown: String = ui.fit(Face::Sans, size, text, room);
-    let measured: Vec2 = ui.fonts().measure(Face::Sans, size, &shown);
-    // icon and text centre together so a narrowed button keeps them as one group
-    let left: f32 = rect.center().x - (side + gap + measured.x) * 0.5;
+    super::frame(ui.painter(), &theme, rect, body.m_fill, body.m_border);
 
-    let painter: &mut Painter = ui.painter();
-    painter.roundRect(rect, radius, fill);
-    painter.border(rect, radius, theme.sizes.border, edge);
-    if let Some(sprite) = icon {
-        let slot: Rect = glyph::slot(rect, left, side);
-        painter.sprite(sprite, fitRect(sprite.m_size, slot, Fit::Pixel), Color::WHITE);
+    // held text moves down a pixel
+    let shift: f32 = if held { 1.0 } else { 0.0 };
+    let label: Rect = Rect::new(rect.x, rect.y + shift, rect.w, rect.h);
+    match icon {
+        Some(sprite) => paintIcon(ui, label, text, sprite, style, ink),
+        None => {
+            let side: f32 = theme.spacing.xs;
+            let room: Rect = Rect::new(label.x + side, label.y, label.w - side * 2.0, label.h);
+            ui.caption(room, text, style, Align::Center, ink);
+        }
     }
 
-    let origin: Vec2 = Vec2::new(left + side + gap, rect.center().y - measured.y * 0.5);
-    painter.text(origin, Face::Sans, size, &shown, theme.palette.get(Slot::Text));
+    ui.painter().roundRect(rect, radius, Color::BLACK.withAlpha(PRESS_TINT * pressed));
+
+    super::focusRing(ui, state);
+}
+
+// icon and text centre together
+fn paintIcon(ui: &mut Ui<'_>, rect: Rect, text: &str, sprite: &Sprite, style: TextStyle, ink: Color) {
+    let theme: Theme = *ui.theme();
+    let side: f32 = theme.sizes.icon;
+    let gap: f32 = if text.is_empty() {
+        0.0
+    } else {
+        theme.spacing.sm
+    };
+    let written: f32 = if text.is_empty() {
+        0.0
+    } else {
+        ui.measure(style, text).x
+    };
+    let left: f32 = (rect.center().x - (side + gap + written) * 0.5).max(rect.x);
+    let slot: Rect = glyph::slot(rect, left, side);
+    ui.painter().sprite(sprite, fitRect(sprite.m_size, slot, Fit::Pixel), Color::WHITE);
+
+    let start: f32 = left + side + gap;
+    let room: Rect = Rect::new(start, rect.y, (rect.right() - start).max(0.0), rect.h);
+    ui.caption(room, text, style, Align::Start, ink);
 }

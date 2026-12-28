@@ -204,7 +204,7 @@ impl<'f> Ui<'f> {
     ) {
         let theme: Theme = *self.theme();
         let rect: Rect = state.m_rect;
-        let size: f32 = theme.fonts.body;
+        let size: f32 = theme.fonts.compact;
         let height: f32 = self.fonts().lineHeight(Face::Sans, size);
         let left: f32 = arrow.right() + theme.spacing.xs;
         let shown: String = self.fonts().ellipsize(Face::Sans, size, label, rect.right() - left).into_owned();

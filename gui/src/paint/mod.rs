@@ -235,7 +235,7 @@ impl Painter {
 
     // a hairline, separator or accent bar as a band of whole device pixels across its short side
     pub fn stroke(&mut self, rect: Rect, color: Color) {
-        if rect.w <= 0.0 && rect.h <= 0.0 {
+        if rect.w <= 0.0 || rect.h <= 0.0 || color.m_a <= 0.0 {
             return;
         }
 
@@ -324,6 +324,21 @@ impl Painter {
         let error: f32 = ARC_ERROR / self.m_scale.max(f32::EPSILON);
         let points: Vec<Vec2> = arcPoints(center, radius, start, sweep, error);
         self.polyline(&points, thickness, color, false);
+    }
+
+    // a solid triangle, drawn as a stroke as wide as its middle is deep
+    pub fn triangle(&mut self, corners: [Vec2; 3], color: Color) {
+        let [first, second, third]: [Vec2; 3] = corners;
+        let sides: [f32; 3] = [(second - third).length(), (third - first).length(), (first - second).length()];
+        let around: f32 = sides.iter().sum();
+        if around <= 0.0 {
+            return;
+        }
+
+        let center: Vec2 = (first * sides[0] + second * sides[1] + third * sides[2]) / around;
+        let depth: f32 = (second - first).perp_dot(third - first).abs() / around;
+        let middle: [Vec2; 3] = corners.map(|corner| center.lerp(corner, 0.5));
+        self.polyline(&middle, depth, color, true);
     }
 
     // a rect whose corner colours blend across it, corners clockwise from the top left

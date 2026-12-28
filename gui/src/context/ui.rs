@@ -25,6 +25,9 @@ use trellis_render::{Gpu, PixelCanvas, Sprite};
 
 const ROOT_KEY: &str = "root";
 const TIP_KEY: &str = "tooltip";
+const TIP_PAD: (f32, f32) = (10.0, 6.0);
+// room between a tip and the screen edge or pointer
+const TIP_MARGIN: f32 = 4.0;
 
 // frame pacing for motion that never ends, so a looping widget never redraws at the display rate
 mod pace {
@@ -80,7 +83,7 @@ impl<'f> Ui<'f> {
         let screen: Rect = gui.m_screen;
         let id: Id = Id::new(ROOT_KEY);
         let memory: Memory = *gui.m_storage.get::<Memory>(id);
-        let gap: f32 = gui.m_theme.spacing.sm;
+        let gap: f32 = gui.m_theme.spacing.snug;
         Self {
             m_gui: gui,
             m_commands: commands,
@@ -547,8 +550,7 @@ impl<'f> Ui<'f> {
                 let size: Vec2 = content + Vec2::splat(padding * 2.0);
                 ui.m_gui.m_painter.fillMark(mark, |painter| {
                     let back: Rect = Rect::fromPosSize(rect.pos(), size);
-                    painter.roundRect(back, theme.rounding.popup, theme.palette.get(Slot::Container));
-                    painter.border(back, theme.rounding.popup, theme.sizes.border, theme.palette.get(Slot::Border));
+                    widgets::tipBox(painter, &theme, back);
                 });
                 size
             })
@@ -584,11 +586,9 @@ impl<'f> Ui<'f> {
         let panel: Rect = Rect::new(x, at.y, width, height);
 
         let previous: Layer = self.painter().setLayer(Layer::Tooltips);
-        let (back, edge, ink): (Color, Color, Color) =
-            (self.color(Slot::Container), self.color(Slot::Border), self.color(Slot::Text));
+        let ink: Color = self.color(Slot::Text);
         let painter: &mut Painter = self.painter();
-        painter.roundRect(panel, theme.rounding.popup, back);
-        painter.border(panel, theme.rounding.popup, theme.sizes.border, edge);
+        widgets::tipBox(painter, &theme, panel);
 
         let mut y: f32 = panel.y + pad;
         for (line, size) in lines.iter().zip(&sizes) {
@@ -642,25 +642,22 @@ impl<'f> Ui<'f> {
         };
 
         let theme: Theme = self.m_gui.m_theme;
-        let padding: f32 = theme.spacing.sm;
+        let pad: Vec2 = Vec2::new(TIP_PAD.0, TIP_PAD.1);
         let style: TextStyle = TextStyle::Small;
         let size: f32 = style.size(&theme.fonts);
-        let wrap: f32 = theme.sizes.tip_width - padding * 2.0;
+        let wrap: f32 = theme.sizes.tip_width;
         let measured: Vec2 = self.m_gui.m_fonts.borrow_mut().measureWrapped(style.face(), size, &text, wrap);
-        let bounds: Vec2 = measured + Vec2::splat(padding * 2.0);
+        let bounds: Vec2 = measured + pad * 2.0;
         let rect: Rect = tipRect(anchor, self.m_gui.m_input.pointer(), bounds, self.m_gui.m_screen, theme.spacing.lg);
 
-        // a tip opens from the side of its anchor and fades over its size once the pointer leaves
-        let up: bool = rect.bottom() <= anchor.y;
         let previous: Layer = self.m_gui.m_painter.setLayer(layer);
         let id: Id = Id::new((TIP_KEY, text.as_str()));
-        self.surface(id, Exit::Release, |ui| {
-            ui.sheetScope(id, rect, Some(up), |ui| {
+        self.surface(id, Exit::Cut, |ui| {
+            ui.sheetScope(id, rect, None, |ui| {
                 let painter: &mut Painter = &mut ui.m_gui.m_painter;
-                painter.roundRect(rect, theme.rounding.popup, theme.palette.get(Slot::Container));
-                painter.border(rect, theme.rounding.popup, theme.sizes.border, theme.palette.get(Slot::Border));
+                widgets::tipBox(painter, &theme, rect);
 
-                let origin: Vec2 = rect.pos() + Vec2::splat(padding);
+                let origin: Vec2 = rect.pos() + pad;
                 painter.textWrapped(origin, style.face(), size, wrap, &text, theme.palette.get(Slot::Text));
             });
         });
@@ -748,16 +745,18 @@ impl<'f> Ui<'f> {
     }
 }
 
-// below the pointer when it fits, otherwise above the widget, always kept on screen
+// right of and below the pointer, or on its other side where that leaves the screen
 fn tipRect(anchor: Rect, pointer: Option<Vec2>, size: Vec2, screen: Rect, offset: f32) -> Rect {
-    let at: Vec2 = pointer.unwrap_or(Vec2::new(anchor.x, anchor.bottom())) + Vec2::new(0.0, offset);
-    let x: f32 = at.x.min(screen.right() - size.x).max(screen.x);
-    let below: bool = at.y + size.y <= screen.bottom();
-    let y: f32 = if below {
-        at.y
-    } else {
-        (anchor.y - size.y).max(screen.y)
+    let at: Vec2 = pointer.unwrap_or(Vec2::new(anchor.x, anchor.bottom()));
+    let side = |at: f32, size: f32, low: f32, high: f32| {
+        if at + offset + size <= high - TIP_MARGIN {
+            return at + offset;
+        }
+
+        (at - size - TIP_MARGIN).max(low + TIP_MARGIN)
     };
+    let x: f32 = side(at.x, size.x, screen.x, screen.right());
+    let y: f32 = side(at.y, size.y, screen.y, screen.bottom());
     Rect::fromPosSize(Vec2::new(x, y), size)
 }
 
@@ -769,17 +768,17 @@ mod tests {
     const OFFSET: f32 = 10.0;
 
     #[test]
-    fn tipsSitBelowThePointerAndStayOnScreen() {
+    fn tipsSitPastThePointerOrOnItsOtherSide() {
         let anchor: Rect = Rect::new(10.0, 10.0, 20.0, 10.0);
         let size: Vec2 = Vec2::new(30.0, 20.0);
         let below: Rect = tipRect(anchor, Some(Vec2::new(15.0, 15.0)), size, SCREEN, OFFSET);
-        assert_eq!(below.pos(), Vec2::new(15.0, 25.0));
+        assert_eq!(below.pos(), Vec2::new(25.0, 25.0));
 
         let edge: Rect = tipRect(anchor, Some(Vec2::new(95.0, 15.0)), size, SCREEN, OFFSET);
-        assert_eq!(edge.x, 70.0);
+        assert_eq!(edge.x, 61.0);
 
         let low: Rect = Rect::new(10.0, 80.0, 20.0, 10.0);
         let above: Rect = tipRect(low, Some(Vec2::new(15.0, 85.0)), size, SCREEN, OFFSET);
-        assert_eq!(above.y, 60.0);
+        assert_eq!(above.y, 61.0);
     }
 }

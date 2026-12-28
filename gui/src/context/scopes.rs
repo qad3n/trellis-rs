@@ -249,8 +249,7 @@ impl Ui<'_> {
 
     // a stack of fields whose labels share one column as wide as the widest label
     pub fn form<R>(&mut self, add: impl FnOnce(&mut Self) -> R) -> R {
-        // fields sit further apart than the lines inside one so each reads as its own group
-        self.stack(Stack::vertical().withGap(Space::Md), |ui| {
+        self.stack(Stack::vertical(), |ui| {
             ui.region().m_form = true;
             add(ui)
         })
@@ -267,7 +266,7 @@ impl Ui<'_> {
     fn fieldRow<R>(&mut self, label: &str, tip: Option<&str>, add: impl FnOnce(&mut Self) -> R) -> R {
         self.flushItem();
 
-        let own: f32 = self.measure(TextStyle::Body, label).x;
+        let own: f32 = self.measure(TextStyle::Strong, label).x;
         let column: f32 = match self.m_regions.iter_mut().rev().find(|region| region.m_form) {
             Some(form) => {
                 form.m_label = form.m_label.max(own);
@@ -278,13 +277,13 @@ impl Ui<'_> {
         };
 
         let height: f32 = self.theme().sizes.row;
-        let line: f32 = self.theme().sizes.control;
+        let line: f32 = self.theme().sizes.entry;
         let stack: Stack = Stack::horizontal().withGap(Space::Md).withAlign(Align::Start);
         self.id(label, |ui| {
             ui.scope(stack, Some(height), |ui| {
                 // the label centres on the first line, a control high, so fields with hints below still line up
                 ui.size(Size::Fixed(column)).scope(Stack::horizontal(), Some(line), |ui| {
-                    let shown: Response<'_, '_> = ui.label(label);
+                    let shown: Response<'_, '_> = ui.text(label, TextStyle::Strong, Slot::Text);
                     if let Some(tip) = tip {
                         shown.tip(tip);
                     }
@@ -315,7 +314,7 @@ impl Ui<'_> {
     // a thin line across the stack
     pub fn separator(&mut self) {
         let theme: &Theme = self.theme();
-        let (thickness, color): (f32, Color) = (theme.sizes.border, theme.palette.get(Slot::Border));
+        let (thickness, color): (f32, Color) = (theme.sizes.border, theme.divider());
         let axis: Axis = self.region().axis();
         // menu rows sit flush so a rule between them brings its own room
         let menu: bool = crate::widgets::popup::current(self).is_some();
@@ -351,7 +350,7 @@ impl Ui<'_> {
 
     // a thin line across the stack led by a small title, to split a long form into named parts
     pub fn rule(&mut self, title: &str) {
-        let (thickness, color): (f32, Color) = (self.theme().sizes.border, self.color(Slot::Border));
+        let (thickness, color): (f32, Color) = (self.theme().sizes.border, self.theme().divider());
         self.stack(Stack::horizontal(), |ui| {
             if !title.is_empty() {
                 ui.text(title, TextStyle::Small, Slot::MutedText);
@@ -366,7 +365,7 @@ impl Ui<'_> {
     pub fn card<R>(&mut self, title: &str, add: impl FnOnce(&mut Self) -> R) -> R {
         self.id(("card", title), |ui| {
             ui.boxed(Slot::Container, |ui| {
-                ui.text(title, TextStyle::Body, Slot::MutedText);
+                ui.header(title);
                 add(ui)
             })
             .0
@@ -384,12 +383,38 @@ impl Ui<'_> {
         let stack: Stack = Stack::vertical().withPadding(Space::Md);
         let (result, rect): (R, Rect) = self.scope(stack, None, add);
         let theme: Theme = self.m_gui.m_theme;
+        let (fill, edge): (Color, Slot) = match slot {
+            Slot::Panel => (theme.panelFill(), Slot::Border),
+            Slot::Container => (theme.blockFill(), Slot::ContainerBorder),
+            other => (theme.palette.get(other), Slot::Border),
+        };
         self.m_gui.m_painter.fillMark(mark, |painter| {
             let radius: f32 = theme.rounding.panel;
-            painter.roundRect(rect, radius, theme.palette.get(slot));
-            painter.border(rect, radius, theme.sizes.border, theme.palette.get(Slot::Border));
+            painter.roundRect(rect, radius, fill);
+            painter.border(rect, radius, theme.sizes.border, theme.palette.get(edge));
         });
         (result, rect)
+    }
+
+    // a sunk box behind the rows of an open section
+    pub(crate) fn sunk<R>(&mut self, add: impl FnOnce(&mut Self) -> R) -> R {
+        self.flushItem();
+
+        let mark: Mark = self.m_gui.m_painter.reserve();
+        let outer: Stack = Stack::horizontal().withGap(Space::None).withAlign(Align::Start);
+        let (result, rect): (R, Rect) = self.scope(outer, None, |ui| {
+            ui.space(Space::Hair);
+
+            let result: R = ui.fill().stack(Stack::vertical().withPadding(Space::Snug), add);
+
+            ui.space(Space::Hair);
+            result
+        });
+        let theme: Theme = self.m_gui.m_theme;
+        self.m_gui.m_painter.fillMark(mark, |painter| {
+            painter.roundRect(rect, theme.rounding.panel, theme.insetFill());
+        });
+        result
     }
 
     // content pushed in from the left by one indent step

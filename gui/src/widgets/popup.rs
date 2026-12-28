@@ -3,9 +3,12 @@ use crate::host::PointerButton;
 use crate::input::{Key, Shortcut};
 use crate::layout::Stack;
 use crate::paint::{Layer, Painter};
-use crate::theme::{Slot, Space, Theme};
+use crate::theme::{Space, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::Rect;
+
+// room between an anchor and the popup below it
+const GAP: f32 = 2.0;
 
 // where a popup opens against its anchor
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,18 +43,11 @@ pub(crate) fn want(ui: &mut Ui<'_>, width: f32) { ui.m_popups.m_want = ui.m_popu
 // the popup id whose body is running, if any
 pub(crate) fn current(ui: &Ui<'_>) -> Option<Id> { ui.m_popups.m_stack.last().copied() }
 
-// below the anchor or to its right, flipped when it would leave the screen and kept on it
+// below the anchor or to its right and kept on screen
 pub(crate) fn place(anchor: Rect, size: Vec2, screen: Rect, side: Side) -> Rect {
     let (x, y): (f32, f32) = match side {
-        Side::Below => {
-            let below: bool = anchor.bottom() + size.y <= screen.bottom();
-            let y: f32 = if below {
-                anchor.bottom()
-            } else {
-                anchor.y - size.y
-            };
-            (anchor.x, y)
-        }
+        // a popup with no room below moves up over its anchor
+        Side::Below => (anchor.x, anchor.bottom() + GAP),
 
         Side::Right => {
             let right: bool = anchor.right() + size.x <= screen.right();
@@ -81,7 +77,7 @@ pub(crate) fn show<'f>(
     }
 
     let theme: Theme = *ui.theme();
-    let pad: f32 = theme.spacing.xs;
+    let pad: f32 = theme.sizes.border;
     let height: f32 = if saved.m_size.y > 0.0 {
         saved.m_size.y
     } else {
@@ -98,16 +94,15 @@ pub(crate) fn show<'f>(
     ui.m_popups.m_stack.push(id);
 
     // one step deeper than its owner so a popup inside a modal still blocks the modal below it
-    let up: bool = rect.bottom() <= anchor.y;
+    let up: bool = side == Side::Below && rect.y < anchor.bottom();
     let content: Vec2 = ui.layer(layer, |ui| {
         let depth: u32 = ui.m_gui.m_painter.depth() + 1;
         let previous: u32 = ui.m_gui.m_painter.setDepth(depth);
         let content: Vec2 = ui.surface(id, Exit::Cut, |ui| {
             ui.sheetScope(id, rect, Some(up), |ui| {
                 let painter: &mut Painter = ui.painter();
-                let radius: f32 = theme.rounding.popup;
-                painter.roundRect(rect, radius, theme.palette.get(Slot::Container));
-                painter.border(rect, radius, theme.sizes.border, theme.palette.get(Slot::Border));
+                super::sheet(painter, &theme, rect);
+
                 painter.pushClip(rect);
 
                 let rows: Stack = Stack::vertical().withGap(Space::None);
@@ -163,14 +158,14 @@ mod tests {
     const SCREEN: Rect = Rect::new(0.0, 0.0, 50.0, 50.0);
 
     #[test]
-    fn popupsFlipWhenTheyWouldLeaveTheScreen() {
+    fn popupsStayOnScreen() {
         let anchor: Rect = Rect::new(10.0, 10.0, 10.0, 5.0);
         let size: Vec2 = Vec2::new(20.0, 20.0);
-        assert_eq!(place(anchor, size, SCREEN, Side::Below).pos(), Vec2::new(10.0, 15.0));
+        assert_eq!(place(anchor, size, SCREEN, Side::Below).pos(), Vec2::new(10.0, 17.0));
         assert_eq!(place(anchor, size, SCREEN, Side::Right).pos(), Vec2::new(20.0, 10.0));
 
         let low: Rect = Rect::new(10.0, 40.0, 10.0, 5.0);
-        assert_eq!(place(low, size, SCREEN, Side::Below).y, 20.0);
+        assert_eq!(place(low, size, SCREEN, Side::Below).y, 30.0);
 
         let edge: Rect = Rect::new(40.0, 10.0, 10.0, 5.0);
         assert_eq!(place(edge, size, SCREEN, Side::Right).x, 20.0);

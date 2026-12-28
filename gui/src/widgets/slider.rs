@@ -2,13 +2,14 @@ use super::number::{self, Bounds, Number, Scrub};
 use super::{Item, Look};
 use crate::context::{Id, Ui};
 use crate::input::Key;
+use crate::layout::Align;
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
-use crate::text::Face;
-use crate::theme::{Slot, Theme};
+use crate::text::{Face, TextStyle};
+use crate::theme::{Control, Paint, Slot, Theme};
 use std::ops::RangeInclusive;
 use trellis_core::Vec2;
-use trellis_core::math::{Color, Rect, inverseLerp, lerp};
+use trellis_core::math::{Color, Rect, inverseLerp};
 
 // what a queued slider paints
 #[derive(Clone, Debug)]
@@ -36,10 +37,10 @@ impl<'f> Ui<'f> {
         let theme: Theme = *self.theme();
         let bounds: Bounds = Bounds::new(&range, step);
         let widest: f32 = [bounds.m_min, bounds.m_max]
-            .map(|end| self.fonts().measure(Face::Sans, theme.fonts.body, &bounds.format(end)).x)
+            .map(|end| self.fonts().measure(Face::Sans, theme.fonts.compact, &bounds.format(end)).x)
             .into_iter()
             .fold(0.0, f32::max);
-        let size: Vec2 = Vec2::new(theme.sizes.field + widest + theme.spacing.sm, theme.sizes.control);
+        let size: Vec2 = Vec2::new(theme.sizes.field + widest + theme.spacing.sm, theme.sizes.entry);
         let rect: Rect = self.place(size);
         let mut current: f64 = value.toF64();
         if self.state::<Scrub>(id).m_editing {
@@ -85,31 +86,44 @@ impl<'f> Ui<'f> {
     }
 }
 
+// the track filled up to a round thumb
+pub(crate) fn paintTrack(ui: &mut Ui<'_>, state: &ItemState, bar: Rect, ratio: f32) {
+    let theme: Theme = *ui.theme();
+    let side: f32 = theme.sizes.thumb;
+    let held: bool = state.m_enabled && state.m_pressed;
+    let ratio: f32 = ui.shown(state.m_id.with(super::lights::ON), ratio, held, bar.w);
+    let hover: f32 = ui.light(state.m_id.with(super::lights::HOVER), state.m_hovered && state.m_enabled && !held);
+    let body: Paint = theme.chrome(Control::Thumb).paint(hover, held);
+    let center: Vec2 = Vec2::new(bar.x + side * 0.5 + ratio * (bar.w - side), bar.center().y);
+
+    let painter: &mut Painter = ui.painter();
+    let knob: Rect = painter.snap(Rect::centered(center, Vec2::splat(side)));
+    let top: f32 = bar.y + (bar.h - theme.sizes.track) * 0.5;
+    let filled: Rect = Rect::new(bar.x, top, knob.x - bar.x, theme.sizes.track);
+    let rest: Rect = Rect::new(knob.right(), top, bar.right() - knob.right(), theme.sizes.track);
+    if filled.w > 0.0 {
+        painter.stroke(filled, theme.palette.get(Slot::Accent));
+    }
+
+    if rest.w > 0.0 {
+        painter.stroke(rest, theme.palette.get(Slot::SliderTrack));
+    }
+    painter.disc(knob.center(), side * 0.5, body.m_fill);
+
+    let ring: f32 = super::ring(ui, state);
+    let accent: Color = theme.palette.get(Slot::HoverText).faded(ring);
+    ui.painter().ring(knob.center(), side * 0.5 + theme.sizes.bar, theme.sizes.border, accent);
+}
+
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, slide: &Slide) {
     let theme: Theme = *ui.theme();
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
     let bar: Rect = track(&theme, rect, slide.m_width);
-    let thumb: f32 = theme.sizes.thumb;
-    let groove: Rect = Rect::new(bar.x, bar.center().y - theme.sizes.track * 0.5, bar.w, theme.sizes.track);
-    let ratio: f32 = ui.shown(state.m_id.with(super::lights::ON), slide.m_ratio, state.m_pressed, bar.w);
-    let x: f32 = lerp(bar.x, bar.right() - thumb, ratio);
-    let knob: Rect = Rect::new(x, bar.center().y - thumb * 0.5, thumb, thumb);
-    let filled: Rect = Rect::new(groove.x, groove.y, knob.center().x - groove.x, groove.h);
-    let fill: Color = super::fill(ui, state, super::Tone::Normal.fills(&theme));
-    let edge: Color = super::edge(ui, state);
-    let size: f32 = theme.fonts.body;
-    let measured: Vec2 = ui.fonts().measure(Face::Sans, size, &slide.m_text);
-    let origin: Vec2 = Vec2::new(rect.right() - measured.x, rect.center().y - measured.y * 0.5);
+    paintTrack(ui, state, bar, slide.m_ratio);
 
-    let painter: &mut Painter = ui.painter();
-    super::frame(painter, &theme, groove, theme.palette.get(Slot::Container), theme.palette.get(Slot::Border));
-
-    painter.rect(filled, theme.palette.get(Slot::Accent));
-
-    super::frame(painter, &theme, knob, fill, edge);
-
-    painter.text(origin, Face::Sans, size, &slide.m_text, theme.palette.get(Slot::Text));
+    let value: Rect = Rect::new(bar.right(), rect.y, rect.right() - bar.right(), rect.h);
+    ui.caption(value, &slide.m_text, TextStyle::Compact, Align::End, theme.palette.get(Slot::MutedText));
 }
 
 #[cfg(test)]

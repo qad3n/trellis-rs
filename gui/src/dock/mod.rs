@@ -391,8 +391,12 @@ impl Dock {
         };
 
         self.detach(view, commands);
-        let spec: WindowSpec =
-            WindowSpec { m_title: title, m_width: defaults::WINDOW_WIDTH, m_height: defaults::WINDOW_HEIGHT };
+        let spec: WindowSpec = WindowSpec {
+            m_title: title,
+            m_width: defaults::WINDOW_WIDTH,
+            m_height: defaults::WINDOW_HEIGHT,
+            ..WindowSpec::default()
+        };
         let key: WindowKey = commands.open(spec);
         self.m_windows.push((key, view.to_string()));
     }

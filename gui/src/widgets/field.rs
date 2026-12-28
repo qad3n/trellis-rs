@@ -5,11 +5,20 @@ use crate::input::Button;
 use crate::paint::Painter;
 use crate::response::{ItemState, Sense};
 use crate::text::{CharFilter, EditResult, Face, TextEdit, TextStyle, mask};
-use crate::theme::{Slot, Theme};
+use crate::theme::{Control, Paint, Slot, Theme};
 use std::borrow::Cow;
 use std::ops::Range;
+use std::time::Duration;
 use trellis_core::Vec2;
-use trellis_core::math::{Color, Rect};
+use trellis_core::math::Rect;
+
+mod inset {
+    pub const Y: f32 = 3.0;
+}
+
+// seconds the caret stays lit then dark
+const BLINK: f64 = 0.53;
+const CARET: f32 = 1.0;
 
 // caret, selection and scroll of one field kept by id
 #[derive(Clone, Debug, Default)]
@@ -19,6 +28,8 @@ pub(crate) struct FieldState {
     // byte offsets into the painted text
     m_caret: usize,
     m_selection: Option<Range<usize>>,
+    // when the caret last moved, it blinks from there
+    m_since: f64,
 }
 
 // what text a field takes and how many lines it shows
@@ -32,13 +43,13 @@ pub(crate) struct Spec {
 
 impl Spec {
     pub(crate) const fn line(filter: CharFilter) -> Self {
-        Self { m_lines: 1, m_filter: filter, m_style: TextStyle::Body, m_secret: false }
+        Self { m_lines: 1, m_filter: filter, m_style: TextStyle::Compact, m_secret: false }
     }
 
     pub(crate) const fn secret() -> Self { Self { m_secret: true, ..Self::line(CharFilter::Any) } }
 
     pub(crate) const fn area(lines: usize) -> Self {
-        Self { m_lines: lines, m_filter: CharFilter::Any, m_style: TextStyle::Body, m_secret: false }
+        Self { m_lines: lines, m_filter: CharFilter::Any, m_style: TextStyle::Compact, m_secret: false }
     }
 
     fn multiline(&self) -> bool { self.m_lines > 1 }
@@ -85,9 +96,9 @@ impl Field {
 
 // where the first line of text starts inside a field
 fn origin(theme: &Theme, rect: Rect, line: f32, spec: Spec) -> Vec2 {
-    let x: f32 = rect.x + theme.spacing.sm;
+    let x: f32 = rect.x + theme.spacing.snug;
     if spec.multiline() {
-        return Vec2::new(x, rect.y + theme.spacing.xs);
+        return Vec2::new(x, rect.y + inset::Y);
     }
 
     Vec2::new(x, rect.y + (rect.h - line) * 0.5)
@@ -97,12 +108,10 @@ fn origin(theme: &Theme, rect: Rect, line: f32, spec: Spec) -> Vec2 {
 pub(crate) fn height(ui: &mut Ui<'_>, spec: Spec) -> f32 {
     let theme: Theme = *ui.theme();
     if !spec.multiline() {
-        return theme.sizes.control;
+        return theme.sizes.entry;
     }
 
-    let size: f32 = spec.m_style.size(&theme.fonts);
-    let line: f32 = ui.fonts().lineHeight(spec.m_style.face(), size);
-    line * spec.m_lines as f32 + theme.spacing.xs * 2.0
+    theme.sizes.entry * spec.m_lines as f32
 }
 
 // byte start and text of each line
@@ -193,6 +202,9 @@ pub(crate) fn edit(ui: &mut Ui<'_>, id: Id, rect: Rect, text: &mut String, spec:
     result = field.m_edit.handle(text, &mut gui.m_input, &mut *ui.m_clipboard);
 
     let cursor: usize = spec.viewIndex(text, field.m_edit.cursor());
+    if field.m_caret != cursor || result.m_changed {
+        field.m_since = gui.m_time;
+    }
     field.m_caret = cursor;
     field.m_selection =
         field.m_edit.selection().map(|range| spec.viewIndex(text, range.start)..spec.viewIndex(text, range.end));
@@ -207,7 +219,7 @@ pub(crate) fn edit(ui: &mut Ui<'_>, id: Id, rect: Rect, text: &mut String, spec:
     let (row, lineStart, content): (usize, usize, &str) = lineOf(&view, cursor);
     let x: f32 = ui.fonts().caret(face, size, content, cursor - lineStart);
     let y: f32 = row as f32 * line;
-    let room: Vec2 = Vec2::new(rect.w - theme.spacing.sm * 2.0, rect.h - (start.y - rect.y) * 2.0);
+    let room: Vec2 = Vec2::new(rect.w - theme.spacing.snug * 2.0, rect.h - (start.y - rect.y) * 2.0);
     let scroll: Vec2 = Vec2::new(follow(scroll.x, x, 0.0, room.x), follow(scroll.y, y, line, room.y));
     ui.state::<FieldState>(id).m_scroll = scroll;
 
@@ -240,11 +252,13 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, field: &Field) {
     let saved: FieldState = ui.m_gui.m_storage.peek::<FieldState>(state.m_id).cloned().unwrap_or_default();
     let focused: bool = state.m_focused;
 
-    let container: Color = theme.palette.get(Slot::Container);
-    let hover: Color = theme.palette.get(Slot::Widget);
-    let fill: Color = super::fill(ui, state, (container, hover, container));
-    let ring: f32 = ui.light(state.m_id.with(super::lights::FOCUS), focused);
-    let edge: Color = theme.palette.get(Slot::Border).lerp(theme.palette.get(Slot::Accent), ring);
+    let hover: f32 = if state.m_hovered && state.m_enabled {
+        1.0
+    } else {
+        0.0
+    };
+    let body: Paint = theme.chrome(Control::Field).paint(hover, focused);
+    let lit: f32 = ui.light(state.m_id.with(super::lights::FOCUS), focused);
     let mut shown: String = field.m_text.clone();
     let mut caret: usize = saved.m_caret;
     let preedit: Option<String> = saved.m_edit.preedit().filter(|_| focused).map(str::to_string);
@@ -274,8 +288,9 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, field: &Field) {
     let (row, lineStart, content): (usize, usize, &str) = lineOf(&shown, caret.min(shown.len()));
     let caretX: f32 = ui.fonts().caret(face, size, content, caret.min(shown.len()) - lineStart);
 
+    let now: f64 = ui.time();
     let painter: &mut Painter = ui.painter();
-    super::frame(painter, &theme, rect, fill, edge);
+    super::frame(painter, &theme, rect, body.m_fill, body.m_border);
 
     painter.pushClip(rect.inset(theme.sizes.border));
     for selection in selections {
@@ -284,7 +299,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, field: &Field) {
 
     let empty: bool = shown.is_empty();
     if empty {
-        painter.text(start, face, size, &field.m_hint, theme.palette.get(Slot::MutedText));
+        painter.text(start, face, size, &field.m_hint, theme.palette.get(Slot::Text).faded(theme.hintAlpha()));
     }
 
     for (index, (_, content)) in lines(&shown).enumerate().filter(|_| !empty) {
@@ -292,12 +307,28 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, field: &Field) {
         painter.text(at, face, size, content, theme.palette.get(Slot::Text));
     }
 
-    if focused {
+    let dark: bool = (now - saved.m_since) / BLINK % 2.0 >= 1.0;
+    if focused && !dark {
         let x: f32 = start.x + caretX - saved.m_scroll.x;
         let y: f32 = start.y + row as f32 * line - saved.m_scroll.y;
-        painter.vline(x, y, y + line, theme.sizes.border, theme.palette.get(Slot::Text));
+        let (top, tall): (f32, f32) = if spec.multiline() {
+            (y, line)
+        } else {
+            (rect.y + inset::Y, rect.h - inset::Y * 2.0)
+        };
+        painter.stroke(Rect::new(x, top, CARET, tall), theme.palette.get(Slot::Accent));
     }
     painter.popClip();
+
+    // the accent rule opens from the middle
+    let room: f32 = rect.w - theme.sizes.border * 2.0;
+    let rule: f32 = room * lit;
+    let foot: f32 = rect.bottom() - theme.sizes.border - theme.sizes.bar;
+    painter
+        .stroke(Rect::new(rect.center().x - rule * 0.5, foot, rule, theme.sizes.bar), theme.palette.get(Slot::Accent));
+    if focused {
+        ui.repaintAfter(Duration::from_secs_f64(BLINK));
+    }
 }
 
 #[cfg(test)]

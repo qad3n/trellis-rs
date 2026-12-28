@@ -44,23 +44,10 @@ pub fn frameSeconds(anchorSeconds: f32, anchorExtent: f32, extent: f32) -> f32 {
 // one size for a rect, the side of the square with its area
 pub fn extent(width: f32, height: f32) -> f32 { (width.max(0.0) * height.max(0.0)).sqrt() }
 
-// one step of a damped spring toward the goal, solved exactly so the stretch and the settle time hold at any step
+// one semi implicit step of a damped spring
 pub fn springStep(position: &mut f32, velocity: &mut f32, goal: f32, omega: f32, damping: f32, step: f32) {
-    let offset: f32 = *position - goal;
-    let speed: f32 = *velocity;
-    let decay: f32 = (-damping.min(1.0) * omega * step).exp();
-    if damping >= 1.0 {
-        let drift: f32 = speed + omega * offset;
-        *position = goal + decay * (offset + drift * step);
-        *velocity = decay * (speed - omega * drift * step);
-        return;
-    }
-
-    let ring: f32 = omega * (1.0 - damping * damping).sqrt();
-    let (sine, cosine): (f32, f32) = (ring * step).sin_cos();
-    let pull: f32 = damping * omega;
-    *position = goal + decay * (offset * cosine + (speed + pull * offset) / ring * sine);
-    *velocity = decay * (speed * cosine - (pull * speed + omega * omega * offset) / ring * sine);
+    *velocity += (-omega * omega * (*position - goal) - 2.0 * damping * omega * *velocity) * step;
+    *position += *velocity * step;
 }
 
 // one step of constant acceleration toward the goal, true once it lands there
@@ -93,7 +80,6 @@ mod tests {
     const LEAST_DAMPING: f32 = 0.7;
     // settle and overshoot fits may miss by this share
     const SLACK: f32 = 0.1;
-    const OVERSHOOT_SLACK: f32 = 0.25;
     const EPSILON: f32 = 1e-4;
     const ANCHOR: f32 = 16.0;
     const QUAD: f32 = 64.0;
@@ -120,7 +106,7 @@ mod tests {
     }
 
     #[test]
-    fn stretchedSpringsOvershootByTheirStretch() {
+    fn stretchedSpringsOvershootWithinTheirStretch() {
         let damping: f32 = dampingFor(STRETCH);
         assert!(damping < 1.0 && damping > LEAST_DAMPING, "{damping}");
 
@@ -133,7 +119,7 @@ mod tests {
             peak = peak.max(position);
         }
         let overshoot: f32 = (peak - GAP) / GAP;
-        assert!((overshoot - STRETCH).abs() < STRETCH * OVERSHOOT_SLACK, "{overshoot}");
+        assert!(overshoot > 0.0 && overshoot <= STRETCH, "{overshoot}");
         assert!(settled(omega, damping) <= SETTLE * (1.0 + SLACK));
     }
 

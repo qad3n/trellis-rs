@@ -26,12 +26,13 @@ pub use motion::{Clock, Fade, Motion, Phase, Prefs, Profile};
 pub use paint::{BoxMetrics, Layer, Mark, Painter, Plane};
 pub use pictures::{Cut, Picture, Source};
 pub use response::{ItemState, Response, Sense};
-pub use text::{CharFilter, EditResult, Face, FontSet, Move, TextEdit, TextStyle};
+pub use text::{CharFilter, EditResult, Face, Faces, Fitted, FontSet, Move, TextEdit, TextStyle};
 pub use theme::{
-    Dwell, Fonts, Load, Palette, Rounding, Shade, Sizes, Slot, Solver, Space, Spacing, Theme, Tokens, shade,
+    Chrome, Control, Dwell, Fonts, Load, Look, Paint, Palette, Rounding, Shade, Sizes, Slot, Solver, Space, Spacing,
+    Theme, Tokens, shade,
 };
 pub use trellis_render::{PixelCanvas, Sprite};
 pub use widgets::{
     Board, BoardView, Cell, Choice, Column, FilePicker, FileTag, Fit, Level, List, Marks, Number, PickMode, Place,
-    Reorder, RowAction, Scale, Scroll, Selection, Sort, Status, Tab, TabBar, Table, Tone, Tree,
+    Reorder, RowAction, Scale, Scroll, Selection, Shell, ShellAction, Sort, Status, Tab, TabBar, Table, Tone, Tree,
 };

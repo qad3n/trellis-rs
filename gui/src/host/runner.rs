@@ -1,5 +1,5 @@
 use super::commands::earliest;
-use super::{App, Clipboard, Commands, Cursor, Frame, RawInput, WindowKey, WindowSpec};
+use super::{App, Clipboard, Commands, Cursor, Frame, PointerButton, RawInput, WindowIcon, WindowKey, WindowSpec};
 use crate::error::GuiError;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -7,10 +7,11 @@ use std::time::Instant;
 use trellis_core::math::Color;
 use trellis_render::{DrawList, Gpu, RenderError, Surface, SurfaceSettings};
 use winit::application::ApplicationHandler;
-use winit::dpi::{LogicalPosition, LogicalSize, PhysicalSize};
+use winit::dpi::{LogicalPosition, LogicalSize, PhysicalPosition, PhysicalSize};
 use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
-use winit::window::{CursorIcon, Window, WindowId};
+use winit::monitor::MonitorHandle;
+use winit::window::{CursorIcon, Icon, Window, WindowAttributes, WindowId};
 
 const VSYNC: bool = true;
 
@@ -108,6 +109,24 @@ impl<A: App> Host<A> {
             }
         }
 
+        for key in std::mem::take(&mut self.m_commands.m_drag) {
+            let Some(window) = self.m_windows.get_mut(&key) else {
+                continue;
+            };
+
+            match window.m_window.drag_window() {
+                // the system keeps the release to itself
+                Ok(()) => window.m_input.button(PointerButton::Primary, false),
+                Err(error) => tracing::warn!(%error, "window drag refused"),
+            }
+        }
+
+        for key in std::mem::take(&mut self.m_commands.m_minimize) {
+            if let Some(window) = self.m_windows.get(&key) {
+                window.m_window.set_minimized(true);
+            }
+        }
+
         let finished: bool = self.m_commands.m_exit || self.m_windows.is_empty();
         if finished {
             eventLoop.exit();
@@ -116,9 +135,7 @@ impl<A: App> Host<A> {
     }
 
     fn open(&mut self, eventLoop: &ActiveEventLoop, key: WindowKey, spec: &WindowSpec) -> Result<(), GuiError> {
-        let attributes: winit::window::WindowAttributes = Window::default_attributes()
-            .with_title(spec.m_title.clone())
-            .with_inner_size(LogicalSize::new(spec.m_width, spec.m_height));
+        let attributes: WindowAttributes = attributes(eventLoop, spec);
         let window: Arc<Window> = Arc::new(eventLoop.create_window(attributes)?);
         window.set_ime_allowed(true);
 
@@ -266,6 +283,45 @@ impl<A: App> ApplicationHandler for Host<A> {
             None => ControlFlow::Wait,
         };
         eventLoop.set_control_flow(flow);
+    }
+}
+
+fn attributes(eventLoop: &ActiveEventLoop, spec: &WindowSpec) -> WindowAttributes {
+    let size: LogicalSize<u32> = LogicalSize::new(spec.m_width, spec.m_height);
+    let mut attributes: WindowAttributes = Window::default_attributes()
+        .with_title(spec.m_title.clone())
+        .with_inner_size(size)
+        .with_decorations(spec.m_decorated)
+        .with_resizable(spec.m_resizable)
+        .with_window_icon(spec.m_icon.as_ref().and_then(icon));
+    // tiling compositors float a window that cannot change size
+    if !spec.m_resizable {
+        attributes = attributes.with_min_inner_size(size).with_max_inner_size(size);
+    }
+
+    match middle(eventLoop, size).filter(|_| spec.m_centered) {
+        Some(position) => attributes.with_position(position),
+        None => attributes,
+    }
+}
+
+// the top left that centres a window on the main monitor
+fn middle(eventLoop: &ActiveEventLoop, size: LogicalSize<u32>) -> Option<PhysicalPosition<i32>> {
+    let monitor: MonitorHandle = eventLoop.primary_monitor().or_else(|| eventLoop.available_monitors().next())?;
+    let own: PhysicalSize<i32> = size.to_physical(monitor.scale_factor());
+    let (screen, start): (PhysicalSize<u32>, PhysicalPosition<i32>) = (monitor.size(), monitor.position());
+    let left: i32 = start.x + (screen.width as i32 - own.width) / 2;
+    Some(PhysicalPosition::new(left, start.y + (screen.height as i32 - own.height) / 2))
+}
+
+fn icon(icon: &WindowIcon) -> Option<Icon> {
+    match Icon::from_rgba(icon.m_pixels.clone(), icon.m_width, icon.m_height) {
+        Ok(icon) => Some(icon),
+
+        Err(error) => {
+            tracing::warn!(%error, "window icon refused");
+            None
+        }
     }
 }
 

@@ -1,0 +1,180 @@
+use super::{Look, glyph};
+use crate::context::{Id, Ui};
+use crate::headless::Role;
+use crate::layout::Align;
+use crate::paint::Painter;
+use crate::response::{ItemState, Sense};
+use crate::text::{Face, TextStyle};
+use crate::theme::{Slot, Theme};
+use trellis_core::Vec2;
+use trellis_core::math::{Color, Rect};
+
+mod layout {
+    pub const PAD: f32 = 10.0;
+    pub const TITLE_INSET: f32 = 12.0;
+    pub const MARGIN: f32 = 12.0;
+    pub const FOOTER: f32 = 24.0;
+    pub const STRIPE: f32 = 2.0;
+    pub const META_SIZE: f32 = 12.0;
+}
+
+// the frame an app draws around a window with no system title bar
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Shell<'a> {
+    m_title: &'a [(&'a str, Slot)],
+    m_face: Option<(Face, f32)>,
+    m_meta: &'a str,
+    m_footer: [&'a str; 2],
+    m_stripe: bool,
+}
+
+// what the window buttons asked for this frame
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ShellAction {
+    pub m_close: bool,
+}
+
+impl<'a> Shell<'a> {
+    // the title as runs of text in their own colours
+    pub fn new(title: &'a [(&'a str, Slot)]) -> Self { Self { m_title: title, ..Self::default() } }
+
+    pub fn withFace(mut self, face: Face, size: f32) -> Self {
+        self.m_face = Some((face, size));
+        self
+    }
+
+    // a small note at the right of the title band
+    pub fn withMeta(mut self, meta: &'a str) -> Self {
+        self.m_meta = meta;
+        self
+    }
+
+    pub fn withFooter(mut self, left: &'a str, right: &'a str) -> Self {
+        self.m_footer = [left, right];
+        self
+    }
+
+    // an accent line along the top edge
+    pub fn withStripe(mut self) -> Self {
+        self.m_stripe = true;
+        self
+    }
+}
+
+impl Ui<'_> {
+    // the whole window: title band, one panel with the content and a footer, the band moves the window
+    pub fn shell(&mut self, shell: &Shell<'_>, add: impl FnOnce(&mut Self)) -> ShellAction {
+        let theme: Theme = *self.theme();
+        let screen: Rect = self.screen();
+        let stripe: f32 = if shell.m_stripe {
+            layout::STRIPE + theme.sizes.border
+        } else {
+            0.0
+        };
+        let band: Rect = Rect::new(screen.x, screen.y + stripe, screen.w, theme.sizes.title_band);
+        let painter: &mut Painter = self.painter();
+        painter.rect(screen, theme.palette.get(Slot::Window));
+
+        super::titleBand(painter, &theme, band, theme.glow());
+
+        if shell.m_stripe {
+            painter.rect(Rect::new(screen.x, screen.y, screen.w, layout::STRIPE), theme.palette.get(Slot::Accent));
+            painter.rect(Rect::new(screen.x, screen.y + layout::STRIPE, screen.w, theme.sizes.border), Color::BLACK);
+        }
+
+        let left: f32 = band.right() - band.h * 2.0;
+        let action: ShellAction = self.shellButtons(band);
+
+        self.shellTitle(shell, Rect::new(band.x, band.y, left - band.x, band.h - theme.sizes.bar));
+
+        let written: bool = shell.m_footer.iter().any(|text| !text.is_empty());
+        let foot: f32 = if written { layout::FOOTER } else { layout::PAD };
+        let top: f32 = band.bottom() + layout::PAD;
+        let tall: f32 = (screen.bottom() - foot - top).max(0.0);
+        let panel: Rect = Rect::new(screen.x + layout::PAD, top, screen.w - layout::PAD * 2.0, tall);
+        let painter: &mut Painter = self.painter();
+        super::frame(painter, &theme, panel, theme.panelFill(), theme.palette.get(Slot::Border));
+
+        painter.pushClip(panel);
+
+        self.inside("shell", panel.inset(layout::MARGIN), add);
+
+        self.painter().popClip();
+
+        let line: Rect = Rect::new(panel.x, screen.bottom() - foot, panel.w, foot);
+        let muted: Color = theme.palette.get(Slot::MutedText);
+        self.caption(line, shell.m_footer[0], TextStyle::Small, Align::Start, muted);
+        self.caption(line, shell.m_footer[1], TextStyle::Small, Align::End, muted);
+
+        self.painter().border(screen, 0.0, theme.sizes.border, theme.palette.get(Slot::Border));
+        action
+    }
+
+    fn shellTitle(&mut self, shell: &Shell<'_>, band: Rect) {
+        let theme: Theme = *self.theme();
+        let (face, size): (Face, f32) = shell.m_face.unwrap_or((Face::Bold, theme.fonts.heading));
+        let height: f32 = self.fonts().lineHeight(face, size);
+        let mut at: Vec2 = Vec2::new(band.x + layout::TITLE_INSET, band.y + (band.h - height) * 0.5);
+        for (run, slot) in shell.m_title {
+            let width: f32 = self.fonts().measure(face, size, run).x;
+
+            self.painter().text(at, face, size, run, theme.palette.get(*slot));
+
+            at.x += width;
+        }
+
+        let left: f32 = at.x + layout::PAD;
+        let room: Vec2 = Vec2::new((band.right() - layout::PAD - left).max(0.0), band.h);
+        let meta: Vec2 = self.fonts().measure(Face::Sans, layout::META_SIZE, shell.m_meta);
+        let shown: String = self.fonts().ellipsize(Face::Sans, layout::META_SIZE, shell.m_meta, room.x).into_owned();
+        let spot: Vec2 = Vec2::new(left + (room.x - meta.x).max(0.0), band.y + (band.h - meta.y) * 0.5);
+        let muted: Color = theme.palette.get(Slot::MutedText);
+        self.painter().text(spot, Face::Sans, layout::META_SIZE, &shown, muted);
+
+        let id: Id = self.makeId("shell band");
+        let state: ItemState = self.interact(id, band, Sense::drag());
+        if state.m_dragStarted {
+            let window: crate::host::WindowKey = self.windowKey();
+            self.commands().drag(window);
+        }
+    }
+
+    fn shellButtons(&mut self, band: Rect) -> ShellAction {
+        let theme: Theme = *self.theme();
+        let side: f32 = band.h;
+        let cell = |place: f32| Rect::new(band.right() - side * place, band.y, side, band.h - theme.sizes.bar);
+        let minimize: ItemState = self.shellButton("Minimize", cell(2.0), Slot::WidgetHover);
+        let close: ItemState = self.shellButton("Close", cell(1.0), Slot::Danger);
+        let ink = |state: &ItemState| {
+            if state.m_hovered {
+                Slot::Text
+            } else {
+                Slot::MutedText
+            }
+        };
+        let (dash, cross): (Color, Color) = (theme.palette.get(ink(&minimize)), theme.palette.get(ink(&close)));
+        let middle: Vec2 = minimize.m_rect.center();
+        let reach: f32 = theme.sizes.icon * 0.3;
+        let painter: &mut Painter = self.painter();
+        painter.hline(middle.x - reach, middle.x + reach, middle.y, theme.sizes.border, dash);
+
+        glyph::cross(painter, close.m_rect.center(), theme.sizes.icon, theme.sizes.border * 1.5, cross);
+
+        if minimize.m_clicked {
+            let window: crate::host::WindowKey = self.windowKey();
+            self.commands().minimize(window);
+        }
+        ShellAction { m_close: close.m_clicked }
+    }
+
+    fn shellButton(&mut self, label: &str, cell: Rect, lit: Slot) -> ItemState {
+        let id: Id = self.makeId(("shell", label));
+        let state: ItemState = self.interact(id, cell, Sense::click());
+        let hover: f32 = super::hovered(self, &state);
+        let fill: Color = self.color(lit).faded(hover);
+        self.painter().rect(cell, fill);
+
+        self.add(state, Look::None).note(Role::Button, label, false);
+        state
+    }
+}
