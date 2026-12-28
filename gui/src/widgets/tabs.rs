@@ -219,9 +219,7 @@ impl<'f> Ui<'f> {
         if let Some(next) = self.tabKeys(&ids, bar.m_selected) {
             bar.m_selected = next;
         }
-        let painter: &mut Painter = self.painter();
-        painter.rect(rect, theme.palette.get(Slot::TitleBar));
-        painter.hline(rect.x, rect.right(), rect.bottom(), theme.sizes.border, theme.palette.get(Slot::Border));
+        self.tabStrip(rect);
 
         let middle: bool = self.events().button(PointerButton::Middle).m_pressed;
         let widths: Vec<f32> = tabs.iter().map(|tab| self.tabWidth(tab)).collect();
@@ -267,6 +265,14 @@ impl<'f> Ui<'f> {
         let mut state: ItemState = self.interact(id, rect, Sense::hover());
         state.m_changed = bar.m_selected != before;
         self.add(state, Look::None)
+    }
+
+    // tabs cover line at strip foot
+    pub(crate) fn tabStrip(&mut self, rect: Rect) {
+        let theme: Theme = *self.theme();
+        let painter: &mut Painter = self.painter();
+        painter.rect(rect, theme.palette.get(Slot::TitleBar));
+        painter.underline(rect, theme.sizes.border, theme.palette.get(Slot::Border));
     }
 
     pub(crate) fn tabWidth(&mut self, tab: &Tab<'_>) -> f32 {

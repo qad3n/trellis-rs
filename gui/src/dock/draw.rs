@@ -73,9 +73,8 @@ fn tabOf(view: &View) -> Tab<'_> {
 fn strip(ui: &mut Ui<'_>, source: &Source<'_>, tabs: Tabs<'_>, rect: Rect, actions: &mut Vec<Action>) -> Strip {
     let (dock, views): (Id, &[View]) = (source.m_dock, source.m_views);
     let theme: Theme = *ui.theme();
-    let painter: &mut Painter = ui.painter();
-    painter.rect(rect, theme.palette.get(Slot::TitleBar));
-    painter.hline(rect.x, rect.right(), rect.bottom(), theme.sizes.border, theme.palette.get(Slot::Border));
+
+    ui.tabStrip(rect);
 
     let widths: Vec<f32> = widths(ui, views, &tabs);
     let shift: Shift = ui.tabSlide(dock.with(("slide", tabs.m_key)), &widths, tabs.m_active, rect);
