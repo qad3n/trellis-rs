@@ -68,6 +68,15 @@ impl<'f> Ui<'f> {
     }
 }
 
+// the fill and edge of a box as its lights have them
+pub(crate) fn body(ui: &mut Ui<'_>, id: Id, on: bool, hovered: bool) -> Paint {
+    let theme: Theme = *ui.theme();
+    let lit: f32 = ui.light(id.with(super::lights::ON), on);
+    let hover: f32 = ui.light(id.with(super::lights::HOVER), hovered);
+    let off: Paint = theme.chrome(Control::CheckOff).paint(hover, false);
+    off.lerp(theme.chrome(Control::CheckOn).paint(hover, false), lit)
+}
+
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, on: bool, mark: Choice) {
     let theme: Theme = *ui.theme();
     let state: &ItemState = &item.m_state;
@@ -83,10 +92,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, on: bool, mark: Ch
         rect
     };
     let square: Rect = glyph::slot(row, rect.x, theme.sizes.check);
-    let lit: f32 = ui.light(state.m_id.with(super::lights::ON), on);
-    let hover: f32 = super::hovered(ui, state);
-    let off: Paint = theme.chrome(Control::CheckOff).paint(hover, false);
-    let body: Paint = off.lerp(theme.chrome(Control::CheckOn).paint(hover, false), lit);
+    let body: Paint = body(ui, state.m_id, on, state.m_hovered && state.m_enabled);
     let painter: &mut Painter = ui.painter();
     match mark {
         Choice::Check => super::frame(painter, &theme, square, body.m_fill, body.m_border),

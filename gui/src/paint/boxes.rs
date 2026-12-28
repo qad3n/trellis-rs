@@ -137,6 +137,13 @@ impl Painter {
         self.border(metrics.m_outer.inset(-metrics.m_border), radius, metrics.m_border, color);
     }
 
+    // a ring one device pixel wide just outside a rect
+    pub(crate) fn outline(&mut self, rect: Rect, color: Color) {
+        let pixel: f32 = self.pixel();
+        let ring: Rect = self.snap(rect).inset(-pixel);
+        self.border(ring, 0.0, pixel, color);
+    }
+
     // one device pixel right and down
     pub(crate) fn shadowOffset(&self) -> Vec2 { Vec2::splat(self.pixel()) }
 

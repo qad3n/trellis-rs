@@ -9,12 +9,16 @@ use trellis_core::math::Rect;
 
 // room between an anchor and the popup below it
 const GAP: f32 = 2.0;
+// room between an anchor and a panel beside it
+const BESIDE: f32 = 6.0;
 
 // where a popup opens against its anchor
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Side {
     Below,
     Right,
+    // a panel past a gap that only fades in
+    Beside,
 }
 
 // open flag, last size and open submenu of one popup kept by id
@@ -49,12 +53,13 @@ pub(crate) fn place(anchor: Rect, size: Vec2, screen: Rect, side: Side) -> Rect 
         // a popup with no room below moves up over its anchor
         Side::Below => (anchor.x, anchor.bottom() + GAP),
 
-        Side::Right => {
-            let right: bool = anchor.right() + size.x <= screen.right();
+        Side::Right | Side::Beside => {
+            let gap: f32 = if side == Side::Beside { BESIDE } else { 0.0 };
+            let right: bool = anchor.right() + gap + size.x <= screen.right();
             let x: f32 = if right {
-                anchor.right()
+                anchor.right() + gap
             } else {
-                anchor.x - size.x
+                anchor.x - size.x - gap
             };
             (x, anchor.y)
         }
@@ -95,11 +100,12 @@ pub(crate) fn show<'f>(
 
     // one step deeper than its owner so a popup inside a modal still blocks the modal below it
     let up: bool = side == Side::Below && rect.y < anchor.bottom();
+    let from: Option<bool> = (side != Side::Beside).then_some(up);
     let content: Vec2 = ui.layer(layer, |ui| {
         let depth: u32 = ui.m_gui.m_painter.depth() + 1;
         let previous: u32 = ui.m_gui.m_painter.setDepth(depth);
         let content: Vec2 = ui.surface(id, Exit::Cut, |ui| {
-            ui.sheetScope(id, rect, Some(up), |ui| {
+            ui.sheetScope(id, rect, from, |ui| {
                 let painter: &mut Painter = ui.painter();
                 super::sheet(painter, &theme, rect);
 

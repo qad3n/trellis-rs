@@ -34,5 +34,6 @@ pub use theme::{
 pub use trellis_render::{PixelCanvas, Sprite};
 pub use widgets::{
     Board, BoardView, Cell, Choice, Column, FilePicker, FileTag, Fit, Level, List, Marks, Number, PickMode, Place,
-    Reorder, RowAction, Scale, Scroll, Selection, Shell, ShellAction, Sort, Status, Tab, TabBar, Table, Tone, Tree,
+    Rainbow, Reorder, RowAction, Scale, Scroll, Selection, Shell, ShellAction, Sort, Status, Tab, TabBar, Table, Tone,
+    Tree,
 };

@@ -15,6 +15,7 @@ pub enum CharFilter {
     Any,
     Integer,
     Decimal,
+    Hex,
 }
 
 impl CharFilter {
@@ -23,6 +24,7 @@ impl CharFilter {
             Self::Any => true,
             Self::Integer => character.is_ascii_digit() || matches!(character, '-' | '+'),
             Self::Decimal => character.is_ascii_digit() || matches!(character, '-' | '+' | '.' | 'e' | 'E'),
+            Self::Hex => character.is_ascii_hexdigit(),
         }
     }
 }

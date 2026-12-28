@@ -6,8 +6,9 @@ use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 use trellis_gui::host::{App, Commands, Frame, WindowKey, WindowSpec};
 use trellis_gui::{
-    Cell, Column, Dock, FilePicker, Fit, FontSet, Gui, GuiError, Home, Id, Level, List, PickMode, Response, RowAction,
-    Scale, Scroll, Size, Slot, Sort, Space, Stack, Status, Tab, TabBar, Table, TextStyle, Theme, Tree, Ui, View,
+    Cell, Column, Dock, FilePicker, Fit, FontSet, Gui, GuiError, Home, Id, Level, List, PickMode, Rainbow, Response,
+    RowAction, Scale, Scroll, Size, Slot, Sort, Space, Stack, Status, Tab, TabBar, Table, TextStyle, Theme, Tree, Ui,
+    View,
 };
 use trellis_render::{Gpu, PixelCanvas, Sprite, TextureId};
 
@@ -155,6 +156,7 @@ struct Demo {
     m_rename: String,
     m_dialog: bool,
     m_tint: Color,
+    m_rainbow: Rainbow,
     m_sprite: Option<Sprite>,
     m_browser: FilePicker,
     m_saving: Option<FilePicker>,
@@ -305,6 +307,7 @@ impl Demo {
             m_rename: String::new(),
             m_dialog: false,
             m_tint: colors::BLUE,
+            m_rainbow: Rainbow::new(),
             m_sprite: None,
             m_browser: FilePicker::new(PickMode::Open, &dir).withProject(&dir),
             m_saving: None,
@@ -746,7 +749,7 @@ impl Demo {
         }
 
         ui.field("Tint", |ui| {
-            ui.colorPicker(&mut self.m_tint).tip("Click to pick a colour");
+            ui.colorPickerRainbow(&mut self.m_tint, &mut self.m_rainbow).tip("Click to pick a colour");
         });
         ui.group(|ui| {
             if ui
