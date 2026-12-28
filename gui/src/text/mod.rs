@@ -168,6 +168,17 @@ impl FontSet {
         self.font(face).measure(text, pixels) / self.m_scale
     }
 
+    // the same with the exact height of its lines
+    fn extent(&mut self, face: Face, size: f32, text: &str) -> Vec2 {
+        let pixels: u32 = self.pixels(size);
+        self.font(face).extent(text, pixels) / self.m_scale
+    }
+
+    fn extentWrapped(&mut self, face: Face, size: f32, text: &str, width: f32) -> Vec2 {
+        let (pixels, scale): (u32, f32) = (self.pixels(size), self.m_scale);
+        self.font(face).extentWrapped(text, pixels, width * scale) / scale
+    }
+
     pub fn measureWrapped(&mut self, face: Face, size: f32, text: &str, width: f32) -> Vec2 {
         let (pixels, scale): (u32, f32) = (self.pixels(size), self.m_scale);
         self.font(face).measureWrapped(text, pixels, width * scale) / scale
@@ -192,26 +203,26 @@ impl FontSet {
             m_wrap: None,
             m_measured: measured,
         };
-        let natural: Vec2 = self.measure(face, size, text);
+        let natural: Vec2 = self.extent(face, size, text);
         if fits(natural, room) {
             return whole(size, natural);
         }
 
         for smaller in (sizes::LEAST..size as u32).rev() {
-            let measured: Vec2 = self.measure(face, smaller as f32, text);
+            let measured: Vec2 = self.extent(face, smaller as f32, text);
             if fits(measured, room) {
                 return whole(smaller as f32, measured);
             }
         }
 
         let least: f32 = sizes::LEAST as f32;
-        let wrapped: Vec2 = self.measureWrapped(face, least, text, room.x);
+        let wrapped: Vec2 = self.extentWrapped(face, least, text, room.x);
         if fits(wrapped, room) {
             return Fitted { m_wrap: Some(room.x), ..whole(least, wrapped) };
         }
 
         let cut: String = self.ellipsize(face, least, text, room.x).into_owned();
-        let measured: Vec2 = self.measure(face, least, &cut);
+        let measured: Vec2 = self.extent(face, least, &cut);
         Fitted { m_text: cut, ..whole(least, measured) }
     }
 

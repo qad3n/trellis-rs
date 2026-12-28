@@ -48,7 +48,7 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let border: f32 = input.params.y;
     let ring: f32 = abs(fill + border * 0.5) - border * 0.5;
     let distance: f32 = select(fill, ring, border > 0.0);
-    let feather: f32 = max(fwidth(distance), 0.0001);
+    let feather: f32 = max(length(vec2<f32>(dpdx(distance), dpdy(distance))), 0.0001);
     let coverage: f32 = clamp(0.5 - distance / feather, 0.0, 1.0);
     return vec4<f32>(input.color.rgb, input.color.a * coverage);
 }

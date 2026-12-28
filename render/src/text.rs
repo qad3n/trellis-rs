@@ -63,13 +63,17 @@ impl Font {
         })
     }
 
+    // unrounded like every line metric
     pub fn lineHeight(&self, size: u32) -> f32 {
-        self.m_font.horizontal_line_metrics(size as f32).map_or(size as f32, |metrics| metrics.new_line_size.ceil())
+        self.m_font.horizontal_line_metrics(size as f32).map_or(size as f32, |metrics| metrics.new_line_size)
     }
 
     pub fn ascent(&self, size: u32) -> f32 {
-        self.m_font.horizontal_line_metrics(size as f32).map_or(size as f32, |metrics| metrics.ascent.round())
+        self.m_font.horizontal_line_metrics(size as f32).map_or(size as f32, |metrics| metrics.ascent)
     }
+
+    // whole pixel baseline of a line whose box starts at a top
+    fn baseline(&self, top: f32, size: u32) -> f32 { (top + self.ascent(size)).round() }
 
     fn glyph(&mut self, character: char, size: u32) -> Glyph {
         let key: GlyphKey = GlyphKey { m_character: character, m_size: size };
@@ -78,8 +82,7 @@ impl Font {
         }
 
         let (metrics, coverage): (fontdue::Metrics, Vec<u8>) = self.m_font.rasterize(character, size as f32);
-        let ascent: f32 = self.ascent(size);
-        let offset: Vec2 = Vec2::new(metrics.xmin as f32, ascent - (metrics.height as i32 + metrics.ymin) as f32);
+        let offset: Vec2 = Vec2::new(metrics.xmin as f32, -(metrics.height as i32 + metrics.ymin) as f32);
         let sprite: Option<Sprite> = if metrics.width == 0 || metrics.height == 0 {
             None
         } else {
@@ -145,7 +148,11 @@ impl Font {
         Pen { m_width: width, m_last: previous }
     }
 
-    pub fn measure(&mut self, text: &str, size: u32) -> Vec2 {
+    // the size in whole pixels
+    pub fn measure(&mut self, text: &str, size: u32) -> Vec2 { self.extent(text, size).ceil() }
+
+    // the size with the exact height of its lines
+    pub fn extent(&mut self, text: &str, size: u32) -> Vec2 {
         let mut width: f32 = 0.0;
         let mut lines: u32 = 0;
         for line in text.split('\n') {
@@ -157,14 +164,14 @@ impl Font {
 
     pub fn draw(&mut self, list: &mut DrawList, text: &str, position: Vec2, size: u32, color: Color) {
         let lineHeight: f32 = self.lineHeight(size);
-        let mut cursor: Vec2 = position.round();
-        for line in text.split('\n') {
-            self.drawLine(list, line, cursor, size, color);
-
-            cursor.y += lineHeight;
+        for (index, line) in text.split('\n').enumerate() {
+            let top: f32 = position.y + index as f32 * lineHeight;
+            let pen: Vec2 = Vec2::new(position.x.round(), self.baseline(top, size));
+            self.drawLine(list, line, pen, size, color);
         }
     }
 
+    // position is the pen on the baseline
     fn drawLine(&mut self, list: &mut DrawList, line: &str, position: Vec2, size: u32, color: Color) {
         let mut penX: f32 = position.x;
         let mut previous: Option<char> = None;
@@ -193,7 +200,7 @@ impl Font {
         color: Color,
         align: TextAlign,
     ) {
-        let measured: Vec2 = self.measure(text, size);
+        let measured: Vec2 = self.extent(text, size);
         let x: f32 = match align {
             TextAlign::Left => bounds.x,
             TextAlign::Center => (bounds.x + (bounds.w - measured.x) * 0.5).round(),
@@ -201,7 +208,7 @@ impl Font {
         };
         // line boxes carry descent and leading below the baseline so centre the ink instead
         let ink: f32 = measured.y - self.lineHeight(size) + self.ascent(size);
-        let y: f32 = (bounds.y + (bounds.h - ink) * 0.5).round();
+        let y: f32 = bounds.y + (bounds.h - ink) * 0.5;
         self.draw(list, text, Vec2::new(x, y), size, color);
     }
 
@@ -265,6 +272,10 @@ impl Font {
     }
 
     pub fn measureWrapped(&mut self, text: &str, size: u32, maxWidth: f32) -> Vec2 {
+        self.extentWrapped(text, size, maxWidth).ceil()
+    }
+
+    pub fn extentWrapped(&mut self, text: &str, size: u32, maxWidth: f32) -> Vec2 {
         let mut spans: Vec<(usize, usize)> = std::mem::take(&mut self.m_spans);
         self.wrapSpans(text, size, maxWidth, &mut spans);
 
@@ -288,14 +299,16 @@ impl Font {
         self.wrapSpans(text, size, maxWidth, &mut spans);
 
         let lineHeight: f32 = self.lineHeight(size);
-        let mut cursor: Vec2 = position.round();
-        for (start, end) in &spans {
-            self.drawLine(list, &text[*start..*end], cursor, size, color);
-
-            cursor.y += lineHeight;
+        for (index, (start, end)) in spans.iter().enumerate() {
+            let top: f32 = position.y + index as f32 * lineHeight;
+            let pen: Vec2 = Vec2::new(position.x.round(), self.baseline(top, size));
+            self.drawLine(list, &text[*start..*end], pen, size, color);
         }
+
+        let height: f32 = (spans.len() as f32 * lineHeight).ceil();
+
         self.m_spans = spans;
-        cursor.y - position.round().y
+        height
     }
 
     pub fn flush<T: AsMut<Gpu>>(&mut self, gpu: &mut T) -> Result<(), RenderError> {
