@@ -2,23 +2,22 @@ use super::Item;
 use crate::context::{Id, Ui};
 use crate::host::{Cursor, PointerButton};
 use crate::input::Button;
-use crate::paint::Painter;
+use crate::paint::{BoxMetrics, Painter};
 use crate::response::{ItemState, Sense};
-use crate::text::{CharFilter, EditResult, Face, TextEdit, TextStyle, mask};
+use crate::text::{CharFilter, EditResult, Face, FontSet, Layout, Move, TextEdit, TextStyle, mask};
 use crate::theme::{Control, Paint, Slot, Theme};
 use std::borrow::Cow;
+use std::cell::RefMut;
 use std::ops::Range;
 use std::time::Duration;
 use trellis_core::Vec2;
-use trellis_core::math::Rect;
+use trellis_core::math::{Color, Rect};
 
-mod inset {
-    pub const Y: f32 = 3.0;
-}
-
+const INSET: f32 = 3.0;
 // seconds the caret stays lit then dark
 const BLINK: f64 = 0.53;
 const CARET: f32 = 1.0;
+const SELECTION: f32 = 0.35;
 
 // caret, selection and scroll of one field kept by id
 #[derive(Clone, Debug, Default)]
@@ -30,6 +29,8 @@ pub(crate) struct FieldState {
     m_selection: Option<Range<usize>>,
     // when the caret last moved, it blinks from there
     m_since: f64,
+    // held the keyboard last frame
+    m_live: bool,
 }
 
 // what text a field takes and how many lines it shows
@@ -94,11 +95,60 @@ impl Field {
     }
 }
 
+#[derive(Clone, Copy, Debug)]
+struct Shape {
+    m_face: Face,
+    m_size: f32,
+    m_width: f32,
+}
+
+impl Shape {
+    fn new(theme: &Theme, rect: Rect, spec: Spec) -> Self {
+        let width: f32 = if spec.multiline() {
+            (rect.w - theme.spacing.snug * 2.0).max(0.0)
+        } else {
+            f32::INFINITY
+        };
+        Self { m_face: spec.m_style.face(), m_size: spec.m_style.size(&theme.fonts), m_width: width }
+    }
+
+    fn layout(&self, fonts: &mut FontSet, text: &str) -> Layout {
+        Layout::new(text, self.m_width, |run| fonts.measure(self.m_face, self.m_size, run).x)
+    }
+
+    fn x(&self, fonts: &mut FontSet, text: &str, start: usize, index: usize) -> f32 {
+        fonts.caret(self.m_face, self.m_size, &text[start..], index - start)
+    }
+
+    // the caret index on a row nearest to an x
+    fn hit(&self, fonts: &mut FontSet, text: &str, layout: &Layout, row: usize, x: f32) -> usize {
+        let line: Range<usize> = layout.reach(text, row);
+        line.start + fonts.hit(self.m_face, self.m_size, &text[line.clone()], x)
+    }
+
+    fn resolve(&self, fonts: &mut FontSet, text: &str, index: usize, motion: Move) -> usize {
+        let layout: Layout = self.layout(fonts, text);
+        let row: usize = layout.row(index);
+        let line: Range<usize> = layout.reach(text, row);
+        let next: usize = match motion {
+            Move::Home => return line.start,
+            Move::End => return line.end,
+            Move::Up if row == 0 => return 0,
+            Move::Down if row + 1 == layout.len() => return text.len(),
+            Move::Up => row - 1,
+            Move::Down => row + 1,
+            _ => return motion.target(text, index),
+        };
+        let x: f32 = self.x(fonts, text, line.start, index);
+        self.hit(fonts, text, &layout, next, x)
+    }
+}
+
 // where the first line of text starts inside a field
 fn origin(theme: &Theme, rect: Rect, line: f32, spec: Spec) -> Vec2 {
     let x: f32 = rect.x + theme.spacing.snug;
     if spec.multiline() {
-        return Vec2::new(x, rect.y + inset::Y);
+        return Vec2::new(x, rect.y + INSET);
     }
 
     Vec2::new(x, rect.y + (rect.h - line) * 0.5)
@@ -112,40 +162,6 @@ pub(crate) fn height(ui: &mut Ui<'_>, spec: Spec) -> f32 {
     }
 
     theme.sizes.entry * spec.m_lines as f32
-}
-
-// byte start and text of each line
-fn lines(text: &str) -> impl Iterator<Item = (usize, &str)> {
-    let mut start: usize = 0;
-    text.split('\n').map(move |line| {
-        let at: usize = start;
-
-        start += line.len() + 1;
-        (at, line)
-    })
-}
-
-// the line holding a byte index and that line's start
-fn lineOf(text: &str, index: usize) -> (usize, usize, &str) {
-    let mut found: (usize, usize, &str) = (0, 0, text);
-    for (row, (start, line)) in lines(text).enumerate() {
-        if start > index {
-            break;
-        }
-        found = (row, start, line);
-    }
-    found
-}
-
-// the byte index nearest to a point given relative to the first line's origin
-fn indexAt(ui: &mut Ui<'_>, text: &str, spec: Spec, local: Vec2) -> usize {
-    let size: f32 = spec.m_style.size(&ui.theme().fonts);
-    let face: Face = spec.m_style.face();
-    let line: f32 = ui.fonts().lineHeight(face, size);
-    let row: usize = (local.y / line).floor().max(0.0) as usize;
-    let view: Cow<'_, str> = spec.view(text);
-    let (start, content): (usize, &str) = lines(&view).take(row + 1).last().unwrap_or((0, &view));
-    spec.textIndex(text, start + ui.fonts().hit(face, size, content, local.x))
 }
 
 // runs one text field at a rect and edits the string while it has keyboard focus
@@ -164,25 +180,57 @@ pub(crate) fn edit(ui: &mut Ui<'_>, id: Id, rect: Rect, text: &mut String, spec:
         return (state, result);
     }
 
-    let size: f32 = spec.m_style.size(&theme.fonts);
-    let face: Face = spec.m_style.face();
-    let line: f32 = ui.fonts().lineHeight(face, size);
+    let shape: Shape = Shape::new(&theme, rect, spec);
+    let line: f32 = ui.fonts().lineHeight(shape.m_face, shape.m_size);
     let start: Vec2 = origin(&theme, rect, line, spec);
-    let scroll: Vec2 = ui.state::<FieldState>(id).m_scroll;
-
     let primary: Button = *ui.events().button(PointerButton::Primary);
-    let pointer: Option<Vec2> = ui.events().pointer();
-    if let Some(pointer) = pointer
-        && state.m_pressed
-    {
-        let index: usize = indexAt(ui, text, spec, pointer - start + scroll);
-        let extend: bool = if primary.m_pressed {
-            ui.events().mods().m_shift
-        } else {
-            true
-        };
-        let field: &mut FieldState = ui.state::<FieldState>(id);
-        field.m_edit.place(index, extend);
+    let cleared: bool = state.m_hovered && ui.events().button(PointerButton::Secondary).m_pressed && !text.is_empty();
+    let shift: bool = ui.events().mods().m_shift;
+    let pointer: Option<Vec2> = ui.events().pointer().filter(|_| state.m_pressed);
+
+    let gui: &mut crate::Gui = &mut *ui.m_gui;
+    let mut fonts: RefMut<'_, FontSet> = gui.m_fonts.borrow_mut();
+    let field: &mut FieldState = gui.m_storage.get::<FieldState>(id);
+    field.m_edit.setMultiline(spec.multiline());
+    field.m_edit.setFilter(spec.m_filter);
+    field.m_edit.setSecret(spec.m_secret);
+    field.m_edit.clamp(text);
+
+    // a right click empties the field
+    if cleared {
+        field.m_edit.selectAll(text);
+        field.m_edit.erase(text, false, false);
+
+        field.m_since = gui.m_time;
+        state.m_changed = true;
+    }
+
+    let gained: bool = state.m_focused && !field.m_live;
+
+    field.m_live = state.m_focused;
+
+    if gained {
+        field.m_edit.selectAll(text);
+
+        field.m_since = gui.m_time;
+        if !spec.multiline() {
+            field.m_scroll = Vec2::ZERO;
+        }
+    }
+
+    if let Some(pointer) = pointer {
+        let view: Cow<'_, str> = spec.view(text);
+        let layout: Layout = shape.layout(&mut fonts, &view);
+        let local: Vec2 = pointer - start + field.m_scroll;
+        let row: usize = (local.y / line).floor().max(0.0) as usize;
+        let index: usize = spec.textIndex(text, shape.hit(&mut fonts, &view, &layout, row, local.x));
+
+        field.m_edit.place(index, !primary.m_pressed || shift);
+
+        if primary.m_pressed {
+            field.m_since = gui.m_time;
+        }
+
         if state.m_doubleClicked {
             field.m_edit.selectAll(text);
         }
@@ -192,52 +240,50 @@ pub(crate) fn edit(ui: &mut Ui<'_>, id: Id, rect: Rect, text: &mut String, spec:
         return (state, result);
     }
 
-    let gui: &mut crate::Gui = &mut *ui.m_gui;
-    let field: &mut FieldState = gui.m_storage.get::<FieldState>(id);
-    field.m_edit.setMultiline(spec.multiline());
-    field.m_edit.setFilter(spec.m_filter);
-    field.m_edit.setSecret(spec.m_secret);
-    field.m_edit.clamp(text);
-
-    result = field.m_edit.handle(text, &mut gui.m_input, &mut *ui.m_clipboard);
-
-    let cursor: usize = spec.viewIndex(text, field.m_edit.cursor());
-    if field.m_caret != cursor || result.m_changed {
+    let waiting: usize = gui.m_input.keys().len();
+    result = field.m_edit.handleWith(text, &mut gui.m_input, &mut *ui.m_clipboard, &mut |text, index, motion| {
+        shape.resolve(&mut fonts, text, index, motion)
+    });
+    if result.m_changed || gui.m_input.keys().len() != waiting {
         field.m_since = gui.m_time;
     }
+
+    let cursor: usize = spec.viewIndex(text, field.m_edit.cursor());
     field.m_caret = cursor;
     field.m_selection =
         field.m_edit.selection().map(|range| spec.viewIndex(text, range.start)..spec.viewIndex(text, range.end));
-    state.m_changed = result.m_changed;
+    state.m_changed |= result.m_changed;
     state.m_submitted = result.m_submitted;
+
+    let view: Cow<'_, str> = spec.view(text);
+    let layout: Layout = shape.layout(&mut fonts, &view);
+    let row: usize = layout.row(cursor);
+    let x: f32 = shape.x(&mut fonts, &view, layout.reach(&view, row).start, cursor);
+    let y: f32 = row as f32 * line;
+    let room: Vec2 = Vec2::new(rect.w - theme.spacing.snug * 2.0, rect.h - INSET * 2.0).max(Vec2::ZERO);
+    field.m_scroll = if spec.multiline() {
+        Vec2::new(0.0, follow(field.m_scroll.y, y, line, room.y, layout.len() as f32 * line))
+    } else {
+        let wide: f32 = fonts.measure(shape.m_face, shape.m_size, &view).x;
+        Vec2::new(follow(field.m_scroll.x, x, 0.0, room.x, wide), 0.0)
+    };
+
+    let caret: Rect = Rect::new(start.x + x - field.m_scroll.x, start.y + y - field.m_scroll.y, CARET, line);
+
+    drop(fonts);
 
     if result.m_cancelled {
         ui.setFocus(None);
     }
-
-    let view: Cow<'_, str> = spec.view(text);
-    let (row, lineStart, content): (usize, usize, &str) = lineOf(&view, cursor);
-    let x: f32 = ui.fonts().caret(face, size, content, cursor - lineStart);
-    let y: f32 = row as f32 * line;
-    let room: Vec2 = Vec2::new(rect.w - theme.spacing.snug * 2.0, rect.h - (start.y - rect.y) * 2.0);
-    let scroll: Vec2 = Vec2::new(follow(scroll.x, x, 0.0, room.x), follow(scroll.y, y, line, room.y));
-    ui.state::<FieldState>(id).m_scroll = scroll;
-
-    let caret: Rect = Rect::new(start.x + x - scroll.x, start.y + y - scroll.y, theme.sizes.border, line);
     ui.ime(caret);
     (state, result)
 }
 
-// a scroll offset moved just enough to keep the span from at to at plus extent in a view
-fn follow(scroll: f32, at: f32, extent: f32, view: f32) -> f32 {
-    if at < scroll {
-        return at;
-    }
-
-    if at + extent > scroll + view {
-        return (at + extent - view).max(0.0);
-    }
-    scroll
+// the nearest scroll that shows the span
+fn follow(scroll: f32, at: f32, extent: f32, view: f32, content: f32) -> f32 {
+    let scroll: f32 = scroll.clamp(0.0, (content - view).max(0.0));
+    let shown: f32 = scroll.max(at + extent - view);
+    shown.min(at)
 }
 
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, field: &Field) {
@@ -245,9 +291,8 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, field: &Field) {
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
     let spec: Spec = field.m_spec;
-    let size: f32 = spec.m_style.size(&theme.fonts);
-    let face: Face = spec.m_style.face();
-    let line: f32 = ui.fonts().lineHeight(face, size);
+    let shape: Shape = Shape::new(&theme, rect, spec);
+    let line: f32 = ui.fonts().lineHeight(shape.m_face, shape.m_size);
     let start: Vec2 = origin(&theme, rect, line, spec);
     let saved: FieldState = ui.m_gui.m_storage.peek::<FieldState>(state.m_id).cloned().unwrap_or_default();
     let focused: bool = state.m_focused;
@@ -260,72 +305,92 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, field: &Field) {
     let body: Paint = theme.chrome(Control::Field).paint(hover, focused);
     let lit: f32 = ui.light(state.m_id.with(super::lights::FOCUS), focused);
     let mut shown: String = field.m_text.clone();
-    let mut caret: usize = saved.m_caret;
-    let preedit: Option<String> = saved.m_edit.preedit().filter(|_| focused).map(str::to_string);
-    if let Some(preedit) = &preedit {
-        shown.insert_str(caret.min(shown.len()), preedit);
+    let mut caret: usize = saved.m_caret.min(shown.len());
+    let preedit: Option<&str> = saved.m_edit.preedit().filter(|_| focused);
+    if let Some(preedit) = preedit {
+        shown.insert_str(caret, preedit);
 
         caret += preedit.len();
     }
 
-    let mut selections: Vec<Rect> = Vec::new();
-    if let Some(range) = saved.m_selection.clone().filter(|_| focused && preedit.is_none()) {
-        for (row, (lineStart, content)) in lines(&shown).enumerate() {
-            let lineEnd: usize = lineStart + content.len();
-            let from: usize = range.start.clamp(lineStart, lineEnd) - lineStart;
-            let to: usize = range.end.clamp(lineStart, lineEnd) - lineStart;
+    let now: f64 = ui.time();
+    let scroll: Vec2 = if focused || spec.multiline() {
+        saved.m_scroll
+    } else {
+        Vec2::ZERO
+    };
+
+    ui.flushItem();
+
+    let gui: &mut crate::Gui = &mut *ui.m_gui;
+    let mut fonts: RefMut<'_, FontSet> = gui.m_fonts.borrow_mut();
+    let painter: &mut Painter = &mut gui.m_painter;
+    let layout: Layout = shape.layout(&mut fonts, &shown);
+    let accent: Color = theme.palette.get(Slot::Accent);
+    let ink: Color = theme.palette.get(Slot::Text);
+    let top = |row: usize| start.y + row as f32 * line - scroll.y;
+    let band = |row: usize| {
+        if spec.multiline() {
+            (top(row), line)
+        } else {
+            (rect.y + INSET, rect.h - INSET * 2.0)
+        }
+    };
+
+    super::frame(painter, &theme, rect, body.m_fill, body.m_border);
+
+    // text at rest stops at the padding
+    let clip: Rect = if focused || spec.multiline() {
+        rect
+    } else {
+        Rect::new(start.x, rect.y, (rect.w - theme.spacing.snug * 2.0).max(0.0), rect.h)
+    };
+    painter.pushClip(clip);
+
+    if let Some(range) = saved.m_selection.as_ref().filter(|_| focused && preedit.is_none()) {
+        for (row, content) in layout.ranges().enumerate() {
+            let from: usize = range.start.clamp(content.start, content.end);
+            let to: usize = range.end.clamp(content.start, content.end);
             if from == to {
                 continue;
             }
 
-            let left: f32 = ui.fonts().caret(face, size, content, from);
-            let right: f32 = ui.fonts().caret(face, size, content, to);
-            let top: f32 = start.y + row as f32 * line - saved.m_scroll.y;
-            selections.push(Rect::new(start.x + left - saved.m_scroll.x, top, right - left, line));
+            let left: f32 = shape.x(&mut fonts, &shown, content.start, from);
+            let right: f32 = shape.x(&mut fonts, &shown, content.start, to);
+            let (y, tall): (f32, f32) = band(row);
+            painter.rect(Rect::new(start.x + left - scroll.x, y, right - left, tall), accent.faded(SELECTION));
         }
     }
 
-    let (row, lineStart, content): (usize, usize, &str) = lineOf(&shown, caret.min(shown.len()));
-    let caretX: f32 = ui.fonts().caret(face, size, content, caret.min(shown.len()) - lineStart);
-
-    let now: f64 = ui.time();
-    let painter: &mut Painter = ui.painter();
-    super::frame(painter, &theme, rect, body.m_fill, body.m_border);
-
-    painter.pushClip(rect.inset(theme.sizes.border));
-    for selection in selections {
-        painter.rect(selection, theme.palette.get(Slot::Selection));
+    if shown.is_empty() && !focused {
+        painter.text(start, shape.m_face, shape.m_size, &field.m_hint, ink.faded(theme.hintAlpha()));
     }
 
-    let empty: bool = shown.is_empty();
-    if empty {
-        painter.text(start, face, size, &field.m_hint, theme.palette.get(Slot::Text).faded(theme.hintAlpha()));
-    }
-
-    for (index, (_, content)) in lines(&shown).enumerate().filter(|_| !empty) {
-        let at: Vec2 = start + Vec2::new(-saved.m_scroll.x, index as f32 * line - saved.m_scroll.y);
-        painter.text(at, face, size, content, theme.palette.get(Slot::Text));
+    let first: usize = (scroll.y / line).floor().max(0.0) as usize;
+    let last: usize = ((scroll.y + rect.h - INSET * 2.0) / line).ceil().max(0.0) as usize;
+    for (row, content) in layout.ranges().enumerate().take(last + 1).skip(first) {
+        let at: Vec2 = Vec2::new(start.x - scroll.x, top(row));
+        painter.text(at, shape.m_face, shape.m_size, &shown[content], ink);
     }
 
     let dark: bool = (now - saved.m_since) / BLINK % 2.0 >= 1.0;
     if focused && !dark {
-        let x: f32 = start.x + caretX - saved.m_scroll.x;
-        let y: f32 = start.y + row as f32 * line - saved.m_scroll.y;
-        let (top, tall): (f32, f32) = if spec.multiline() {
-            (y, line)
-        } else {
-            (rect.y + inset::Y, rect.h - inset::Y * 2.0)
-        };
-        painter.stroke(Rect::new(x, top, CARET, tall), theme.palette.get(Slot::Accent));
+        let row: usize = layout.row(caret);
+        let x: f32 = shape.x(&mut fonts, &shown, layout.reach(&shown, row).start, caret);
+        let (y, tall): (f32, f32) = band(row);
+        painter.stroke(Rect::new(start.x + x - scroll.x, y, CARET, tall), accent);
     }
     painter.popClip();
 
     // the accent rule opens from the middle
-    let room: f32 = rect.w - theme.sizes.border * 2.0;
-    let rule: f32 = room * lit;
-    let foot: f32 = rect.bottom() - theme.sizes.border - theme.sizes.bar;
-    painter
-        .stroke(Rect::new(rect.center().x - rule * 0.5, foot, rule, theme.sizes.bar), theme.palette.get(Slot::Accent));
+    let metrics: BoxMetrics = painter.metrics(rect, theme.rounding.widget, theme.sizes.border);
+    let inner: Rect = metrics.inner();
+    let rule: f32 = (inner.w - metrics.innerRadius() * 2.0).max(0.0) * lit;
+    let foot: f32 = inner.bottom() - theme.sizes.bar;
+    painter.stroke(Rect::new(inner.center().x - rule * 0.5, foot, rule, theme.sizes.bar), accent);
+
+    drop(fonts);
+
     if focused {
         ui.repaintAfter(Duration::from_secs_f64(BLINK));
     }
@@ -336,18 +401,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn linesKeepTheirByteStarts() {
-        let found: Vec<(usize, &str)> = lines("ab\n\ncd").collect();
-        assert_eq!(found, vec![(0, "ab"), (3, ""), (4, "cd")]);
-        assert_eq!(lineOf("ab\n\ncd", 5), (2, 4, "cd"));
-        assert_eq!(lineOf("ab\ncd", 2), (0, 0, "ab"));
-    }
-
-    #[test]
-    fn scrollFollowsTheCaretOnlyWhenItLeavesTheView() {
-        assert_eq!(follow(0.0, 5.0, 0.0, 10.0), 0.0);
-        assert_eq!(follow(0.0, 15.0, 0.0, 10.0), 5.0);
-        assert_eq!(follow(8.0, 2.0, 0.0, 10.0), 2.0);
-        assert_eq!(follow(0.0, 9.0, 2.0, 10.0), 1.0);
+    fn scrollFollowsTheCaretAndStaysInsideTheContent() {
+        assert_eq!(follow(0.0, 5.0, 0.0, 10.0, 40.0), 0.0);
+        assert_eq!(follow(0.0, 15.0, 0.0, 10.0, 40.0), 5.0);
+        assert_eq!(follow(8.0, 2.0, 0.0, 10.0, 40.0), 2.0);
+        assert_eq!(follow(0.0, 9.0, 2.0, 10.0, 40.0), 1.0);
+        assert_eq!(follow(30.0, 12.0, 0.0, 10.0, 12.0), 2.0);
     }
 }

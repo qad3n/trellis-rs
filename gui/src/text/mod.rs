@@ -2,6 +2,7 @@ use crate::error::GuiError;
 use crate::theme::Fonts;
 pub use edit::{CharFilter, EditResult, Move, TextEdit};
 pub use faces::Faces;
+pub(crate) use layout::Layout;
 use std::borrow::Cow;
 use std::path::Path;
 use trellis_core::Vec2;
@@ -10,6 +11,7 @@ use trellis_render::{DrawList, Font, Gpu};
 
 mod edit;
 mod faces;
+mod layout;
 pub(crate) mod mask;
 mod motion;
 
