@@ -19,7 +19,7 @@ struct MotionRow {
     m_motion: MenuMotion,
     m_label: &'static str,
     m_scale: f32,
-    // shares of the window's size
+    // shares of window size
     m_shift: Vec2,
 }
 
@@ -47,7 +47,7 @@ impl MenuMotion {
 
     fn row(self) -> &'static MotionRow { ROWS.iter().find(|row| row.m_motion == self).unwrap_or(&ROWS[0]) }
 
-    // how the window's shapes change at a light
+    // change to window shapes at given light
     pub(crate) fn touch(self, rect: Rect, light: f32) -> Touch {
         let (row, remaining): (&MotionRow, f32) = (self.row(), 1.0 - light);
         if remaining <= 0.0 {

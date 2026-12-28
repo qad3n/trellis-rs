@@ -27,7 +27,7 @@ const CANCEL: &str = "Cancel";
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Notice {
     m_text: String,
-    // none for a message with nothing to confirm
+    // none for plain message
     m_key: Option<Id>,
     m_confirmed: Option<Id>,
     m_open: bool,
@@ -55,7 +55,7 @@ impl Notice {
         self.m_confirmed = self.m_key.take().filter(|_| confirmed);
     }
 
-    // quiet while a field holds the keyboard
+    // quiet while field hold keyboard
     pub(crate) fn poll(&mut self, ui: &mut Ui<'_>) {
         if !self.m_open || !ui.interactive() || ui.typing() {
             return;
@@ -135,7 +135,7 @@ fn drawBox(painter: &mut Painter, theme: &Theme, rect: Rect) {
     footShade(painter, theme, rect, window);
 }
 
-// the text broken at spaces to the width
+// text broken at spaces
 fn lines(fonts: &mut RefMut<'_, FontSet>, theme: &Theme, text: &str, width: f32) -> Vec<String> {
     let style: TextStyle = TextStyle::Popup;
     let mut lines: Vec<String> = Vec::new();

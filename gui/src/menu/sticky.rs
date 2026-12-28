@@ -14,7 +14,7 @@ pub struct Sticky {
 impl Sticky {
     pub fn new() -> Self { Self::withIdle(defaults::IDLE, defaults::EPSILON) }
 
-    // growth pulls an idle view back
+    // growth pull idle view back
     pub fn withIdle(idle: f64, epsilon: f32) -> Self {
         Self { m_idle: idle, m_epsilon: epsilon, m_stuck: true, m_moved: f64::NEG_INFINITY }
     }
@@ -23,7 +23,7 @@ impl Sticky {
 
     pub fn reset(&mut self) { *self = Self::withIdle(self.m_idle, self.m_epsilon); }
 
-    // the hand scrolled to an offset
+    // hand scrolled to offset
     pub fn note(&mut self, offset: f32, limit: f32, now: f64) {
         self.m_moved = now;
         self.m_stuck = limit <= 0.0 || offset >= limit - self.m_epsilon;
@@ -37,7 +37,7 @@ impl Sticky {
         }
     }
 
-    // the offset after the content grew
+    // offset after content grew
     pub fn grow(&mut self, offset: f32, limit: f32, now: f64) -> f32 {
         if !self.m_stuck && now - self.m_moved < self.m_idle {
             return offset;

@@ -9,7 +9,7 @@ mod layout {
     pub const DARKEST: f32 = 0.85;
 }
 
-// a picture behind the whole window
+// picture behind whole window
 #[derive(Clone, Debug)]
 pub struct Backdrop {
     m_source: Source,
@@ -27,7 +27,7 @@ impl Backdrop {
         self
     }
 
-    // the share of black over the picture
+    // share of black over picture
     pub fn withDim(mut self, share: f32) -> Self {
         self.m_dim = share.clamp(0.0, layout::DARKEST);
         self

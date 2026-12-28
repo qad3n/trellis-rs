@@ -44,7 +44,7 @@ impl<'a> MenuTab<'a> {
         self
     }
 
-    // the page scrolls its own parts
+    // page scroll own parts
     pub const fn withOwnScroll(mut self) -> Self {
         self.m_ownsScroll = true;
         self
@@ -57,7 +57,6 @@ struct Wanted {
     m_sub: Option<usize>,
 }
 
-// a movable window of tabs
 #[derive(Clone, Debug)]
 pub struct Menu {
     m_title: Vec<(String, Slot)>,
@@ -65,7 +64,6 @@ pub struct Menu {
     m_backdrop: Option<Backdrop>,
     m_opening: MenuMotion,
     m_closing: MenuMotion,
-    // how strongly popups darken what is behind them
     m_dim: f32,
     m_open: bool,
     m_light: Motion,
@@ -76,9 +74,9 @@ pub struct Menu {
     m_tabs: Vec<TabState>,
     m_pages: Pages,
     m_notice: Notice,
-    // popups of the content close this frame
+    // content popups close this frame
     m_shut: bool,
-    // a popup of the content drew last frame
+    // content popup drew last frame
     m_floating: bool,
     m_shade: Motion,
     m_toggled: bool,
@@ -138,7 +136,7 @@ impl Menu {
 
     pub fn setBackdrop(&mut self, backdrop: Option<Backdrop>) { self.m_backdrop = backdrop; }
 
-    // the share of the full darkening behind popups
+    // share of full darkening behind popups
     pub fn setDim(&mut self, share: f32) { self.m_dim = share.clamp(0.0, 1.0); }
 
     pub fn opened(&self) -> bool { self.m_open }
@@ -164,23 +162,22 @@ impl Menu {
 
     pub fn sub(&self, tab: usize) -> usize { self.m_tabs.get(tab).map_or(0, |state| state.m_sub) }
 
-    // opens a tab on the next frame
+    // open tab on next frame
     pub fn select(&mut self, tab: usize) { self.m_wanted = Some(Wanted { m_tab: tab, m_sub: None }); }
 
     pub fn selectSub(&mut self, tab: usize, sub: usize) {
         self.m_wanted = Some(Wanted { m_tab: tab, m_sub: Some(sub) });
     }
 
-    // the answer comes through confirmed
+    // answer come through confirmed
     pub fn confirm(&mut self, key: impl Hash, text: &str) { self.m_notice.open(Some(Id::new(key)), text.to_string()); }
 
-    // tells something over the window
     pub fn info(&mut self, text: &str) { self.m_notice.open(None, text.to_string()); }
 
     // true once per confirmed question
     pub fn confirmed(&mut self, key: impl Hash) -> bool { self.m_notice.take(Id::new(key)) }
 
-    // the closure also draws the tab fading out
+    // closure also draw tab fading out
     pub fn show(&mut self, ui: &mut Ui<'_>, tabs: &[MenuTab<'_>], mut add: impl FnMut(&mut Ui<'_>, &mut MenuView<'_>)) {
         if std::mem::take(&mut self.m_toggled) {
             ui.setFocus(None);

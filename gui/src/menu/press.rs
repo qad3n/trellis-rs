@@ -11,10 +11,10 @@ use crate::widgets::{self, Look, lights};
 use trellis_core::math::{Color, Rect};
 
 mod layout {
-    // how far held text moves down
+    // distance held text move down
     pub const SINK: f32 = 1.0;
     pub const TINT: f32 = 0.25;
-    // room before and after the text
+    // room before and after text
     pub const TAB: [f32; 2] = [14.0, 4.0];
     pub const SUB: [f32; 2] = [12.0, 12.0];
     pub const BUTTON: [f32; 2] = [8.0, 8.0];
@@ -81,7 +81,7 @@ const ROWS: [PressRow; 6] = [
     },
 ];
 
-// acts as the pointer goes down
+// act on pointer down
 pub(crate) fn press(ui: &mut Ui<'_>, id: Id, rect: Rect, label: &str, control: Control) -> bool {
     let theme: Theme = *ui.theme();
     let row: &PressRow = ROWS.iter().find(|row| row.m_control == control).unwrap_or(&ROWS[0]);

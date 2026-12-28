@@ -11,11 +11,11 @@ use trellis_core::math::{Color, Rect, spring};
 pub(crate) mod layout {
     pub mod bar {
         pub const WIDTH: f32 = 8.0;
-        // room kept for the bar beside the content
+        // room for bar beside content
         pub const RESERVE: f32 = 20.0;
         pub const THUMB: f32 = 20.0;
         pub const REACH: f32 = 6.0;
-        // a light too faint to draw
+        // light too faint to draw
         pub const DARK: f32 = 0.004;
         pub const TRACK: f32 = 0.1;
     }
@@ -37,9 +37,9 @@ pub(crate) struct Scroller {
     m_presence: Motion,
     m_hover: Motion,
     m_track: f32,
-    // where the thumb starts on its track
+    // thumb start on track
     m_start: f32,
-    // where on the thumb the hand holds it
+    // grip point on thumb
     m_grab: Option<f32>,
 }
 
@@ -162,7 +162,7 @@ impl Scroller {
     }
 }
 
-// the offset on whole device pixels
+// offset on whole device pixels
 pub(crate) fn whole(offset: f32, scale: f32) -> f32 { grid::roundHalfUp(offset * scale) / scale }
 
 fn length(track: f32, limit: f32) -> f32 { (track * track / (limit + track)).max(bar::THUMB) }
@@ -198,7 +198,7 @@ fn shade(painter: &mut Painter, band: Rect, color: Color, top: bool) {
     }
 }
 
-// slices follow the curve between their edges
+// slices follow curve between edges
 fn shadeColumn(painter: &mut Painter, column: Rect, color: Color, sides: [f32; 2], top: bool) {
     let slice: f32 = column.h / fade::SLICES as f32;
     for index in 0..fade::SLICES {

@@ -16,7 +16,7 @@ use trellis_core::Vec2;
 use trellis_core::math::{Rect, lerp};
 
 mod layout {
-    // light left on the content behind a popup
+    // light left on content behind popup
     pub const DIM: f32 = 0.72;
 
     pub mod side {
@@ -31,27 +31,25 @@ mod layout {
         pub const HEIGHT: f32 = 28.0;
         pub const GAP: f32 = 12.0;
         pub const ACCENT: f32 = 2.0;
-        // least width change that snaps the accent
+        // least width change to snap accent
         pub const EPSILON: f32 = 0.5;
     }
 }
 
-// what one tab keeps while others show
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct TabState {
     pub(crate) m_sub: usize,
     m_switch: Switch,
     m_scroll: Scroller,
-    // width of the sub tab bar
+    // width of sub tab bar
     m_width: f32,
 }
 
-// one tab to draw this frame
 #[derive(Clone, Copy, Debug)]
 struct Scene {
     m_tab: usize,
     m_light: f32,
-    // false for a tab on its way out
+    // false for tab fading out
     m_live: bool,
 }
 

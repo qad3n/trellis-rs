@@ -6,7 +6,7 @@ use trellis_core::math::Rect;
 pub(crate) mod layout {
     use trellis_core::math::Color;
 
-    // darkens what is behind popups and held buttons
+    // behind popups and over held buttons
     pub const VEIL: Color = Color::BLACK;
 
     pub mod window {
@@ -14,7 +14,7 @@ pub(crate) mod layout {
         pub const WIDTH: f32 = 850.0;
         pub const HEIGHT: f32 = 750.0;
         pub const BAND: f32 = 32.0;
-        // resize distance on both sides of the border
+        // resize distance on both sides of border
         pub const REACH: f32 = 10.0;
         // least width of band left on screen
         pub const GRIP: f32 = 80.0;
@@ -28,13 +28,12 @@ pub(crate) mod layout {
     }
 }
 
-// where the parts of the window sit
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Layout {
     pub(crate) m_sidebar: Rect,
     pub(crate) m_tabs: Rect,
     pub(crate) m_panel: Rect,
-    // the inside of the panel
+    // inside of panel
     pub(crate) m_grid: Rect,
 }
 
@@ -50,14 +49,14 @@ impl Layout {
         Self { m_sidebar: sidebar, m_tabs: tabs, m_panel: panel, m_grid: panel.inset(gaps::MARGIN) }
     }
 
-    // the part of the panel that scrolls
+    // scrolled part of panel
     pub(crate) fn view(&self, header: bool) -> Rect {
         let taken: f32 = if header { gaps::HEADER } else { 0.0 };
         self.m_grid.splitTop(taken).1
     }
 }
 
-// the sides of a window under the pointer
+// window sides under pointer
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Edges {
     pub(crate) m_left: bool,
@@ -67,7 +66,6 @@ pub(crate) struct Edges {
 }
 
 impl Edges {
-    // the sides within reach of the point
     pub(crate) fn at(rect: Rect, point: Vec2) -> Self {
         if !rect.inset(-window::REACH).contains(point) || rect.inset(window::REACH).contains(point) {
             return Self::default();
@@ -83,7 +81,7 @@ impl Edges {
 
     pub(crate) fn any(self) -> bool { self != Self::default() }
 
-    // the sides across stay in place
+    // opposite sides stay in place
     pub(crate) fn resize(self, start: Rect, delta: Vec2, least: Vec2) -> Rect {
         let (x, w): (f32, f32) = side(start.x, start.w, delta.x, least.x, [self.m_left, self.m_right]);
         let (y, h): (f32, f32) = side(start.y, start.h, delta.y, least.y, [self.m_top, self.m_bottom]);

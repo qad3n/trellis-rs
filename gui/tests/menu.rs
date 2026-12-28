@@ -12,7 +12,6 @@ const TABS: [MenuTab<'static>; 3] =
 const LONG: [usize; 8] = [0, 1, 2, 3, 4, 5, 6, 7];
 const QUESTION: &str = "wipe";
 
-// a menu and what its pages answered
 struct Seen {
     m_gui: Option<Gui>,
     m_menu: Menu,
@@ -49,7 +48,7 @@ impl App for Seen {
         Ok(())
     }
 
-    // motion runs at a fixed pace
+    // motion at fixed pace
     fn frame(&mut self, window: WindowKey, frame: &mut Frame<'_>) {
         const PACE: f64 = 1.0 / 60.0;
         self.m_frames += 1;
@@ -94,7 +93,7 @@ fn fill(ui: &mut Ui<'_>, view: &mut MenuView<'_>, seen: (&mut bool, &mut usize),
     }
 }
 
-// needs a gpu adapter
+// need gpu adapter
 fn drive(live: bool, steps: &[&str]) -> (Seen, Capture) {
     let mut seen: Seen = Seen::new(true);
     let shot: Shot = Shot::new(1400, 900).withLive(live);

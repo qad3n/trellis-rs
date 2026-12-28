@@ -23,14 +23,14 @@ pub(crate) struct Wave {
 }
 
 impl Wave {
-    // the inner wave wins a tie
+    // inner wave win tie
     pub(crate) fn latest(outer: Option<Self>, inner: Option<Self>) -> Option<Self> {
         [outer, inner].into_iter().flatten().max_by_key(|wave| wave.m_start)
     }
 }
 
 impl Switch {
-    // switching back resumes the old light
+    // switch back resume old light
     pub(crate) fn note(&mut self, from: usize, to: usize, trigger: Vec2, clock: &Clock) {
         if from == to {
             return;
@@ -74,7 +74,7 @@ impl Switch {
 
     pub(crate) fn rest(&self) -> bool { self.m_incoming.rest() && self.m_outgoing.rest() }
 
-    // none before the first switch
+    // none before first switch
     pub(crate) fn wave(&self, id: Id, width: f32) -> Option<Wave> {
         self.m_previous.map(|_| Wave {
             m_key: (id, self.m_generation),
@@ -86,7 +86,6 @@ impl Switch {
     }
 }
 
-// a pair of motions for a place
 #[derive(Clone, Copy, Debug, Default)]
 struct Glide {
     m_x: Motion,
@@ -109,7 +108,6 @@ impl Glide {
     }
 }
 
-// how one block lights up after a switch
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Entry {
     m_light: Motion,
@@ -135,7 +133,7 @@ impl Entry {
         (self.m_light.light(clock), self.m_offset.sample(clock))
     }
 
-    // blocks further from the click start later
+    // blocks further from click start later
     fn launch(&mut self, wave: &Wave, rect: Rect, clock: &Clock) {
         let toward: Vec2 = wave.m_trigger - rect.center();
         let body: Profile = clock.body(spring::extent(rect.w, rect.h), 1.0);
@@ -153,13 +151,12 @@ impl Entry {
     }
 }
 
-// where a block sits while its page shuffles
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Move {
     m_target: Vec2,
     m_offset: Glide,
     m_span: f32,
-    // true when the next glide glows
+    // true when next glide glow
     m_armed: Option<bool>,
 }
 

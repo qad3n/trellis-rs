@@ -19,7 +19,6 @@ enum Block {
     Danger,
 }
 
-// what the menu edits
 #[derive(Clone, Copy)]
 struct Options {
     m_enabled: bool,
@@ -122,7 +121,7 @@ fn danger(ui: &mut Ui<'_>, enabled: bool) -> bool {
     ui.disabled(!enabled, |ui| ui.button("Reset").clicked())
 }
 
-// menu <steps> --out <png> draws offscreen
+// menu <steps> --out <png> draw offscreen
 fn main() -> Result<(), GuiError> {
     let mut words: Vec<String> = std::env::args().skip(1).collect();
     let Some(index) = words.iter().position(|word| word == OUT) else {

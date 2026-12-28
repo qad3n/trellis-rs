@@ -32,10 +32,9 @@ mod layout {
     }
 }
 
-// what the hand holds the window by
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Grab {
-    // the pointer's place in the window
+    // pointer place in window
     Move(Vec2),
     Resize { edges: Edges, from: Vec2, start: Rect },
 }
@@ -48,7 +47,7 @@ pub(crate) struct Frame {
     m_glow: Motion,
     m_tint: Motion,
     m_scale: f32,
-    // a resize ended this frame
+    // resize ended this frame
     pub(crate) m_settle: bool,
 }
 
@@ -67,7 +66,6 @@ impl Frame {
 
     pub(crate) fn resizing(&self) -> bool { matches!(self.m_grab, Some(Grab::Resize { .. })) }
 
-    // lets go of the window as it leaves
     pub(crate) fn drop(&mut self) {
         self.m_grab = None;
         self.m_edges = Edges::default();
@@ -183,7 +181,6 @@ impl Frame {
 }
 
 impl Menu {
-    // the window around its content
     pub(crate) fn frame(&mut self, ui: &mut Ui<'_>, id: Id) {
         self.m_frame.drag(ui, id);
 
@@ -213,7 +210,7 @@ fn drawEdges(painter: &mut Painter, rect: Rect, edges: Edges, color: Color) {
     }
 }
 
-// a line that thins out at both ends
+// line thinning out at both ends
 fn drawEdge(painter: &mut Painter, side: Rect, color: Color) {
     let upright: bool = side.h > side.w;
     let long: f32 = side.w.max(side.h);

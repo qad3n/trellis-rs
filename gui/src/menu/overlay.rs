@@ -16,7 +16,7 @@ mod layout {
 }
 
 impl Ui<'_> {
-    // none while it is shut
+    // none while shut
     pub fn overlay<R>(&mut self, title: &str, open: bool, body: Vec2, add: impl FnOnce(&mut Self) -> R) -> Option<R> {
         let theme: Theme = *self.theme();
         let id: Id = self.makeId(("overlay", title));

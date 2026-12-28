@@ -11,7 +11,7 @@ pub(crate) mod layout {
         pub const BLOCK: f32 = 340.0;
         pub const WIDEST: f32 = 520.0;
         pub const COLUMNS: usize = 4;
-        // height of a block never drawn
+        // height of block never drawn
         pub const UNKNOWN: f32 = 80.0;
     }
 
@@ -49,7 +49,7 @@ pub(crate) enum Change {
 #[derive(Clone, Debug)]
 pub(crate) struct Planned {
     pub(crate) m_plan: Rc<Plan>,
-    // some block has no height yet
+    // some block without height yet
     pub(crate) m_measuring: bool,
     pub(crate) m_change: Change,
 }
@@ -60,9 +60,9 @@ pub(crate) struct Request<'a> {
     pub(crate) m_width: f32,
     pub(crate) m_frame: u64,
     pub(crate) m_resizing: bool,
-    // a resize ended this frame
+    // resize ended this frame
     pub(crate) m_settle: bool,
-    // the block under the pointer
+    // block under pointer
     pub(crate) m_anchor: Option<usize>,
 }
 
@@ -95,7 +95,7 @@ impl Plan {
         Self { m_columns: packing.m_columns, m_order: (0..heights.len()).collect(), m_assigned: packing.m_assigned }
     }
 
-    // columns past the count use the shortest
+    // columns past count use shortest
     fn pin(heights: &[f32], declared: &[usize], columns: usize) -> Self {
         let mut stacks: Vec<Stack> = vec![Stack::default(); columns];
         let mut assigned: Vec<usize> = Vec::with_capacity(declared.len());
@@ -134,7 +134,7 @@ impl Plan {
             .sum()
     }
 
-    // true once the tallest column is tolerated
+    // true once tallest column tolerated
     fn hop(&mut self, heights: &[f32], fixed: [Option<usize>; 2], tolerated: f32) -> bool {
         let mut stacks: Vec<Stack> = self.stacks(heights);
         for _ in 0..packing::HOPS {
@@ -166,7 +166,6 @@ impl Plan {
     }
 }
 
-// one column's height and block count
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct Stack {
     m_height: f32,
@@ -185,7 +184,7 @@ impl Stack {
 }
 
 impl Planner {
-    // true when the block measured differently before
+    // true when block measured differently before
     pub(crate) fn note(&mut self, block: Id, measure: Measure) -> bool {
         self.m_measures.insert(block, measure) != Some(measure)
     }
@@ -196,7 +195,7 @@ impl Planner {
         self.m_measures.get(&block).map_or(grid::UNKNOWN, |measure| measure.m_live)
     }
 
-    // the height a block's box draws at
+    // height block box draw at
     pub(crate) fn chrome(&self, block: Id) -> f32 {
         self.m_measures.get(&block).map_or(grid::UNKNOWN, |measure| measure.m_live.max(measure.m_settled))
     }
@@ -215,7 +214,7 @@ impl Planner {
         })
     }
 
-    // the columns a flowing page packs into
+    // columns flowing page pack into
     pub(crate) fn plan(&mut self, request: &Request<'_>) -> Planned {
         let blocks: &[Id] = request.m_blocks;
         let page: Id = Id::new(blocks);
@@ -280,7 +279,7 @@ impl Planner {
         Planned { m_plan: plan, m_measuring: measuring, m_change: change }
     }
 
-    // no plan of the page drew last frame
+    // no plan of page drew last frame
     fn entering(&self, page: Id, frame: u64) -> bool {
         self.m_drawn.get(&page).is_none_or(|drawn| drawn.m_frame + 1 < frame)
     }
@@ -324,7 +323,6 @@ impl Planner {
     }
 }
 
-// the width of one column
 pub(crate) fn columnWidth(width: f32, columns: usize) -> f32 {
     let gaps: f32 = grid::GAP * (columns as f32 - 1.0);
     ((width - gaps) / columns as f32).min(grid::WIDEST)
@@ -378,7 +376,7 @@ fn repair(cached: &Cached, heights: &[f32], cap: usize, anchor: Option<usize>) -
     (Rc::new(full), None)
 }
 
-// both plans put the block at one place
+// both plans put block at one place
 fn stays(block: usize, heights: &[f32], one: &Plan, other: &Plan) -> bool {
     one.m_columns == other.m_columns
         && one.m_assigned[block] == other.m_assigned[block]

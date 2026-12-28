@@ -13,13 +13,12 @@ use trellis_core::math::Rect;
 use trellis_core::{FxHashMap, Vec2};
 
 mod layout {
-    // seconds a left block keeps its place
+    // seconds left block keep place
     pub const HOLD: f64 = 0.35;
-    // how far outside the view blocks still draw
+    // distance outside view blocks still draw
     pub const CULL: f32 = 96.0;
 }
 
-// how one block moves
 #[derive(Clone, Copy, Debug)]
 struct Block {
     m_move: Option<Move>,
@@ -30,14 +29,13 @@ impl Block {
     fn new(clock: &Clock) -> Self { Self { m_move: None, m_entry: Entry::new(clock) } }
 }
 
-// the block last under the pointer
+// block last under pointer
 #[derive(Clone, Copy, Debug)]
 struct Anchor {
     m_block: Id,
     m_seen: f64,
 }
 
-// the blocks of every page of a menu
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Pages {
     m_planner: Planner,
@@ -86,10 +84,9 @@ impl Pages {
     }
 }
 
-// what the window does while a page draws
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Stage {
-    // a popup holds the page still
+    // popup hold page still
     pub(crate) m_frozen: bool,
     pub(crate) m_resizing: bool,
     pub(crate) m_settle: bool,
@@ -103,11 +100,10 @@ pub struct MenuView<'a> {
     pub(crate) m_rect: Rect,
     pub(crate) m_stage: Stage,
     pub(crate) m_wave: Option<Wave>,
-    // false for a page on its way out
+    // false for page fading out
     pub(crate) m_live: bool,
 }
 
-// one block to draw this frame
 struct Slotted {
     m_id: Id,
     m_target: Rect,
@@ -120,10 +116,10 @@ impl MenuView<'_> {
 
     pub fn sub(&self) -> usize { self.m_sub }
 
-    // the part of the tab in sight
+    // part of tab in sight
     pub fn rect(&self) -> Rect { self.m_rect }
 
-    // packs blocks into the columns that fit
+    // pack blocks into columns that fit
     pub fn page<TKey: Copy + Hash>(
         &mut self,
         ui: &mut Ui<'_>,
@@ -137,7 +133,7 @@ impl MenuView<'_> {
         self.grid(ui, room, &ids, &planned, |ui, index| add(ui, blocks[index]));
     }
 
-    // the last columns fold when narrow
+    // last columns fold when narrow
     pub fn columns<TKey: Copy + Hash>(
         &mut self,
         ui: &mut Ui<'_>,
@@ -188,7 +184,7 @@ impl MenuView<'_> {
         ui.place(Vec2::new(room.w, height.max(0.0)));
     }
 
-    // returns the height the block takes now
+    // return height block take now
     fn block(&mut self, ui: &mut Ui<'_>, slotted: &Slotted, add: impl FnOnce(&mut Ui<'_>)) -> f32 {
         let (id, target): (Id, Rect) = (slotted.m_id, slotted.m_target);
         let (place, glow): (Vec2, f32) = self.glide(ui, id, target);
@@ -273,7 +269,7 @@ impl Stage {
     }
 }
 
-// draws out of sight to learn heights
+// draw out of sight to learn heights
 fn measured(ui: &mut Ui<'_>, room: Rect, draw: impl FnOnce(&mut Ui<'_>)) {
     ui.painter().pushClip(Rect::fromPosSize(room.pos(), Vec2::ZERO));
 
