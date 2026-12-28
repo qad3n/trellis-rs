@@ -22,6 +22,7 @@ const COLOURS: [&str; 14] = [
     "Amber", "Azure", "Beige", "Black", "Blue", "Bronze", "Coral", "Cyan", "Gold", "Green", "Grey", "Indigo", "Ivory",
     "Jade",
 ];
+const TALLY: &str = "<b>12</b> <color=#9A9A9A>entries</color>  <size=10>small print</size>";
 const TABS: [&str; 3] = ["Overview", "Details", "Notes"];
 
 mod colors {
@@ -727,6 +728,8 @@ impl Demo {
                 ui.badge(text, status).tip("A status badge");
             }
         });
+
+        ui.rich(TALLY, TextStyle::Body, Slot::Text).tip("Runs of bold, sized and coloured text");
 
         let share: f32 = ((ui.time() / layout::PROGRESS_SECONDS).fract()) as f32;
         ui.progress(Some(share)).tip("Progress of known length");

@@ -36,15 +36,20 @@ impl<'f> Ui<'f> {
         self.written(text, style, slot, Align::Center);
     }
 
-    fn written(&mut self, text: &str, style: TextStyle, slot: Slot, align: Align) -> Response<'_, 'f> {
-        let id: Id = self.makeId(("text", text));
-        // a wrapping row moves a line that fits its whole width down instead of breaking the text
+    // the width text of this width wraps at
+    pub(crate) fn breakAt(&mut self, width: f32) -> Option<f32> {
+        // a wrapping row moves whole lines down first
         let line: Option<f32> = self.region().line();
         let room: f32 = line.unwrap_or_else(|| self.available().w);
-        let single: Vec2 = self.measure(style, text);
-        // past a spacer the room is last frame's, so wrapping there would lock in a stale width and a taller row
+        // past a spacer the room is last frame's
         let yields: bool = self.region().yields();
-        let wrap: Option<f32> = (!yields && single.x > room && room > 0.0).then_some(room);
+        (!yields && width > room && room > 0.0).then_some(room)
+    }
+
+    fn written(&mut self, text: &str, style: TextStyle, slot: Slot, align: Align) -> Response<'_, 'f> {
+        let id: Id = self.makeId(("text", text));
+        let single: Vec2 = self.measure(style, text);
+        let wrap: Option<f32> = self.breakAt(single.x);
         let desired: Vec2 = match wrap {
             Some(width) => {
                 let size: f32 = style.size(&self.theme().fonts);

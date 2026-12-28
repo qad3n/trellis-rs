@@ -14,6 +14,11 @@ pub(crate) struct Layout {
 
 impl Layout {
     pub(crate) fn new(text: &str, width: f32, mut measure: impl FnMut(&str) -> f32) -> Self {
+        Self::ranged(text, width, |range| measure(&text[range]))
+    }
+
+    // measures by byte range for text in several looks
+    pub(crate) fn ranged(text: &str, width: f32, mut measure: impl FnMut(Range<usize>) -> f32) -> Self {
         let mut lines: Vec<Line> = Vec::new();
         let mut start: usize = 0;
         loop {
@@ -50,7 +55,7 @@ impl Layout {
 }
 
 // the line, the next start, ended by a break
-fn cut(text: &str, start: usize, width: f32, measure: &mut impl FnMut(&str) -> f32) -> (Line, usize, bool) {
+fn cut(text: &str, start: usize, width: f32, measure: &mut impl FnMut(Range<usize>) -> f32) -> (Line, usize, bool) {
     let mut space: Option<usize> = None;
     for (offset, character) in text[start..].char_indices() {
         let index: usize = start + offset;
@@ -64,7 +69,7 @@ fn cut(text: &str, start: usize, width: f32, measure: &mut impl FnMut(&str) -> f
             continue;
         }
 
-        let fits: bool = index == start || measure(&text[start..next]) <= width;
+        let fits: bool = index == start || measure(start..next) <= width;
         if !fits {
             let end: usize = space.unwrap_or(index);
             return (Line { m_start: start, m_end: end }, end, false);

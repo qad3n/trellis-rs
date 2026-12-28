@@ -19,6 +19,7 @@ pub(crate) use menu::Row;
 pub(crate) use nav::Nav;
 pub use number::Number;
 pub use picker::Rainbow;
+pub(crate) use rich::Rich;
 pub use scroll::Scroll;
 pub use selection::Selection;
 pub use shell::{Shell, ShellAction};
@@ -57,6 +58,7 @@ mod paths;
 mod picker;
 pub(crate) mod popup;
 mod progress;
+mod rich;
 mod scroll;
 mod section;
 mod selection;
@@ -94,6 +96,7 @@ impl Tone {
 pub(crate) enum Look {
     None,
     Text(Text),
+    Rich(Rich),
     Button { text: String, icon: Option<trellis_render::Sprite> },
     Link(String),
     Toggle { text: String, on: bool },
@@ -147,6 +150,7 @@ pub(crate) fn describe(item: &Item) -> Option<Note> {
     let described: Note = match &item.m_look {
         Look::None => return None,
         Look::Text(text) => Note::new(Role::Label, &text.m_text, "", false),
+        Look::Rich(rich) => Note::new(Role::Label, rich.m_markup.text(), "", false),
         Look::Button { text, .. } => Note::new(Role::Button, text, "", false),
         Look::Link(text) => Note::new(Role::Link, text, "", false),
         Look::Toggle { text, on } => Note::new(Role::Toggle, text, onOff(*on), *on),
@@ -184,6 +188,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item) {
     match &item.m_look {
         Look::None => {}
         Look::Text(text) => label::paint(ui, item, text),
+        Look::Rich(rich) => rich::paint(ui, item, rich),
         Look::Button { text, icon } => button::paint(ui, item, text, icon.as_ref()),
         Look::Link(text) => label::paintLink(ui, item, text),
         Look::Toggle { text, on } => check::paint(ui, item, text, *on, Choice::Check),
