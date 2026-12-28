@@ -51,9 +51,9 @@ pub struct Ui<'f> {
     m_ids: Vec<Id>,
     pub(crate) m_disabled: u32,
     pub(crate) m_nextDisabled: bool,
-    // scopes the pointer and keyboard cannot reach
+    // scopes out of pointer and keyboard reach
     pub(crate) m_muted: u32,
-    // height the content still has to grow
+    // height content still has to grow
     pub(crate) m_unsettled: f32,
     pub(crate) m_popups: Popups,
     m_item: Option<Item>,

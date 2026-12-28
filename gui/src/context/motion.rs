@@ -88,7 +88,7 @@ impl Underline {
             *self = Self { m_target: target, m_origin: target, m_payout: full, m_known: true, ..Self::default() };
         }
 
-        // a resized strip carries its accent along
+        // resized strip carry accent along
         let moved: bool = self.m_target.pos() != target.pos();
         if moved {
             self.m_leaving = blend(self.m_origin, self.m_target, self.m_payout.light(clock));
@@ -274,7 +274,7 @@ impl Ui<'_> {
         self.accentSnap(id, anchor, target, horizontal, false);
     }
 
-    // a snap lands on the target at once
+    // snap land on target at once
     pub(crate) fn accentSnap(&mut self, id: Id, anchor: Vec2, target: Rect, horizontal: bool, snap: bool) {
         let target: Rect = target.translated(-anchor);
         let pointer: Vec2 = self.events().pointer().map_or(target.center(), |pointer| pointer - anchor);
@@ -533,7 +533,7 @@ impl Ui<'_> {
     // a container whose rows from present appear, leave and hop to new places with motion
     pub fn flow<R>(&mut self, key: impl Hash, add: impl FnOnce(&mut Self) -> R) -> R { self.flowRows(key, false, add) }
 
-    // bulk flows settle at once on big changes
+    // bulk flow settle at once on big change
     pub(crate) fn flowRows<R>(&mut self, key: impl Hash, bulk: bool, add: impl FnOnce(&mut Self) -> R) -> R {
         self.flushItem();
 
@@ -608,7 +608,7 @@ impl Ui<'_> {
         self.drawRow(row, add)
     }
 
-    // opens from the room the ghost had left
+    // open from room ghost left
     fn back(&self, ghost: &Ghost, container: Option<Id>) -> Row {
         let clock: &Clock = &self.m_gui.m_clock;
         let mut row: Row = Row {

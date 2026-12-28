@@ -451,7 +451,7 @@ impl Ui<'_> {
         result
     }
 
-    // no input reaches the content and nothing dims
+    // no input reach content and nothing dim
     pub(crate) fn sealed<R>(&mut self, condition: bool, add: impl FnOnce(&mut Self) -> R) -> R {
         self.flushItem();
 

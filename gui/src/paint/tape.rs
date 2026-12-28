@@ -26,7 +26,7 @@ pub(crate) struct Touch {
     pub(crate) m_scale: f32,
     pub(crate) m_shift: Vec2,
     pub(crate) m_alpha: f32,
-    // darkens colours toward black
+    // darken colours toward black
     pub(crate) m_shade: f32,
 }
 

@@ -23,7 +23,7 @@ pub(crate) struct Row {
     pub(crate) m_light: Motion,
     pub(crate) m_offset: Motion,
     pub(crate) m_hop: f32,
-    // none outside a reveal
+    // none outside reveal
     pub(crate) m_container: Option<Id>,
 }
 
@@ -52,7 +52,7 @@ pub(crate) struct Flow {
     pub(crate) m_frame: u64,
     pub(crate) m_live: bool,
     pub(crate) m_armed: u8,
-    // rows settle at once on big changes
+    // rows settle at once on big change
     pub(crate) m_bulk: bool,
     m_known: bool,
     m_arrived: usize,
@@ -134,12 +134,12 @@ impl Flow {
 
     pub(crate) fn exit(&mut self) { self.m_open.pop(); }
 
-    // rows of a fresh reveal join at once
+    // rows of fresh reveal join at once
     pub(crate) fn joins(&self) -> bool {
         self.m_live && self.container().is_none_or(|container| self.m_before.contains(&container))
     }
 
-    // rows leaving with their reveal leave no ghost
+    // rows leaving with reveal leave no ghost
     pub(crate) fn lingers(&self, row: &Row) -> bool {
         row.m_container.is_none_or(|container| self.m_entered.contains(&container))
     }
