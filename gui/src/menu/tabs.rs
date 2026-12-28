@@ -1,7 +1,8 @@
 use super::geometry::Layout;
 use super::page::{MenuView, Stage};
 use super::press::press;
-use super::scroll::{Scroller, bar, whole};
+use super::scroll::layout::bar;
+use super::scroll::{Scroller, whole};
 use super::switch::{Switch, Wave};
 use super::{Menu, MenuTab};
 use crate::context::{Id, Ui};
@@ -10,26 +11,30 @@ use crate::motion::{Clock, Fade};
 use crate::paint::{Tape, Touch};
 use crate::theme::{Control, Slot, Theme};
 use crate::widgets::frame;
+use layout::{side, subs};
 use trellis_core::Vec2;
 use trellis_core::math::{Rect, lerp};
 
-mod side {
-    pub const TOP: f32 = 4.0;
-    pub const HEIGHT: f32 = 32.0;
-    pub const GAP: f32 = 2.0;
-    pub const ACCENT: f32 = 3.0;
-    pub const INSET: f32 = 4.0;
-}
+mod layout {
+    // light left on the content behind a popup
+    pub const DIM: f32 = 0.72;
 
-mod subs {
-    pub const HEIGHT: f32 = 28.0;
-    pub const GAP: f32 = 12.0;
-    pub const ACCENT: f32 = 2.0;
-    // least width change that snaps the accent
-    pub const EPSILON: f32 = 0.5;
-}
+    pub mod side {
+        pub const TOP: f32 = 4.0;
+        pub const HEIGHT: f32 = 32.0;
+        pub const GAP: f32 = 2.0;
+        pub const ACCENT: f32 = 3.0;
+        pub const INSET: f32 = 4.0;
+    }
 
-const DIM: f32 = 0.72;
+    pub mod subs {
+        pub const HEIGHT: f32 = 28.0;
+        pub const GAP: f32 = 12.0;
+        pub const ACCENT: f32 = 2.0;
+        // least width change that snaps the accent
+        pub const EPSILON: f32 = 0.5;
+    }
+}
 
 // what one tab keeps while others show
 #[derive(Clone, Copy, Debug, Default)]
@@ -86,7 +91,7 @@ impl Menu {
 
         ui.m_gui.m_moving |= !self.m_shade.rest() || !self.m_switch.rest();
 
-        let shade: f32 = lerp(1.0, DIM, dark.clamp(0.0, 1.0));
+        let shade: f32 = lerp(1.0, layout::DIM, dark.clamp(0.0, 1.0));
         ui.painter().retouch(&tape, &Touch { m_shade: shade, ..Touch::default() });
     }
 

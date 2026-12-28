@@ -4,25 +4,28 @@ use crate::motion::{Clock, Fade, Motion};
 use crate::paint::{Painter, grid};
 use crate::response::{ItemState, Sense};
 use crate::theme::{Slot, Theme};
+use layout::{bar, fade};
 use trellis_core::math::easing::{edgeWeight, smoothStep};
 use trellis_core::math::{Color, Rect, spring};
 
-pub(crate) mod bar {
-    pub const WIDTH: f32 = 8.0;
-    // room kept for the bar beside the content
-    pub const RESERVE: f32 = 20.0;
-    pub const THUMB: f32 = 20.0;
-    pub const REACH: f32 = 6.0;
-    // a light too faint to draw
-    pub const DARK: f32 = 0.004;
-    pub const TRACK: f32 = 0.1;
-}
+pub(crate) mod layout {
+    pub mod bar {
+        pub const WIDTH: f32 = 8.0;
+        // room kept for the bar beside the content
+        pub const RESERVE: f32 = 20.0;
+        pub const THUMB: f32 = 20.0;
+        pub const REACH: f32 = 6.0;
+        // a light too faint to draw
+        pub const DARK: f32 = 0.004;
+        pub const TRACK: f32 = 0.1;
+    }
 
-mod fade {
-    pub const BAND: f32 = 32.0;
-    pub const TAPER: f32 = 12.0;
-    pub const SLICES: usize = 8;
-    pub const TAPERS: usize = 4;
+    pub mod fade {
+        pub const BAND: f32 = 32.0;
+        pub const TAPER: f32 = 12.0;
+        pub const SLICES: usize = 8;
+        pub const TAPERS: usize = 4;
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default)]

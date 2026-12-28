@@ -1,23 +1,31 @@
 use crate::paint::grid;
+use layout::{gaps, window};
 use trellis_core::Vec2;
 use trellis_core::math::Rect;
 
-pub(crate) mod window {
-    pub const AT: f32 = 50.0;
-    pub const WIDTH: f32 = 850.0;
-    pub const HEIGHT: f32 = 750.0;
-    pub const BAND: f32 = 32.0;
-    // resize distance on both sides of the border
-    pub const REACH: f32 = 10.0;
-    // least width of band left on screen
-    pub const GRIP: f32 = 80.0;
-}
+pub(crate) mod layout {
+    use trellis_core::math::Color;
 
-mod gaps {
-    pub const PAD: f32 = 10.0;
-    pub const TABS: f32 = 88.0;
-    pub const MARGIN: f32 = 12.0;
-    pub const HEADER: f32 = 40.0;
+    // darkens what is behind popups and held buttons
+    pub const VEIL: Color = Color::BLACK;
+
+    pub mod window {
+        pub const AT: f32 = 50.0;
+        pub const WIDTH: f32 = 850.0;
+        pub const HEIGHT: f32 = 750.0;
+        pub const BAND: f32 = 32.0;
+        // resize distance on both sides of the border
+        pub const REACH: f32 = 10.0;
+        // least width of band left on screen
+        pub const GRIP: f32 = 80.0;
+    }
+
+    pub mod gaps {
+        pub const PAD: f32 = 10.0;
+        pub const TABS: f32 = 88.0;
+        pub const MARGIN: f32 = 12.0;
+        pub const HEADER: f32 = 40.0;
+    }
 }
 
 // where the parts of the window sit

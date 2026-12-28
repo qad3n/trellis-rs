@@ -1,6 +1,7 @@
 use super::Menu;
 use super::backdrop::Backdrop;
-use super::geometry::{Edges, clamped, least, rescaled, snapped, window};
+use super::geometry::layout::window;
+use super::geometry::{Edges, clamped, least, rescaled, snapped};
 use crate::context::{Id, Ui};
 use crate::host::PointerButton;
 use crate::input::Button;
@@ -11,21 +12,24 @@ use crate::response::{ItemState, Sense};
 use crate::text::{Face, TextStyle};
 use crate::theme::{Slot, Theme};
 use crate::widgets::titleBand;
+use layout::{edge, title};
 use trellis_core::Vec2;
 use trellis_core::math::easing::smoothStep;
 use trellis_core::math::{Color, Rect};
 
-mod title {
-    pub const PAD: f32 = 10.0;
-    pub const LEFT: f32 = 12.0;
-    pub const TOP: f32 = 5.0;
-    pub const META: f32 = 22.0;
-}
+mod layout {
+    pub mod title {
+        pub const PAD: f32 = 10.0;
+        pub const LEFT: f32 = 12.0;
+        pub const TOP: f32 = 5.0;
+        pub const META: f32 = 22.0;
+    }
 
-mod edge {
-    pub const THICKNESS: f32 = 2.0;
-    pub const TAPER: f32 = 44.0;
-    pub const SLICES: usize = 12;
+    pub mod edge {
+        pub const THICKNESS: f32 = 2.0;
+        pub const TAPER: f32 = 44.0;
+        pub const SLICES: usize = 12;
+    }
 }
 
 // what the hand holds the window by

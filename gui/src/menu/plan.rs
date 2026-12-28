@@ -1,26 +1,29 @@
 use crate::context::Id;
+use layout::{grid, packing};
 use std::rc::Rc;
 use trellis_core::FxHashMap;
 use trellis_core::math::pack::{Packing, columnCount, pack, partition};
 
 pub(crate) mod layout {
-    pub const PAD: f32 = 12.0;
-    pub const GAP: f32 = 12.0;
-    pub const BLOCK: f32 = 340.0;
-    pub const WIDEST: f32 = 520.0;
-    pub const COLUMNS: usize = 4;
-    // height of a block never drawn
-    pub const UNKNOWN: f32 = 80.0;
-}
+    pub mod grid {
+        pub const PAD: f32 = 12.0;
+        pub const GAP: f32 = 12.0;
+        pub const BLOCK: f32 = 340.0;
+        pub const WIDEST: f32 = 520.0;
+        pub const COLUMNS: usize = 4;
+        // height of a block never drawn
+        pub const UNKNOWN: f32 = 80.0;
+    }
 
-mod packing {
-    use super::layout;
+    pub mod packing {
+        use super::grid;
 
-    pub const EPSILON: f32 = 0.001;
-    pub const QUANTUM: f32 = 24.0;
-    pub const SLACK: f32 = 0.15;
-    pub const HYSTERESIS: f32 = 0.5 * (layout::BLOCK + layout::GAP);
-    pub const HOPS: usize = 2;
+        pub const EPSILON: f32 = 0.001;
+        pub const QUANTUM: f32 = 24.0;
+        pub const SLACK: f32 = 0.15;
+        pub const HYSTERESIS: f32 = 0.5 * (grid::BLOCK + grid::GAP);
+        pub const HOPS: usize = 2;
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -88,7 +91,7 @@ pub(crate) struct Planner {
 
 impl Plan {
     fn build(heights: &[f32], cap: usize) -> Self {
-        let packing: Packing = pack(heights, cap, layout::GAP);
+        let packing: Packing = pack(heights, cap, grid::GAP);
         Self { m_columns: packing.m_columns, m_order: (0..heights.len()).collect(), m_assigned: packing.m_assigned }
     }
 
@@ -127,7 +130,7 @@ impl Plan {
             .iter()
             .take_while(|other| **other != block)
             .filter(|other| self.m_assigned[**other] == column)
-            .map(|other| heights[*other] + layout::GAP)
+            .map(|other| heights[*other] + grid::GAP)
             .sum()
     }
 
@@ -155,7 +158,7 @@ impl Plan {
 
             self.m_assigned[tail] = low;
 
-            stacks[high].m_height -= heights[tail] + layout::GAP;
+            stacks[high].m_height -= heights[tail] + grid::GAP;
             stacks[high].m_count -= 1;
             stacks[low] = landed;
         }
@@ -173,7 +176,7 @@ struct Stack {
 impl Stack {
     fn add(&mut self, height: f32) {
         self.m_height += if self.m_count > 0 {
-            height + layout::GAP
+            height + grid::GAP
         } else {
             height
         };
@@ -190,16 +193,16 @@ impl Planner {
     pub(crate) fn measured(&self, block: Id) -> bool { self.m_measures.contains_key(&block) }
 
     pub(crate) fn live(&self, block: Id) -> f32 {
-        self.m_measures.get(&block).map_or(layout::UNKNOWN, |measure| measure.m_live)
+        self.m_measures.get(&block).map_or(grid::UNKNOWN, |measure| measure.m_live)
     }
 
     // the height a block's box draws at
     pub(crate) fn chrome(&self, block: Id) -> f32 {
-        self.m_measures.get(&block).map_or(layout::UNKNOWN, |measure| measure.m_live.max(measure.m_settled))
+        self.m_measures.get(&block).map_or(grid::UNKNOWN, |measure| measure.m_live.max(measure.m_settled))
     }
 
     fn settled(&self, block: Id) -> f32 {
-        self.m_measures.get(&block).map_or(layout::UNKNOWN, |measure| steps(measure.m_settled) * packing::QUANTUM)
+        self.m_measures.get(&block).map_or(grid::UNKNOWN, |measure| steps(measure.m_settled) * packing::QUANTUM)
     }
 
     fn heights(&self, blocks: &[Id]) -> Vec<f32> { blocks.iter().map(|block| self.settled(*block)).collect() }
@@ -247,7 +250,7 @@ impl Planner {
 
     pub(crate) fn pinned(&mut self, request: &Request<'_>, declared: &[usize], lanes: usize) -> Planned {
         let blocks: &[Id] = request.m_blocks;
-        let fitting: usize = columnCount(request.m_width, layout::BLOCK, layout::GAP, layout::COLUMNS);
+        let fitting: usize = columnCount(request.m_width, grid::BLOCK, grid::GAP, grid::COLUMNS);
         let columns: usize = lanes.min(fitting).max(1);
         let page: Id = Id::new((blocks, declared));
         let measuring: bool = self.unmeasured(blocks);
@@ -297,7 +300,7 @@ impl Planner {
 
     fn cap(&mut self, page: Id, request: &Request<'_>) -> usize {
         let width: f32 = request.m_width;
-        let raw: usize = columnCount(width, layout::BLOCK, layout::GAP, layout::COLUMNS);
+        let raw: usize = columnCount(width, grid::BLOCK, grid::GAP, grid::COLUMNS);
         let Some(sticky) = self.m_caps.get(&page).copied().filter(|_| !request.m_settle) else {
             self.m_caps.insert(page, raw);
             return raw;
@@ -323,11 +326,11 @@ impl Planner {
 
 // the width of one column
 pub(crate) fn columnWidth(width: f32, columns: usize) -> f32 {
-    let gaps: f32 = layout::GAP * (columns as f32 - 1.0);
-    ((width - gaps) / columns as f32).min(layout::WIDEST)
+    let gaps: f32 = grid::GAP * (columns as f32 - 1.0);
+    ((width - gaps) / columns as f32).min(grid::WIDEST)
 }
 
-fn threshold(cap: usize) -> f32 { cap as f32 * (layout::BLOCK + layout::GAP) - layout::GAP }
+fn threshold(cap: usize) -> f32 { cap as f32 * (grid::BLOCK + grid::GAP) - grid::GAP }
 
 fn steps(height: f32) -> f32 { (height / packing::QUANTUM).round_ties_even() }
 
@@ -354,7 +357,7 @@ fn shortest(stacks: &[Stack]) -> usize {
 fn repair(cached: &Cached, heights: &[f32], cap: usize, anchor: Option<usize>) -> (Rc<Plan>, Option<usize>) {
     let held: Option<usize> = anchor.and(cached.m_held);
     let kept: &Rc<Plan> = &cached.m_plan;
-    let best: f32 = partition(heights, kept.m_columns, layout::GAP).m_height;
+    let best: f32 = partition(heights, kept.m_columns, grid::GAP).m_height;
     let tolerated: f32 = best * (1.0 + packing::SLACK);
     let stacks: Vec<Stack> = kept.stacks(heights);
     if stacks[tallest(&stacks)].m_height <= tolerated {

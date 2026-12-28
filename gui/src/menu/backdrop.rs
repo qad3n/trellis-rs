@@ -1,11 +1,12 @@
+use super::geometry::layout::VEIL;
 use crate::context::Ui;
 use crate::pictures::Source;
 use crate::widgets::Fit;
-use trellis_core::math::{Color, Rect};
+use trellis_core::math::Rect;
 
-mod dim {
-    pub const DEFAULT: f32 = 0.35;
-    pub const MOST: f32 = 0.85;
+mod layout {
+    pub const DIM: f32 = 0.35;
+    pub const DARKEST: f32 = 0.85;
 }
 
 // a picture behind the whole window
@@ -18,7 +19,7 @@ pub struct Backdrop {
 
 impl Backdrop {
     pub fn new(source: impl Into<Source>) -> Self {
-        Self { m_source: source.into(), m_fit: Fit::Cover, m_dim: dim::DEFAULT }
+        Self { m_source: source.into(), m_fit: Fit::Cover, m_dim: layout::DIM }
     }
 
     pub fn withFit(mut self, fit: Fit) -> Self {
@@ -28,7 +29,7 @@ impl Backdrop {
 
     // the share of black over the picture
     pub fn withDim(mut self, share: f32) -> Self {
-        self.m_dim = share.clamp(0.0, dim::MOST);
+        self.m_dim = share.clamp(0.0, layout::DARKEST);
         self
     }
 
@@ -42,7 +43,7 @@ impl Backdrop {
         });
 
         let painter: &mut crate::Painter = ui.painter();
-        painter.rect(rect, Color::BLACK.withAlpha(self.m_dim));
+        painter.rect(rect, VEIL.withAlpha(self.m_dim));
         painter.popClip();
     }
 }

@@ -1,3 +1,4 @@
+use super::geometry::layout::VEIL;
 use crate::context::{Id, Ui};
 use crate::headless::Role;
 use crate::host::PointerButton;
@@ -9,7 +10,16 @@ use crate::theme::{Control, Paint, Slot, Theme};
 use crate::widgets::{self, Look, lights};
 use trellis_core::math::{Color, Rect};
 
-const PRESS_TINT: f32 = 0.25;
+mod layout {
+    // how far held text moves down
+    pub const SINK: f32 = 1.0;
+    pub const TINT: f32 = 0.25;
+    // room before and after the text
+    pub const TAB: [f32; 2] = [14.0, 4.0];
+    pub const SUB: [f32; 2] = [12.0, 12.0];
+    pub const BUTTON: [f32; 2] = [8.0, 8.0];
+    pub const PRIMARY: [f32; 2] = [12.0, 12.0];
+}
 
 struct PressRow {
     m_control: Control,
@@ -17,7 +27,6 @@ struct PressRow {
     m_style: TextStyle,
     m_align: Align,
     m_slot: Slot,
-    // room before and after the text
     m_pads: [f32; 2],
 }
 
@@ -28,7 +37,7 @@ const ROWS: [PressRow; 6] = [
         m_style: TextStyle::Compact,
         m_align: Align::Start,
         m_slot: Slot::MutedText,
-        m_pads: [14.0, 4.0],
+        m_pads: layout::TAB,
     },
     PressRow {
         m_control: Control::ActiveTab,
@@ -36,7 +45,7 @@ const ROWS: [PressRow; 6] = [
         m_style: TextStyle::CompactStrong,
         m_align: Align::Start,
         m_slot: Slot::Text,
-        m_pads: [14.0, 4.0],
+        m_pads: layout::TAB,
     },
     PressRow {
         m_control: Control::SubTab,
@@ -44,7 +53,7 @@ const ROWS: [PressRow; 6] = [
         m_style: TextStyle::Compact,
         m_align: Align::Center,
         m_slot: Slot::MutedText,
-        m_pads: [12.0, 12.0],
+        m_pads: layout::SUB,
     },
     PressRow {
         m_control: Control::ActiveSub,
@@ -52,7 +61,7 @@ const ROWS: [PressRow; 6] = [
         m_style: TextStyle::CompactStrong,
         m_align: Align::Center,
         m_slot: Slot::Text,
-        m_pads: [12.0, 12.0],
+        m_pads: layout::SUB,
     },
     PressRow {
         m_control: Control::Button,
@@ -60,7 +69,7 @@ const ROWS: [PressRow; 6] = [
         m_style: TextStyle::Body,
         m_align: Align::Center,
         m_slot: Slot::Text,
-        m_pads: [8.0, 8.0],
+        m_pads: layout::BUTTON,
     },
     PressRow {
         m_control: Control::Primary,
@@ -68,7 +77,7 @@ const ROWS: [PressRow; 6] = [
         m_style: TextStyle::Strong,
         m_align: Align::Center,
         m_slot: Slot::Text,
-        m_pads: [12.0, 12.0],
+        m_pads: layout::PRIMARY,
     },
 ];
 
@@ -88,14 +97,13 @@ pub(crate) fn press(ui: &mut Ui<'_>, id: Id, rect: Rect, label: &str, control: C
 
     widgets::frame(ui.painter(), &theme, rect, body.m_fill, body.m_border);
 
-    // held text moves down a pixel
-    let shift: f32 = if held { 1.0 } else { 0.0 };
+    let shift: f32 = if held { layout::SINK } else { 0.0 };
     let [before, after]: [f32; 2] = row.m_pads;
     let room: Rect = Rect::new(rect.x + before, rect.y + shift, (rect.w - before - after).max(0.0), rect.h);
     ui.caption(room, label, row.m_style, row.m_align, ink);
 
     let painter: &mut Painter = ui.painter();
-    painter.roundRect(rect, theme.rounding.widget, Color::BLACK.withAlpha(PRESS_TINT * pressed));
+    painter.roundRect(rect, theme.rounding.widget, VEIL.withAlpha(layout::TINT * pressed));
 
     widgets::focusRing(ui, &state);
 

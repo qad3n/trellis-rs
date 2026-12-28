@@ -1,3 +1,4 @@
+use super::geometry::layout::VEIL;
 use super::press::press;
 use crate::context::{Id, Ui};
 use crate::input::{Input, Key, Shortcut};
@@ -17,9 +18,9 @@ mod layout {
     pub const BUTTON_WIDTH: f32 = 90.0;
     pub const BUTTON_HEIGHT: f32 = 32.0;
     pub const BUTTON_GAP: f32 = 10.0;
+    pub const SCRIM: f32 = 0.5;
 }
 
-const SCRIM: f32 = 0.5;
 const CONFIRM: &str = "OK";
 const CANCEL: &str = "Cancel";
 
@@ -89,7 +90,7 @@ impl Notice {
                 ui.block(window);
             }
 
-            let scrim: Color = Color::BLACK.withAlpha((SCRIM * dim).clamp(0.0, 1.0) * light);
+            let scrim: Color = VEIL.withAlpha((layout::SCRIM * dim).clamp(0.0, 1.0) * light);
             ui.painter().rect(window, scrim);
             ui.sealed(!self.m_open, |ui| {
                 ui.faded(light, |ui| {

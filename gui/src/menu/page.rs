@@ -1,4 +1,5 @@
-use super::plan::{Change, Measure, Plan, Planned, Planner, Request, columnWidth, layout};
+use super::plan::layout::grid;
+use super::plan::{Change, Measure, Plan, Planned, Planner, Request, columnWidth};
 use super::switch::{Entry, Move, Wave};
 use crate::context::{Id, Ui};
 use crate::layout::Stack;
@@ -11,10 +12,12 @@ use std::time::Duration;
 use trellis_core::math::Rect;
 use trellis_core::{FxHashMap, Vec2};
 
-// seconds a left block keeps its place
-const HOLD: f64 = 0.35;
-// how far outside the view blocks still draw
-const CULL: f32 = 96.0;
+mod layout {
+    // seconds a left block keeps its place
+    pub const HOLD: f64 = 0.35;
+    // how far outside the view blocks still draw
+    pub const CULL: f32 = 96.0;
+}
 
 // how one block moves
 #[derive(Clone, Copy, Debug)]
@@ -50,7 +53,7 @@ impl Pages {
     }
 
     pub(crate) fn release(&mut self, now: f64) -> Option<Duration> {
-        let left: f64 = self.m_anchor.filter(|anchor| anchor.m_seen < now)?.m_seen + HOLD - now;
+        let left: f64 = self.m_anchor.filter(|anchor| anchor.m_seen < now)?.m_seen + layout::HOLD - now;
         if left < 0.0 {
             self.m_anchor = None;
             return None;
@@ -59,7 +62,7 @@ impl Pages {
     }
 
     fn anchor(&self, blocks: &[Id], frozen: bool, now: f64) -> Option<usize> {
-        let anchor: Anchor = self.m_anchor.filter(|anchor| frozen || now - anchor.m_seen <= HOLD)?;
+        let anchor: Anchor = self.m_anchor.filter(|anchor| frozen || now - anchor.m_seen <= layout::HOLD)?;
         blocks.iter().position(|block| *block == anchor.m_block)
     }
 
@@ -167,12 +170,12 @@ impl MenuView<'_> {
         let mut draw = |ui: &mut Ui<'_>| {
             for index in &plan.m_order {
                 let column: usize = plan.m_assigned[*index];
-                let x: f32 = room.x + column as f32 * (width + layout::GAP);
+                let x: f32 = room.x + column as f32 * (width + grid::GAP);
                 let height: f32 = self.m_pages.m_planner.live(ids[*index]);
                 let target: Rect = Rect::new(x, room.y + tops[column], width.min(room.w), height);
                 let slotted: Slotted =
                     Slotted { m_id: ids[*index], m_target: target, m_room: room, m_measuring: planned.m_measuring };
-                tops[column] += self.block(ui, &slotted, |ui| add(ui, *index)) + layout::GAP;
+                tops[column] += self.block(ui, &slotted, |ui| add(ui, *index)) + grid::GAP;
             }
         };
         if planned.m_measuring {
@@ -181,7 +184,7 @@ impl MenuView<'_> {
             draw(ui);
         }
 
-        let height: f32 = tops.into_iter().fold(0.0, f32::max) - layout::GAP;
+        let height: f32 = tops.into_iter().fold(0.0, f32::max) - grid::GAP;
         ui.place(Vec2::new(room.w, height.max(0.0)));
     }
 
@@ -239,7 +242,7 @@ impl MenuView<'_> {
     }
 
     fn culled(&self, rect: Rect) -> bool {
-        let near: bool = rect.bottom() >= self.m_rect.y - CULL && rect.y <= self.m_rect.bottom() + CULL;
+        let near: bool = rect.bottom() >= self.m_rect.y - layout::CULL && rect.y <= self.m_rect.bottom() + layout::CULL;
         !self.m_stage.m_frozen && !near
     }
 
@@ -293,9 +296,9 @@ fn drawBox(ui: &mut Ui<'_>, rect: Rect, glow: f32) {
 fn content(ui: &mut Ui<'_>, id: Id, rect: Rect, add: impl FnOnce(&mut Ui<'_>)) -> Measure {
     let outer: f32 = std::mem::take(&mut ui.m_unsettled);
     let (_, content): ((), Vec2) = ui.id(id, |ui| {
-        ui.stackAt("block", rect.inset(layout::PAD), Stack::vertical(), |ui| ui.flowRows("rows", true, add))
+        ui.stackAt("block", rect.inset(grid::PAD), Stack::vertical(), |ui| ui.flowRows("rows", true, add))
     });
     let drift: f32 = std::mem::replace(&mut ui.m_unsettled, outer);
-    let live: f32 = content.y + layout::PAD * 2.0;
+    let live: f32 = content.y + grid::PAD * 2.0;
     Measure { m_live: live, m_settled: live + drift }
 }

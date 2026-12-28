@@ -200,7 +200,7 @@ impl Menu {
         }
 
         let id: Id = ui.makeId("menu");
-        let reach: Rect = rect.inset(-geometry::window::REACH);
+        let reach: Rect = rect.inset(-geometry::layout::window::REACH);
         ui.floating(id, reach, |ui| {
             ui.id(id, |ui| {
                 ui.sealed(!self.m_open, |ui| ui.faded(light, |ui| self.draw(ui, id, tabs, light, &mut add)));

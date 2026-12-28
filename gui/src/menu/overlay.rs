@@ -1,3 +1,4 @@
+use super::geometry::layout::VEIL;
 use crate::context::{Id, Ui};
 use crate::layout::Align;
 use crate::motion::Fade;
@@ -34,7 +35,7 @@ impl Ui<'_> {
                 ui.block(screen);
             }
 
-            ui.painter().rect(screen, Color::BLACK.withAlpha(layout::SCRIM * light));
+            ui.painter().rect(screen, VEIL.withAlpha(layout::SCRIM * light));
             ui.sealed(!open, |ui| {
                 ui.faded(light, |ui| {
                     drawFrame(ui.painter(), &theme, rect, band, content);
