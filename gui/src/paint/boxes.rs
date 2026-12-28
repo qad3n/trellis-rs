@@ -9,11 +9,6 @@ mod trim {
     pub const TINT: f32 = 0.49;
 }
 
-mod shade {
-    pub const LINE: f32 = 1.0;
-    pub const FACTOR: f32 = 0.7;
-}
-
 impl Painter {
     // a box whose fill stops where its border starts
     pub fn framed(&mut self, rect: Rect, radius: f32, thickness: f32, fill: Color, edge: Color) {
@@ -95,15 +90,15 @@ impl Painter {
 
     // a one pixel shade of a surface across a box
     pub(crate) fn shade(&mut self, metrics: &BoxMetrics, top: f32, surface: Color) {
-        let thickness: f32 = grid::snapSize(shade::LINE, self.scale());
+        let thickness: f32 = grid::snapSize(self.shading().line, self.scale());
         let outer: Rect = metrics.m_outer;
         let clear: bool = top >= outer.y + metrics.m_radius && top + thickness <= outer.bottom() - metrics.m_radius;
-        self.across(metrics, top, thickness, clear, surface.scaled(shade::FACTOR));
+        self.across(metrics, top, thickness, clear, surface.scaled(self.shading().factor));
     }
 
     // the shade at the foot of a floating box
     pub(crate) fn footShade(&mut self, metrics: &BoxMetrics, surface: Color) {
-        let thickness: f32 = grid::snapSize(shade::LINE, self.scale());
+        let thickness: f32 = grid::snapSize(self.shading().line, self.scale());
         self.shade(metrics, metrics.inner().bottom() - thickness, surface);
     }
 

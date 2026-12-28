@@ -1,6 +1,7 @@
 use crate::context::Id;
 use crate::pictures::{Picture, Pictures, Source};
 use crate::text::{Face, FontSet};
+use crate::theme::style::ShadeStyle;
 pub use metrics::BoxMetrics;
 pub(crate) use tape::{Snapshot, Tape, Touch};
 use trellis_core::math::{Color, Rect, arcPoints};
@@ -78,6 +79,7 @@ pub struct Painter {
     m_depth: u32,
     m_alpha: f32,
     m_scale: f32,
+    m_shade: ShadeStyle,
     m_origins: Vec<Vec2>,
     m_unsnapped: u32,
     // last frame's shapes in recorded order so a surface that stops drawing can fade out from them
@@ -97,6 +99,7 @@ impl Painter {
             m_depth: 0,
             m_alpha: 1.0,
             m_scale: 1.0,
+            m_shade: ShadeStyle::default(),
             m_origins: Vec::new(),
             m_unsnapped: 0,
             m_previous: std::array::from_fn(|_| Vec::new()),
@@ -107,6 +110,10 @@ impl Painter {
     }
 
     pub fn scale(&self) -> f32 { self.m_scale }
+
+    pub(crate) fn shading(&self) -> ShadeStyle { self.m_shade }
+
+    pub(crate) fn setShading(&mut self, shade: ShadeStyle) { self.m_shade = shade; }
 
     pub(crate) fn setScale(&mut self, scale: f32) { self.m_scale = scale; }
 

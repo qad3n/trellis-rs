@@ -11,7 +11,7 @@ use crate::paint::{Layer, Mark, Painter, Plane};
 use crate::pictures::Picture;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::{Face, FontSet, TextStyle};
-use crate::theme::{Slot, Theme};
+use crate::theme::{Slot, Style, Theme};
 use crate::widgets::{self, Item, Look, Note, Tone};
 use std::any::Any;
 use std::cell::RefMut;
@@ -25,15 +25,6 @@ use trellis_render::{Gpu, PixelCanvas, Sprite};
 
 const ROOT_KEY: &str = "root";
 const TIP_KEY: &str = "tooltip";
-// drop target outline in border widths
-const DROP_EDGE: f32 = 2.0;
-
-mod tip {
-    pub const PAD: (f32, f32) = (10.0, 6.0);
-    pub const SLACK: f32 = 2.0;
-    // room between a tip and the screen edge or pointer
-    pub const MARGIN: f32 = 4.0;
-}
 
 // frame pacing for motion that never ends, so a looping widget never redraws at the display rate
 mod pace {
@@ -550,8 +541,14 @@ impl<'f> Ui<'f> {
         let padding: f32 = theme.spacing.sm;
         let id: Id = state.m_id.with(TIP_KEY);
         let last: Vec2 = *self.state::<Vec2>(id);
-        let rect: Rect =
-            tipRect(state.m_rect, self.m_gui.m_input.pointer(), last, self.m_gui.m_screen, theme.spacing.lg);
+        let rect: Rect = tipRect(
+            state.m_rect,
+            self.m_gui.m_input.pointer(),
+            last,
+            self.m_gui.m_screen,
+            theme.spacing.lg,
+            &theme.style,
+        );
         let inner: Rect = Rect::new(rect.x + padding, rect.y + padding, theme.sizes.tip_width - padding * 2.0, rect.h);
 
         let layer: Layer = self.m_gui.m_painter.layer().max(Layer::Tooltips);
@@ -584,6 +581,7 @@ impl<'f> Ui<'f> {
 
     // a small box of lines beside a point that stays on screen, drawn over everything at once
     pub(crate) fn readout(&mut self, at: Vec2, lines: &[String]) {
+        let skin: Style = self.theme().style;
         if lines.is_empty() {
             return;
         }
@@ -609,7 +607,7 @@ impl<'f> Ui<'f> {
 
         let mut y: f32 = panel.y + pad;
         for (line, size) in lines.iter().zip(&sizes) {
-            painter.text(Vec2::new(panel.x + pad, y - widgets::touch::LIFT), Face::Sans, theme.fonts.small, line, ink);
+            painter.text(Vec2::new(panel.x + pad, y - skin.touch.lift), Face::Sans, theme.fonts.small, line, ink);
 
             y += size.y;
         }
@@ -634,6 +632,7 @@ impl<'f> Ui<'f> {
 
     // the carried value of the asked type when it is let go over the rect, the rect lights while it hovers
     pub(crate) fn drop<T: Clone + 'static>(&mut self, id: Id, rect: Rect) -> Option<T> {
+        let skin: Style = self.theme().style;
         let carried: &Carried = self.m_gui.m_carried.as_ref()?;
         let value: T = carried.m_value.downcast_ref::<T>()?.clone();
         let pointer: Vec2 = self.m_gui.m_input.pointer()?;
@@ -643,7 +642,7 @@ impl<'f> Ui<'f> {
 
         let (radius, border): (f32, f32) = (self.theme().rounding.widget, self.theme().sizes.border);
         let accent: Color = self.color(Slot::Accent);
-        self.painter().border(rect, radius, border * DROP_EDGE, accent);
+        self.painter().border(rect, radius, border * skin.drop.edge, accent);
 
         if !self.m_gui.m_input.button(PointerButton::Primary).m_released {
             return None;
@@ -654,19 +653,21 @@ impl<'f> Ui<'f> {
     }
 
     fn drawTip(&mut self) {
+        let skin: Style = self.theme().style;
         let Some((text, anchor, layer)) = self.m_gui.m_tip.m_show.take() else {
             return;
         };
 
         let theme: Theme = self.m_gui.m_theme;
-        let pad: Vec2 = Vec2::new(tip::PAD.0, tip::PAD.1);
+        let pad: Vec2 = Vec2::new((skin.tip.pad_x, skin.tip.pad_y).0, (skin.tip.pad_x, skin.tip.pad_y).1);
         let style: TextStyle = TextStyle::Small;
         let size: f32 = style.size(&theme.fonts);
         let wrap: f32 = theme.sizes.tip_width;
         let measured: Vec2 = self.m_gui.m_fonts.borrow_mut().measureWrapped(style.face(), size, &text, wrap);
-        let content: Vec2 = Vec2::new((measured.x + tip::SLACK).min(wrap), measured.y + tip::SLACK);
+        let content: Vec2 = Vec2::new((measured.x + skin.tip.slack).min(wrap), measured.y + skin.tip.slack);
         let bounds: Vec2 = content + pad * 2.0;
-        let rect: Rect = tipRect(anchor, self.m_gui.m_input.pointer(), bounds, self.m_gui.m_screen, theme.spacing.lg);
+        let rect: Rect =
+            tipRect(anchor, self.m_gui.m_input.pointer(), bounds, self.m_gui.m_screen, theme.spacing.lg, &theme.style);
 
         let previous: Layer = self.m_gui.m_painter.setLayer(layer);
         let id: Id = Id::new((TIP_KEY, text.as_str()));
@@ -675,7 +676,7 @@ impl<'f> Ui<'f> {
                 let painter: &mut Painter = &mut ui.m_gui.m_painter;
                 widgets::tipBox(painter, &theme, rect);
 
-                let origin: Vec2 = rect.pos() + pad - Vec2::new(0.0, widgets::touch::LIFT);
+                let origin: Vec2 = rect.pos() + pad - Vec2::new(0.0, skin.touch.lift);
                 painter.textWrapped(origin, style.face(), size, wrap, &text, theme.palette.get(Slot::Text));
             });
         });
@@ -764,14 +765,14 @@ impl<'f> Ui<'f> {
 }
 
 // right of and below the pointer, or on its other side where that leaves the screen
-fn tipRect(anchor: Rect, pointer: Option<Vec2>, size: Vec2, screen: Rect, offset: f32) -> Rect {
+fn tipRect(anchor: Rect, pointer: Option<Vec2>, size: Vec2, screen: Rect, offset: f32, skin: &Style) -> Rect {
     let at: Vec2 = pointer.unwrap_or(Vec2::new(anchor.x, anchor.bottom()));
     let side = |at: f32, size: f32, low: f32, high: f32| {
-        if at + offset + size <= high - tip::MARGIN {
+        if at + offset + size <= high - skin.tip.margin {
             return at + offset;
         }
 
-        (at - size - tip::MARGIN).max(low + tip::MARGIN)
+        (at - size - skin.tip.margin).max(low + skin.tip.margin)
     };
     let x: f32 = side(at.x, size.x, screen.x, screen.right());
     let y: f32 = side(at.y, size.y, screen.y, screen.bottom());
@@ -789,14 +790,14 @@ mod tests {
     fn tipsSitPastThePointerOrOnItsOtherSide() {
         let anchor: Rect = Rect::new(10.0, 10.0, 20.0, 10.0);
         let size: Vec2 = Vec2::new(30.0, 20.0);
-        let below: Rect = tipRect(anchor, Some(Vec2::new(15.0, 15.0)), size, SCREEN, OFFSET);
+        let below: Rect = tipRect(anchor, Some(Vec2::new(15.0, 15.0)), size, SCREEN, OFFSET, &Style::default());
         assert_eq!(below.pos(), Vec2::new(25.0, 25.0));
 
-        let edge: Rect = tipRect(anchor, Some(Vec2::new(95.0, 15.0)), size, SCREEN, OFFSET);
+        let edge: Rect = tipRect(anchor, Some(Vec2::new(95.0, 15.0)), size, SCREEN, OFFSET, &Style::default());
         assert_eq!(edge.x, 61.0);
 
         let low: Rect = Rect::new(10.0, 80.0, 20.0, 10.0);
-        let above: Rect = tipRect(low, Some(Vec2::new(15.0, 85.0)), size, SCREEN, OFFSET);
+        let above: Rect = tipRect(low, Some(Vec2::new(15.0, 85.0)), size, SCREEN, OFFSET, &Style::default());
         assert_eq!(above.y, 61.0);
     }
 }

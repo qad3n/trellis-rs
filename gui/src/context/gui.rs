@@ -289,6 +289,7 @@ impl Gui {
         self.m_fonts.borrow_mut().setScale(scale);
 
         self.m_painter.setScale(scale);
+        self.m_painter.setShading(self.m_theme.style.shade);
 
         self.m_screen = Rect::new(0.0, 0.0, frame.m_width as f32 / scale, frame.m_height as f32 / scale);
 
