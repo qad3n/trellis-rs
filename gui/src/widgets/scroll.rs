@@ -13,10 +13,17 @@ use trellis_core::{FxBuildHasher, FxHashMap, Vec2};
 
 mod fade {
     pub const BAND: f32 = 32.0;
-    pub const SLICES: usize = 8;
+    pub const SLICES: usize = 16;
 }
 
-const LEAST_THUMB: f32 = 20.0;
+mod bar {
+    pub const LEAST: f32 = 20.0;
+    // room beside a bar that still takes the pointer
+    pub const REACH: f32 = 6.0;
+    // presence under which a bar is gone
+    pub const FAINT: f32 = 0.004;
+}
+
 // room between content and its bar
 const GUTTER: f32 = 6.0;
 
@@ -41,6 +48,24 @@ struct ScrollState {
     m_offset: Vec2,
     m_content: Vec2,
     m_view: Vec2,
+}
+
+// where one bar draws and how much of it shows
+#[derive(Clone, Copy, Debug)]
+struct Bar {
+    m_id: Id,
+    m_track: Rect,
+    m_upright: bool,
+    m_light: f32,
+}
+
+// one bar's thumb as last shown and where a hand holds it
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Knob {
+    m_start: f32,
+    m_size: f32,
+    m_track: f32,
+    m_grab: Option<f32>,
 }
 
 // line heights of a log measured once per text, kept while the width and text size stay
@@ -93,6 +118,15 @@ fn thumb(view: f32, content: f32, offset: f32, track: f32, least: f32) -> (f32, 
     let travel: f32 = content - view;
     let start: f32 = (offset / travel).clamp(0.0, 1.0) * (track - length);
     (start, length)
+}
+
+// the offset a held thumb asks for
+fn dragged(at: f32, grab: f32, range: f32, limit: f32) -> f32 {
+    if range <= 0.0 {
+        return 0.0;
+    }
+
+    ((at - grab) / range).clamp(0.0, 1.0) * limit
 }
 
 // the offset that keeps a span in view, moving as little as it can
@@ -260,11 +294,16 @@ impl<'f> Ui<'f> {
         let tall: f32 = room.h.max(theme.sizes.popup);
         // a view that only scrolls across grows by its bar so the bar never covers the last row
         let across: bool = !axes.vertical() && axes.horizontal() && saved.m_content.x > room.w;
+        let (idX, idY): (Id, Id) = (id.with("x"), id.with("y"));
         let below: f32 = if across { bar + GUTTER } else { 0.0 };
         let desired: Vec2 = Vec2::new(saved.m_content.x.min(room.w), saved.m_content.y.min(tall) + below);
         let rect: Rect = self.place(desired);
-        let showY: bool = axes.vertical() && saved.m_content.y > rect.h;
-        let showX: bool = axes.horizontal() && saved.m_content.x > rect.w - if showY { bar + GUTTER } else { 0.0 };
+        let overY: bool = axes.vertical() && saved.m_content.y > rect.h;
+        let lightY: f32 = self.presence(idY.with("presence"), overY, spring::extent(bar, rect.h));
+        let showY: bool = overY || lightY > bar::FAINT;
+        let overX: bool = axes.horizontal() && saved.m_content.x > rect.w - if showY { bar + GUTTER } else { 0.0 };
+        let lightX: f32 = self.presence(idX.with("presence"), overX, spring::extent(rect.w, bar));
+        let showX: bool = overX || lightX > bar::FAINT;
         let gutter: Vec2 = Vec2::new(if showY { bar + GUTTER } else { 0.0 }, if showX { bar + GUTTER } else { 0.0 });
         let view: Rect = Rect::fromPosSize(rect.pos(), (rect.size() - gutter).max(Vec2::ZERO));
         let hover: ItemState = self.interact(id, rect, Sense::hover());
@@ -281,11 +320,12 @@ impl<'f> Ui<'f> {
         }
 
         // wheel, keys and track pages ease to the target while a thumb drag follows the hand
-        let (idX, idY): (Id, Id) = (id.with("x"), id.with("y"));
         let shown: Vec2 = Vec2::new(
-            self.shown(idX.with("ease"), offset.x, self.active() == Some(idX), view.w),
-            self.shown(idY.with("ease"), offset.y, self.active() == Some(idY), view.h),
-        );
+            self.shown(idX.with("ease"), offset.x, self.active() == Some(idX), 1.0),
+            self.shown(idY.with("ease"), offset.y, self.active() == Some(idY), 1.0),
+        )
+        .clamp(Vec2::ZERO, limit);
+
         let scale: f32 = self.m_gui.m_painter.scale();
         let snapped: Vec2 = Vec2::new(grid::roundHalfUp(shown.x * scale), grid::roundHalfUp(shown.y * scale)) / scale;
         let width: f32 = if axes.horizontal() { WIDE } else { view.w };
@@ -318,12 +358,14 @@ impl<'f> Ui<'f> {
         let limit: Vec2 = (content - view.size()).max(Vec2::ZERO);
         if showY {
             let track: Rect = Rect::new(rect.right() - bar, view.y, bar, view.h);
-            offset.y = self.scrollbar(idY, track, true, (view.h, content.y), (offset.y, shown.y));
+            let bar: Bar = Bar { m_id: idY, m_track: track, m_upright: true, m_light: lightY };
+            offset.y = self.scrollbar(bar, (view.h, content.y), (offset.y, shown.y));
         }
 
         if showX {
             let track: Rect = Rect::new(view.x, rect.bottom() - bar, view.w, bar);
-            offset.x = self.scrollbar(idX, track, false, (view.w, content.x), (offset.x, shown.x));
+            let bar: Bar = Bar { m_id: idX, m_track: track, m_upright: false, m_light: lightX };
+            offset.x = self.scrollbar(bar, (view.w, content.x), (offset.x, shown.x));
         }
 
         let next: ScrollState =
@@ -372,38 +414,66 @@ impl<'f> Ui<'f> {
 
     // draws one bar lit while it is used and returns the target after a thumb drag or a press on the track,
     // sizes are the view and content lengths and offsets the target and the one shown
-    fn scrollbar(&mut self, id: Id, track: Rect, upright: bool, sizes: (f32, f32), offsets: (f32, f32)) -> f32 {
+    fn scrollbar(&mut self, bar: Bar, sizes: (f32, f32), offsets: (f32, f32)) -> f32 {
         let theme: Theme = *self.theme();
+        let Bar { m_id: id, m_track: track, m_upright: upright, m_light: light } = bar;
         let ((view, content), (offset, shown)): ((f32, f32), (f32, f32)) = (sizes, offsets);
+        let limit: f32 = (content - view).max(0.0);
         let length: f32 = if upright { track.h } else { track.w };
-        let least: f32 = LEAST_THUMB;
-        let (start, size): (f32, f32) = thumb(view, content, shown, length, least);
-        let knob: Rect = if upright {
-            Rect::new(track.x, track.y + start, track.w, size)
-        } else {
-            Rect::new(track.x + start, track.y, size, track.h)
-        };
+        let mut knob: Knob = *self.state::<Knob>(id);
+        if limit > 0.0 {
+            let target: f32 = thumb(view, content, shown, length, bar::LEAST).1;
+            let instant: bool = knob.m_grab.is_some() || knob.m_track != length;
 
-        let grab: ItemState = self.interact(id, knob, Sense::drag());
-        let page: ItemState = self.interact(id.with("track"), track, Sense::click());
-        let travel: f32 = (length - size).max(f32::EPSILON);
-        let ratio: f32 = (content - view) / travel;
-        let mut next: f32 = offset;
-        if grab.m_dragged {
-            let delta: Vec2 = self.events().delta();
-            next += if upright { delta.y } else { delta.x } * ratio;
+            knob.m_track = length;
+            knob.m_size = self.shown(id.with("thumb"), target, instant, 1.0);
+            knob.m_start = (shown / limit).clamp(0.0, 1.0) * (length - knob.m_size);
         }
 
-        if let Some(pointer) = self.events().pointer().filter(|_| page.m_clicked) {
-            let at: f32 = if upright {
+        let reach: Vec2 = if upright {
+            Vec2::new(bar::REACH, 0.0)
+        } else {
+            Vec2::new(0.0, bar::REACH)
+        };
+        let hit: Rect = Rect::fromPosSize(track.pos() - reach, track.size() + reach * 2.0);
+        let state: ItemState = self.interact(id, hit, Sense::drag());
+        let at: Option<f32> = self.events().pointer().map(|pointer| {
+            if upright {
                 pointer.y - track.y
             } else {
                 pointer.x - track.x
-            };
-            next += if at < start { -view } else { view };
-        }
+            }
+        });
+        let over = |at: f32| (knob.m_start..knob.m_start + knob.m_size).contains(&at);
+        let lit: bool = limit > 0.0 && (knob.m_grab.is_some() || state.m_hovered && at.is_some_and(over));
 
-        let lit: f32 = self.light(id.with(super::lights::HOVER), grab.m_hovered || grab.m_dragged);
+        // a press past the thumb centres it on the pointer
+        let mut next: f32 = offset;
+        let held: Option<f32> = at.filter(|_| state.m_pressed && limit > 0.0);
+        knob.m_grab = held.map(|at| {
+            knob.m_grab.unwrap_or(if over(at) {
+                at - knob.m_start
+            } else {
+                knob.m_size * 0.5
+            })
+        });
+        if let (Some(at), Some(grab)) = (held, knob.m_grab) {
+            next = dragged(at, grab, length - knob.m_size, limit);
+        }
+        *self.state::<Knob>(id) = knob;
+
+        let lit: f32 = self.light(id.with(super::lights::HOVER), lit);
+        let knob: Rect = if upright {
+            Rect::new(track.x, track.y + knob.m_start, track.w, knob.m_size)
+        } else {
+            Rect::new(track.x + knob.m_start, track.y, knob.m_size, track.h)
+        };
+        self.faded(light, |ui| ui.paintBar(&theme, track, knob, upright, lit));
+        next
+    }
+
+    // the track around the thumb and the thumb
+    fn paintBar(&mut self, theme: &Theme, track: Rect, knob: Rect, upright: bool, lit: f32) {
         let back: Color = theme.palette.get(Slot::TitleBar);
         let painter: &mut Painter = self.painter();
         let knob: Rect = painter.snap(knob);
@@ -425,7 +495,6 @@ impl<'f> Ui<'f> {
         }
         painter.rect(knob, theme.scrollThumb());
         painter.rect(knob, theme.scrollGlow().faded(lit));
-        next
     }
 }
 
@@ -463,6 +532,14 @@ mod tests {
         assert_eq!(thumb(10.0, 20.0, 0.0, 10.0, 2.0), (0.0, 5.0));
         assert_eq!(thumb(10.0, 20.0, 10.0, 10.0, 2.0), (5.0, 5.0));
         assert_eq!(thumb(10.0, LONG as f32, 0.0, 10.0, 2.0).1, 2.0);
+    }
+
+    #[test]
+    fn aHeldThumbFollowsThePointerAndStopsAtTheEnds() {
+        assert_eq!(dragged(30.0, 10.0, 40.0, 200.0), 100.0);
+        assert_eq!(dragged(90.0, 10.0, 40.0, 200.0), 200.0);
+        assert_eq!(dragged(0.0, 10.0, 40.0, 200.0), 0.0);
+        assert_eq!(dragged(5.0, 0.0, 0.0, 200.0), 0.0);
     }
 
     #[test]
