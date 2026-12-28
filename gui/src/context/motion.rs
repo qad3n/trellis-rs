@@ -313,7 +313,22 @@ impl Ui<'_> {
         }
 
         let limit: Option<f32> = (paid < 1.0).then_some(full * paid);
+        let outer: f32 = std::mem::take(&mut self.m_unsettled);
+        if let Some((_, flow)) = self.m_flows.last_mut() {
+            flow.enter(id);
+        }
+
         let (result, content): (R, Vec2) = self.clipped(limit, light, stack, add);
+        if let Some((_, flow)) = self.m_flows.last_mut() {
+            flow.exit();
+        }
+
+        let settled: f32 = if open {
+            content.y + self.m_unsettled
+        } else {
+            0.0
+        };
+        self.m_unsettled = outer + settled - limit.unwrap_or(content.y).min(content.y);
         self.state::<Opened>(id).0 = content.y;
         Some(result)
     }
@@ -505,12 +520,17 @@ impl Ui<'_> {
     }
 
     // a container whose rows from present appear, leave and hop to new places with motion
-    pub fn flow<R>(&mut self, key: impl Hash, add: impl FnOnce(&mut Self) -> R) -> R {
+    pub fn flow<R>(&mut self, key: impl Hash, add: impl FnOnce(&mut Self) -> R) -> R { self.flowRows(key, false, add) }
+
+    // bulk flows settle at once on big changes
+    pub(crate) fn flowRows<R>(&mut self, key: impl Hash, bulk: bool, add: impl FnOnce(&mut Self) -> R) -> R {
         self.flushItem();
 
         let id: Id = self.makeId(("flow", key));
         let frame: u64 = self.m_gui.m_storage.frame();
         let mut flow: Flow = std::mem::take(self.state::<Flow>(id));
+        flow.m_bulk = bulk;
+
         flow.begin(frame);
 
         self.m_flows.push((id, flow));
@@ -528,7 +548,7 @@ impl Ui<'_> {
         while let Some(index) = flow.nextGhost().or_else(|| flow.m_ghosts.iter().position(|ghost| !ghost.m_emitted)) {
             self.emitGhost(&mut flow, index);
         }
-        flow.end();
+        flow.end(&self.m_gui.m_clock);
 
         *self.state::<Flow>(id) = flow;
         result
@@ -561,6 +581,13 @@ impl Ui<'_> {
             }
         }
 
+        if let Some(ghost) = flow.adopt(row) {
+            let returned: Row = self.back(&ghost, flow.container());
+            flow.m_rows.insert(row, returned);
+
+            flow.arrive();
+        }
+
         while let Some(index) = flow.nextGhost() {
             self.emitGhost(&mut flow, index);
         }
@@ -568,6 +595,24 @@ impl Ui<'_> {
 
         self.m_flows.push((id, flow));
         self.drawRow(row, add)
+    }
+
+    // opens from the room the ghost had left
+    fn back(&self, ghost: &Ghost, container: Option<Id>) -> Row {
+        let clock: &Clock = &self.m_gui.m_clock;
+        let mut row: Row = Row {
+            m_height: ghost.m_height,
+            m_top: ghost.m_top,
+            m_payout: ghost.m_payout,
+            m_light: Motion::at(0.0, clock),
+            m_offset: Motion::at(0.0, clock),
+            m_container: container,
+            ..Row::default()
+        };
+        row.m_payout.reel(1.0, clock.payout(ghost.m_height, ghost.m_height), clock);
+
+        row.m_light.reel(1.0, clock.light(), clock);
+        row
     }
 
     // draws a row of the innermost flow, which stays open while the row's own content runs
@@ -583,6 +628,7 @@ impl Ui<'_> {
         let tape: Tape = self.m_gui.m_painter.startTape();
         let stack: Stack = Stack::vertical().withGap(Space::None);
         let (result, content): (R, Vec2) = self.clipped(limit, entry.m_light, stack, add);
+        self.m_unsettled += content.y - limit.unwrap_or(content.y).min(content.y);
 
         self.m_gui.m_painter.endTape(row, tape);
 
@@ -618,8 +664,13 @@ impl Ui<'_> {
         };
 
         let index: usize = flow.m_seen.len() - 1;
-        let animate: bool = flow.m_live;
+        let animate: bool = flow.joins();
         let armed: bool = flow.armed();
+        let container: Option<Id> = flow.container();
+        if !flow.m_rows.contains_key(&row) {
+            flow.arrive();
+        }
+
         let state: &mut Row = flow.m_rows.entry(row).or_insert_with(|| {
             let start: f32 = if animate { 0.0 } else { 1.0 };
             let mut fresh: Row = Row {
@@ -634,6 +685,8 @@ impl Ui<'_> {
             fresh.m_light.reel(1.0, clock.light(), &clock);
             fresh
         });
+
+        state.m_container = container;
 
         let jump: f32 = state.m_top - place.y;
         if armed && jump.abs() >= clock.tokens().solver.rest {
@@ -676,7 +729,7 @@ impl Ui<'_> {
                 continue;
             }
 
-            let Some(state) = flow.m_rows.get(&key).copied() else {
+            let Some(state) = flow.m_rows.get(&key).copied().filter(|state| flow.lingers(state)) else {
                 continue;
             };
 
@@ -717,6 +770,8 @@ impl Ui<'_> {
 
         let gap: f32 = self.region().gap();
         self.region().advance((ghost.m_height + gap) * paid);
+
+        self.m_unsettled -= (ghost.m_height + gap) * paid;
     }
 
     // starts a frame of a virtual list's rows, rows only light in when the list drew last frame with another count
