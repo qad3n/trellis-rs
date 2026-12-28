@@ -5,31 +5,39 @@ use crate::host::PointerButton;
 use crate::input::{Bind, Key, Tap};
 use crate::layout::Align;
 use crate::response::{ItemState, Response, Sense};
-use crate::text::TextStyle;
 use crate::theme::{Control, Paint, Slot, Theme};
+use layout::{button, wash};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 
-mod button {
-    // text padding at both ends then the spare room
-    pub const PAD: f32 = 42.0;
-    pub const LEAST: f32 = 120.0;
-    // the least label then the gap after it
-    pub const LABEL: f32 = 48.0;
-    pub const GAP: f32 = 8.0;
-    pub const TEXT: f32 = 10.0;
-}
+mod layout {
+    use crate::text::TextStyle;
 
-mod wash {
-    pub const CAPTURE: f32 = 0.16;
-    pub const CLASH: f32 = 0.22;
+    pub mod button {
+        use super::TextStyle;
+
+        pub const TEXT: TextStyle = TextStyle::Compact;
+        // text padding at both ends then the spare room
+        pub const PAD: f32 = 42.0;
+        pub const LEAST: f32 = 120.0;
+        // the least label then the gap after it
+        pub const LABEL: f32 = 48.0;
+        pub const GAP: f32 = 8.0;
+        pub const LEFT: f32 = 10.0;
+        // room between a button and its key
+        pub const SPLIT: f32 = 10.0;
+        // how far the text drops while pressed
+        pub const DROP: f32 = 1.0;
+    }
+
+    pub mod wash {
+        pub const CAPTURE: f32 = 0.16;
+        pub const CLASH: f32 = 0.22;
+    }
 }
 
 const PROMPT: &str = "<press a key>";
 const TIP: &str = "Bind a key, mouse button or combo like Ctrl + I. Right click to clear.";
-// room between a button and its key
-const SPLIT: f32 = 10.0;
-
 // the keys held while a button listens
 #[derive(Clone, Copy, Debug, Default)]
 struct Capture {
@@ -144,7 +152,7 @@ impl<'f> Ui<'f> {
         self.trail(button::GAP);
 
         let width: f32 = self.keyWidth(id, chord, row.w);
-        let press: Rect = Rect::new(row.x, row.y, row.w - width - SPLIT, row.h);
+        let press: Rect = Rect::new(row.x, row.y, row.w - width - button::SPLIT, row.h);
         let key: Rect = Rect::new(row.right() - width, row.y, width, row.h);
         self.together(|ui| {
             let clicked: bool = ui.actionAt(press, action);
@@ -171,7 +179,7 @@ impl<'f> Ui<'f> {
 
     fn keyWidth(&mut self, id: Id, chord: &KeyChord, room: f32) -> f32 {
         let text: String = self.keyText(id, chord);
-        endWidth(self.measure(TextStyle::Compact, &text).x + button::PAD, room)
+        endWidth(self.measure(button::TEXT, &text).x + button::PAD, room)
     }
 
     fn keyLook(&mut self, id: Id, chord: &KeyChord, clash: bool) -> Look {
@@ -238,10 +246,14 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, pick: &Pick) {
     let body: Paint = super::chrome(ui, state, control);
     super::frame(ui.painter(), &theme, rect, body.m_fill, body.m_border);
 
-    let shift: f32 = if super::held(state) { 1.0 } else { 0.0 };
-    let left: f32 = rect.x + button::TEXT;
+    let shift: f32 = if super::held(state) {
+        button::DROP
+    } else {
+        0.0
+    };
+    let left: f32 = rect.x + button::LEFT;
     let label: Rect = Rect::new(left, rect.y + shift, (rect.right() - left).max(0.0), rect.h);
-    ui.caption(label, &pick.m_text, TextStyle::Compact, Align::Start, theme.palette.get(Slot::Text));
+    ui.caption(label, &pick.m_text, button::TEXT, Align::Start, theme.palette.get(Slot::Text));
 
     let lit: f32 = ui.light(state.m_id.with(super::lights::ON), capturing);
     let tint: Color = if pick.m_wash == Wash::Clash {

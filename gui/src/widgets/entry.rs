@@ -5,15 +5,18 @@ use crate::context::{Id, Ui};
 use crate::input::{Key, Shortcut};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::{CharFilter, EditResult, mask};
+use layout::{GAP, width};
 use trellis_core::math::Rect;
 
-// room between a field and the buttons after it
-const GAP: f32 = 4.0;
+mod layout {
+    // room between a field and the buttons after it
+    pub const GAP: f32 = 4.0;
 
-mod width {
-    pub const REVEAL: f32 = 46.0;
-    pub const APPLY: f32 = 60.0;
-    pub const ROLL: f32 = 44.0;
+    pub mod width {
+        pub const REVEAL: f32 = 46.0;
+        pub const APPLY: f32 = 60.0;
+        pub const ROLL: f32 = 44.0;
+    }
 }
 
 const APPLY: &str = "Apply";

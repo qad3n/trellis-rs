@@ -7,27 +7,41 @@ use crate::layout::Align;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
 use crate::theme::{Control, Paint, Slot, Theme};
+use layout::{button, entry};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 
-mod button {
-    // text padding at both ends
-    pub const PAD: f32 = 30.0;
-    pub const LEAST: f32 = 120.0;
-    pub const GAP: f32 = 8.0;
-    // the most of a row a button beside a toggle takes
-    pub const SHARE: f32 = 0.5;
-}
+mod layout {
+    use crate::text::TextStyle;
 
-mod entry {
-    pub const HEIGHT: f32 = 24.0;
-    pub const TICK: f32 = 14.0;
-    pub const GAP: f32 = 6.0;
-    pub const PAD: f32 = 8.0;
-    pub const NOTE: f32 = 10.0;
-    pub const STATE: f32 = 12.0;
-    pub const SPARE: f32 = 10.0;
-    pub const DIM: f32 = 0.5;
+    pub mod button {
+        use super::TextStyle;
+
+        pub const TEXT: TextStyle = TextStyle::Compact;
+        // text padding at both ends
+        pub const PAD: f32 = 30.0;
+        pub const LEAST: f32 = 120.0;
+        pub const GAP: f32 = 8.0;
+        // the most of a row a button beside a toggle takes
+        pub const SHARE: f32 = 0.5;
+    }
+
+    pub mod entry {
+        use super::TextStyle;
+
+        pub const TEXT: TextStyle = TextStyle::Body;
+        // beside a box
+        pub const TICKED: TextStyle = TextStyle::Compact;
+        pub const NOTED: TextStyle = TextStyle::Compact;
+        pub const HEIGHT: f32 = 24.0;
+        pub const TICK: f32 = 14.0;
+        pub const GAP: f32 = 6.0;
+        pub const PAD: f32 = 8.0;
+        pub const NOTE: f32 = 10.0;
+        pub const STATE: f32 = 12.0;
+        pub const SPARE: f32 = 10.0;
+        pub const DIM: f32 = 0.5;
+    }
 }
 
 // what one option of a set says beside its name
@@ -133,7 +147,7 @@ impl<'f> Ui<'f> {
         let id: Id = self.makeId("cycle");
         let rect: Rect = self.placeFit(options);
         let mut state: ItemState = self.opener(id, rect);
-        let column: f32 = names.iter().map(|name| self.measure(TextStyle::Compact, name).x).fold(0.0, f32::max);
+        let column: f32 = names.iter().map(|name| self.measure(entry::NOTED, name).x).fold(0.0, f32::max);
         popup::show(self, id, rect, Side::Below, rect.w, |ui| {
             for (index, (option, at)) in options.iter().zip(states.iter_mut()).enumerate() {
                 let row: ItemState = ui.entryRow(index, option, entry::PAD, entry::STATE + column + entry::PAD, 0.0);
@@ -183,7 +197,7 @@ impl<'f> Ui<'f> {
         popup::show(self, id, rect, Side::Below, rect.w, |ui| {
             for (index, option) in choices.m_options.iter().enumerate().take(chosen.len()) {
                 let hint: Hint<'_> = choices.hint(index);
-                let column: f32 = ui.measure(TextStyle::Compact, hint.m_note).x;
+                let column: f32 = ui.measure(entry::NOTED, hint.m_note).x;
                 let noted: f32 = if hint.m_note.is_empty() {
                     0.0
                 } else {
@@ -226,7 +240,7 @@ impl<'f> Ui<'f> {
 
     // a popup row that asks for room for its text and what sits on both sides of it
     fn entryRow(&mut self, index: usize, text: &str, before: f32, after: f32, spare: f32) -> ItemState {
-        let width: f32 = before + self.measure(TextStyle::Body, text).x + after + spare;
+        let width: f32 = before + self.measure(entry::TEXT, text).x + after + spare;
         popup::want(self, width);
 
         let rect: Rect = self.place(Vec2::new(width, entry::HEIGHT));
@@ -246,8 +260,8 @@ impl<'f> Ui<'f> {
     }
 
     fn widest(&mut self, options: &[&str]) -> f32 {
-        let caret: f32 = self.measure(TextStyle::Compact, dropdown::CARET).x;
-        let text: f32 = options.iter().map(|option| self.measure(TextStyle::Compact, option).x).fold(0.0, f32::max);
+        let caret: f32 = self.measure(button::TEXT, dropdown::CARET).x;
+        let text: f32 = options.iter().map(|option| self.measure(button::TEXT, option).x).fold(0.0, f32::max);
         text + caret + button::PAD
     }
 }
@@ -271,7 +285,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, entry: &Entry) {
     super::frame(ui.painter(), &theme, rect, hover.m_fill, hover.m_border);
 
     let mut left: f32 = rect.x + entry::PAD;
-    let mut style: TextStyle = TextStyle::Body;
+    let mut style: TextStyle = entry::TEXT;
     let mut gap: f32 = entry::STATE;
     if let Some(on) = entry.m_tick {
         let top: f32 = rect.y + (rect.h - entry::TICK) * 0.5;
@@ -279,7 +293,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, entry: &Entry) {
         tick(ui, state.m_id.with("tick"), square, on, state.m_hovered && state.m_enabled);
 
         left = square.right() + entry::GAP;
-        style = TextStyle::Compact;
+        style = entry::TICKED;
         gap = entry::NOTE;
     }
 
@@ -291,7 +305,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, entry: &Entry) {
     let mut right: f32 = rect.right();
     if !entry.m_note.is_empty() {
         let note: Rect = Rect::new(right - entry::PAD - entry.m_column, rect.y, entry.m_column, rect.h);
-        ui.caption(note, &entry.m_note, TextStyle::Compact, Align::Start, muted);
+        ui.caption(note, &entry.m_note, entry::NOTED, Align::Start, muted);
 
         right = note.x - gap;
     }

@@ -7,26 +7,36 @@ use crate::context::{Id, Ui};
 use crate::input::Key;
 use crate::layout::Align;
 use crate::response::{ItemState, Response, Sense};
-use crate::text::{CharFilter, EditResult, TextStyle};
+use crate::text::{CharFilter, EditResult};
 use crate::theme::Slot;
+use layout::{reset, row};
 use std::ops::RangeInclusive;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 
-mod row {
-    pub const LABEL: f32 = 20.0;
-    pub const GAP: f32 = 2.0;
-    pub const TRACK: f32 = 20.0;
-    pub const EDIT: f32 = 22.0;
-    pub const EDIT_GAP: f32 = 10.0;
+mod layout {
+    use crate::text::TextStyle;
+
+    pub mod row {
+        use super::TextStyle;
+
+        pub const NAME: TextStyle = TextStyle::Strong;
+        pub const VALUE: TextStyle = TextStyle::Body;
+        pub const LABEL: f32 = 20.0;
+        pub const GAP: f32 = 2.0;
+        pub const TRACK: f32 = 20.0;
+        pub const EDIT: f32 = 22.0;
+        pub const EDIT_GAP: f32 = 10.0;
+    }
+
+    pub mod reset {
+        pub const HEIGHT: f32 = 24.0;
+        pub const WIDTH: f32 = 58.0;
+        pub const GAP: f32 = 6.0;
+    }
 }
 
-mod reset {
-    pub const TEXT: &str = "Reset";
-    pub const HEIGHT: f32 = 24.0;
-    pub const WIDTH: f32 = 58.0;
-    pub const GAP: f32 = 6.0;
-}
+const RESET: &str = "Reset";
 
 // the text of a slider being typed into
 #[derive(Clone, Debug, Default)]
@@ -107,7 +117,7 @@ impl<'f> Ui<'f> {
         if outside {
             let rect: Rect = Rect::new(whole.right() - reset::WIDTH, whole.y, reset::WIDTH, head);
             let safe: f64 = self.kept::<Safe>(id).0.unwrap_or(current);
-            if self.pressAt(id.with("reset"), rect, reset::TEXT).clicked() {
+            if self.pressAt(id.with("reset"), rect, RESET).clicked() {
                 next = gauge.clamp(safe);
             }
         } else {
@@ -143,9 +153,9 @@ impl<'f> Ui<'f> {
         self.rowLabel(host, rect, &name);
 
         let muted: Color = self.color(Slot::MutedText);
-        let left: f32 = rect.x + self.measure(TextStyle::Strong, &name).x;
+        let left: f32 = rect.x + self.measure(row::NAME, &name).x;
         let room: Rect = Rect::new(left, rect.y, rect.right() - left, rect.h);
-        self.dimmed(host, |ui| ui.caption(room, value, TextStyle::Body, Align::Start, muted));
+        self.dimmed(host, |ui| ui.caption(room, value, row::VALUE, Align::Start, muted));
     }
 
     fn startTyping<T: Number>(&mut self, id: Id, value: &T) {
@@ -171,7 +181,7 @@ impl<'f> Ui<'f> {
         let host: ItemState = self.interact(id.with("row"), whole, Sense::hover());
         let ink: Color = self.color(Slot::Text);
         let name: Rect = Rect::new(whole.x, whole.y, LABEL, whole.h);
-        self.dimmed(&host, |ui| ui.caption(name, &format!("{label}:"), TextStyle::Strong, Align::Start, ink));
+        self.dimmed(&host, |ui| ui.caption(name, &format!("{label}:"), row::NAME, Align::Start, ink));
 
         self.enabled(host.m_enabled);
 

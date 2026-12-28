@@ -5,31 +5,39 @@ use crate::context::{Id, Ui};
 use crate::headless::Role;
 use crate::layout::{Align, Size, Stack};
 use crate::response::{ItemState, Sense};
-use crate::text::TextStyle;
 use crate::theme::{Slot, Space, Theme};
+use layout::{INSET, row, shown};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 
-mod row {
-    pub const TALL: f32 = 42.0;
-    pub const COMPACT: f32 = 28.0;
-    pub const GAP: f32 = 4.0;
-    pub const PAD: f32 = 10.0;
-    pub const TOP: f32 = 4.0;
-    pub const TITLE: f32 = 18.0;
-    pub const DETAIL: f32 = 16.0;
-    pub const LEAST: f32 = 80.0;
-    // the chips and the box keep this off the title
-    pub const SPLIT: f32 = 8.0;
-    pub const DIM: f32 = 0.5;
-}
+mod layout {
+    use crate::text::TextStyle;
 
-mod shown {
-    pub const TALL: usize = 6;
-    pub const COMPACT: usize = 8;
-}
+    pub const INSET: f32 = 4.0;
 
-const INSET: f32 = 4.0;
+    pub mod row {
+        use super::TextStyle;
+
+        pub const HEADER: TextStyle = TextStyle::Body;
+        pub const TEXT: TextStyle = TextStyle::Compact;
+        pub const TALL: f32 = 42.0;
+        pub const COMPACT: f32 = 28.0;
+        pub const GAP: f32 = 4.0;
+        pub const PAD: f32 = 10.0;
+        pub const TOP: f32 = 4.0;
+        pub const TITLE: f32 = 18.0;
+        pub const DETAIL: f32 = 16.0;
+        pub const LEAST: f32 = 80.0;
+        // the chips and the box keep this off the title
+        pub const SPLIT: f32 = 8.0;
+        pub const DIM: f32 = 0.5;
+    }
+
+    pub mod shown {
+        pub const TALL: usize = 6;
+        pub const COMPACT: usize = 8;
+    }
+}
 
 // one row of a select list
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -210,10 +218,10 @@ impl Ui<'_> {
             end + gap - row::SPLIT
         };
         let title: Rect = Rect::new(rect.x, top, right - rect.x, row::TITLE);
-        self.caption(title, &item.m_title, TextStyle::Body, Align::Start, ink);
+        self.caption(title, &item.m_title, row::HEADER, Align::Start, ink);
         if !style.m_compact {
             let detail: Rect = Rect::new(rect.x, title.bottom(), rect.w, row::DETAIL);
-            self.caption(detail, &item.m_detail, TextStyle::Compact, Align::Start, muted);
+            self.caption(detail, &item.m_detail, row::TEXT, Align::Start, muted);
         }
     }
 }

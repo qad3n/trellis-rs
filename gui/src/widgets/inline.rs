@@ -4,20 +4,28 @@ use crate::context::{Id, Ui};
 use crate::layout::{Align, Axis, Memory, Region, Size};
 use crate::motion::Fade;
 use crate::response::{ItemState, Response, Sense};
-use crate::text::{Face, TextStyle};
+use crate::text::Face;
 use crate::theme::{Slot, Theme};
+use layout::{GAP, SWATCH, label};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 
-// room between the controls beside a toggle
-const GAP: f32 = 10.0;
-const SWATCH: f32 = 30.0;
+mod layout {
+    use crate::text::TextStyle;
 
-mod label {
-    // measured bold text runs a little short
-    pub const SLACK: f32 = 1.0;
-    // room a wrapped label keeps above and below in all
-    pub const PAD: f32 = 4.0;
+    // room between the controls beside a toggle
+    pub const GAP: f32 = 10.0;
+    pub const SWATCH: f32 = 30.0;
+
+    pub mod label {
+        use super::TextStyle;
+
+        pub const TEXT: TextStyle = TextStyle::Strong;
+        // measured bold text runs a little short
+        pub const SLACK: f32 = 1.0;
+        // room a wrapped label keeps above and below in all
+        pub const PAD: f32 = 4.0;
+    }
 }
 
 // the width the controls beside a toggle took last frame
@@ -100,11 +108,12 @@ impl<'f> Ui<'f> {
         let reserve: f32 = if side.is_some() { span } else { 0.0 };
         let lead: f32 = theme.sizes.check + theme.spacing.sm;
         let most: f32 = (width - lead - reserve).max(0.0);
-        let wanted: f32 = self.measure(TextStyle::Strong, text).x + label::SLACK;
+        let wanted: f32 = self.measure(label::TEXT, text).x + label::SLACK;
         let wraps: bool = wanted > most || text.contains('\n');
         let written: f32 = wanted.min(most);
         let tall: f32 = if wraps {
-            self.fonts().measureWrapped(TextStyle::Strong.face(), theme.fonts.body, text, written).y + label::PAD
+            self.fonts().measureWrapped(label::TEXT.face(), label::TEXT.size(&theme.fonts), text, written).y
+                + label::PAD
         } else {
             0.0
         };
@@ -175,11 +184,11 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, flag: &Flag) {
     let square: Rect = Rect::new(rect.x, rect.y + (theme.sizes.entry - side) * 0.5, side, side);
     tick(ui, state.m_id, square, flag.m_on, over);
 
-    let face: Face = TextStyle::Strong.face();
+    let face: Face = label::TEXT.face();
     let ink: Color = theme.palette.get(if over { Slot::HoverText } else { Slot::Text });
     let left: f32 = square.right() + theme.spacing.sm;
     let at: Vec2 = Vec2::new(left, rect.y + label::PAD * 0.5);
-    ui.painter().textWrapped(at, face, theme.fonts.body, rect.right() - left, &flag.m_text, ink);
+    ui.painter().textWrapped(at, face, label::TEXT.size(&theme.fonts), rect.right() - left, &flag.m_text, ink);
 
     let lit: f32 = super::ring(ui, state);
     let accent: Color = theme.palette.get(Slot::Accent).faded(lit);
