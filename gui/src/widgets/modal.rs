@@ -6,21 +6,14 @@ use crate::motion::Part;
 use crate::paint::Layer;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
-use crate::theme::{Slot, Space, Theme};
+use crate::theme::{Slot, Space, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect, spring};
 
-const SCRIM: f32 = 0.5;
 const CANCEL: &str = "Cancel";
 const CANCEL_TIP: &str = "Close without changes, same as Escape";
 const CLOSE: &str = "Close";
 const CLOSE_TIP: &str = "Close, same as Enter or Escape";
-
-mod buttons {
-    pub const WIDTH: f32 = 90.0;
-    pub const HEIGHT: f32 = 32.0;
-    pub const GAP: f32 = 10.0;
-}
 
 // the height a dialog measured last frame
 #[derive(Clone, Copy, Debug, Default)]
@@ -105,9 +98,10 @@ impl<'f> Ui<'f> {
 
     // the screen dimmed behind a dialog as it lights over the dialog's size
     fn scrim(&mut self, id: Id, rect: Rect) {
+        let skin: Style = self.theme().style;
         let screen: Rect = self.screen();
         let light: f32 = self.opening(Part::Popups, id, spring::extent(rect.w, rect.h));
-        let dim: f32 = (SCRIM * self.prefs().m_dim).clamp(0.0, 1.0);
+        let dim: f32 = (skin.modal.scrim * self.prefs().m_dim).clamp(0.0, 1.0);
         let scrim: Color = Color::BLACK.withAlpha(dim * light);
         self.painter().rect(screen, scrim);
     }
@@ -153,15 +147,16 @@ impl<'f> Ui<'f> {
 
     // a centred line of equal buttons
     fn answers(&mut self, texts: &[&str]) -> [Rect; 2] {
+        let skin: Style = self.theme().style;
         let pad: f32 = self.theme().spacing.sm;
         let widest: f32 = texts.iter().map(|text| self.measure(TextStyle::Body, text).x).fold(0.0, f32::max);
-        let width: f32 = (widest + pad * 2.0).max(buttons::WIDTH);
+        let width: f32 = (widest + pad * 2.0).max(skin.modal.button_width);
         let count: f32 = texts.len() as f32;
-        let whole: f32 = width * count + buttons::GAP * (count - 1.0);
+        let whole: f32 = width * count + skin.modal.button_gap * (count - 1.0);
         let room: f32 = self.available().w;
-        let line: Rect = self.place(Vec2::new(whole.max(room), buttons::HEIGHT));
+        let line: Rect = self.place(Vec2::new(whole.max(room), skin.modal.button_height));
         let left: f32 = line.center().x - whole * 0.5;
-        [0.0, width + buttons::GAP].map(|offset| Rect::new(left + offset, line.y, width, line.h))
+        [0.0, width + skin.modal.button_gap].map(|offset| Rect::new(left + offset, line.y, width, line.h))
     }
 
     fn answer(&mut self, text: &str, rect: Rect) -> Response<'_, 'f> {

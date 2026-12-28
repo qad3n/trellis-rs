@@ -1,9 +1,9 @@
-use super::{Item, Look, touch};
+use super::{Item, Look};
 use crate::context::{Id, Ui};
 use crate::paint::grid;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::{Face, FontSet, Layout, Markup, Run, TextStyle};
-use crate::theme::{Slot, Theme};
+use crate::theme::{Slot, Style, Theme};
 use std::ops::Range;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
@@ -105,6 +105,7 @@ impl<'f> Ui<'f> {
 }
 
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, rich: &Rich) {
+    let skin: Style = ui.theme().style;
     let rect: Rect = item.m_state.m_rect;
     let theme: Theme = *ui.theme();
     let base: Base = rich.m_base;
@@ -122,7 +123,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, rich: &Rich) {
 
     let ink: Color = theme.palette.get(rich.m_slot);
     let scale: f32 = ui.painter().scale();
-    let mut top: f32 = rect.y + ((rect.h - rich.m_height) * 0.5).max(0.0) - touch::LIFT;
+    let mut top: f32 = rect.y + ((rect.h - rich.m_height) * 0.5).max(0.0) - skin.touch.lift;
     let lines: Vec<Range<usize>> = base.lines(&mut ui.fonts(), &markup, rich.m_wrap);
     for range in lines {
         let (height, ascent): (f32, f32) = base.line(&mut ui.fonts(), &markup, range.clone());

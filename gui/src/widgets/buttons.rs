@@ -1,14 +1,9 @@
 use super::{Look, Tone};
 use crate::context::{Id, Ui};
 use crate::response::{ItemState, Response, Sense};
-use layout::GAP;
+use crate::theme::Style;
 use trellis_core::Vec2;
 use trellis_core::math::Rect;
-
-mod layout {
-    // room between buttons and after their row
-    pub const GAP: f32 = 8.0;
-}
 
 // one button of a row, an empty label keeps its place and draws nothing
 #[derive(Clone, Copy, Debug)]
@@ -41,22 +36,23 @@ impl<'a> Action<'a> {
 }
 
 // the cells of a row shared out evenly
-fn cells(rect: Rect, count: usize) -> impl Iterator<Item = Rect> {
-    let width: f32 = (rect.w - GAP * count.saturating_sub(1) as f32) / count.max(1) as f32;
-    (0..count).map(move |index| Rect::new(rect.x + index as f32 * (width + GAP), rect.y, width, rect.h))
+fn cells(rect: Rect, count: usize, skin: &Style) -> impl Iterator<Item = Rect> {
+    let width: f32 = (rect.w - skin.button.gap * count.saturating_sub(1) as f32) / count.max(1) as f32;
+    (0..count).map(move |index| Rect::new(rect.x + index as f32 * (width + skin.button.gap), rect.y, width, rect.h))
 }
 
 impl<'f> Ui<'f> {
     // buttons of one width side by side, returns the one clicked
     pub fn buttonRow(&mut self, actions: &[Action<'_>]) -> Option<usize> {
+        let skin: Style = self.theme().style;
         let size: Vec2 = Vec2::new(self.available().w, self.theme().sizes.control);
         let row: Rect = self.place(size);
 
-        self.trail(GAP);
+        self.trail(skin.button.gap);
 
         let mut clicked: Option<usize> = None;
         self.together(|ui| {
-            for (index, (action, rect)) in actions.iter().zip(cells(row, actions.len())).enumerate() {
+            for (index, (action, rect)) in actions.iter().zip(cells(row, actions.len(), &skin)).enumerate() {
                 if ui.actionAt(rect, action) {
                     clicked = Some(index);
                 }
@@ -105,10 +101,10 @@ mod tests {
     #[test]
     fn buttonsShareTheRowWithGapsBetweenThem() {
         let row: Rect = Rect::new(10.0, 0.0, 316.0, 28.0);
-        let three: Vec<Rect> = cells(row, 3).collect();
+        let three: Vec<Rect> = cells(row, 3, &Style::default()).collect();
         assert_eq!(three[0], Rect::new(10.0, 0.0, 100.0, 28.0));
         assert_eq!(three[2], Rect::new(226.0, 0.0, 100.0, 28.0));
-        assert_eq!(cells(row, 1).next(), Some(row));
-        assert_eq!(cells(row, 0).count(), 0);
+        assert_eq!(cells(row, 1, &Style::default()).next(), Some(row));
+        assert_eq!(cells(row, 0, &Style::default()).count(), 0);
     }
 }
