@@ -131,6 +131,7 @@ struct Record {
 struct Demo {
     m_page: Page,
     m_name: String,
+    m_password: String,
     m_notes: String,
     m_count: i32,
     m_speed: f32,
@@ -280,6 +281,7 @@ impl Demo {
         Self {
             m_page: Page::Input,
             m_name: String::new(),
+            m_password: String::new(),
             m_notes: String::new(),
             m_count: 3,
             m_speed: 1.5,
@@ -461,6 +463,9 @@ impl Demo {
         ui.form(|ui| {
             ui.field("Name", |ui| {
                 ui.input(&mut self.m_name, "Type a name").tip("One line of text, enter submits");
+            });
+            ui.field("Password", |ui| {
+                ui.secret(&mut self.m_password, "Type a password").tip("One masked line, copy and cut are off");
             });
             ui.field("Notes", |ui| {
                 ui.textArea(&mut self.m_notes, 4).tip("Several lines of text, enter starts a new line");

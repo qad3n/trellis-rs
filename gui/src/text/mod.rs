@@ -8,6 +8,7 @@ use trellis_core::math::Color;
 use trellis_render::{DrawList, Font, Gpu};
 
 mod edit;
+pub(crate) mod mask;
 mod motion;
 
 const SANS: &[u8] = include_bytes!("../../fonts/Inter.ttf");

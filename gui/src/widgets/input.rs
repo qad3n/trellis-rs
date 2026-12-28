@@ -16,6 +16,12 @@ impl<'f> Ui<'f> {
         self.textField(id, text, hint, Spec::line(CharFilter::Any))
     }
 
+    // one masked line of text
+    pub fn secret(&mut self, text: &mut String, hint: &str) -> Response<'_, 'f> {
+        let id: Id = self.makeId("secret");
+        self.textField(id, text, hint, Spec::secret())
+    }
+
     // several lines of text with the given number of lines shown, enter starts a new line
     pub fn textArea(&mut self, text: &mut String, lines: usize) -> Response<'_, 'f> {
         let id: Id = self.makeId("area");

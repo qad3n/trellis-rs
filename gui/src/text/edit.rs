@@ -1,3 +1,4 @@
+use super::mask;
 use super::motion::{floor, target};
 use crate::host::{Clipboard, Modifiers};
 use crate::input::{Input, Key, KeyPress};
@@ -87,6 +88,7 @@ pub struct TextEdit {
     m_multiline: bool,
     m_limit: Option<usize>,
     m_filter: CharFilter,
+    m_secret: bool,
 }
 
 impl TextEdit {
@@ -106,7 +108,22 @@ impl TextEdit {
 
     pub fn setFilter(&mut self, filter: CharFilter) { self.m_filter = filter; }
 
-    pub fn setPreedit(&mut self, preedit: Option<String>) { self.m_preedit = preedit.filter(|text| !text.is_empty()); }
+    // turns off copy and undo history
+    pub fn setSecret(&mut self, secret: bool) {
+        self.m_secret = secret;
+
+        if secret {
+            self.m_undo.clear();
+
+            self.m_redo.clear();
+        }
+    }
+
+    pub fn setPreedit(&mut self, preedit: Option<String>) {
+        let secret: bool = self.m_secret;
+        self.m_preedit =
+            preedit.filter(|text| !text.is_empty()).map(|text| if secret { mask::hide(&text) } else { text });
+    }
 
     pub fn selection(&self) -> Option<Range<usize>> {
         let range: Range<usize> = self.m_cursor.min(self.m_anchor)..self.m_cursor.max(self.m_anchor);
@@ -147,7 +164,7 @@ impl TextEdit {
             (Some(range), Move::Right, false) => Some(range.end),
             _ => None,
         };
-        let target: usize = collapse.unwrap_or_else(|| target(text, self.m_cursor, motion));
+        let target: usize = collapse.unwrap_or_else(|| self.reach(text, motion));
         self.place(target, select);
     }
 
@@ -168,7 +185,7 @@ impl TextEdit {
                     (false, true) => Move::WordLeft,
                     (true, true) => Move::WordRight,
                 };
-                let other: usize = target(text, self.m_cursor, motion);
+                let other: usize = self.reach(text, motion);
                 self.m_cursor.min(other)..self.m_cursor.max(other)
             }
         };
@@ -188,7 +205,7 @@ impl TextEdit {
 
     pub fn copy(&self, text: &str) -> Option<String> {
         let selected: &str = self.selected(text);
-        if selected.is_empty() {
+        if self.m_secret || selected.is_empty() {
             None
         } else {
             Some(selected.to_string())
@@ -274,6 +291,15 @@ impl TextEdit {
         result
     }
 
+    fn reach(&self, text: &str, motion: Move) -> usize {
+        let motion: Move = match motion {
+            Move::WordLeft if self.m_secret => Move::Start,
+            Move::WordRight if self.m_secret => Move::Finish,
+            other => other,
+        };
+        target(text, self.m_cursor, motion)
+    }
+
     fn write(&mut self, text: &mut String, input: &str, kind: Kind) -> bool {
         self.clamp(text);
 
@@ -313,6 +339,10 @@ impl TextEdit {
     }
 
     fn remember(&mut self, text: &str, kind: Kind) {
+        if self.m_secret {
+            return;
+        }
+
         self.m_redo.clear();
 
         let merges: bool = kind != Kind::Other && kind == self.m_last && self.selection().is_none();
@@ -486,6 +516,33 @@ mod tests {
         assert_eq!(edit.cut(&mut text).as_deref(), Some("drop"));
         assert_eq!(text, "keep ");
         assert_eq!(edit.copy(&text), None);
+    }
+
+    #[test]
+    fn aSecretEditsButNeverHandsItsTextOut() {
+        let (mut edit, mut text): (TextEdit, String) = field("old ");
+        edit.insert(&mut text, "x");
+        edit.setSecret(true);
+        edit.paste(&mut text, "key pass");
+        edit.erase(&mut text, false, false);
+
+        assert_eq!(text, "old xkey pas");
+
+        assert!(!edit.undo(&mut text));
+
+        edit.setPreedit(Some("ka".to_string()));
+
+        assert_eq!(edit.preedit(), Some(mask::hide("ka").as_str()));
+
+        edit.moveTo(&text, Move::WordLeft, true);
+
+        assert_eq!(edit.cursor(), 0);
+        assert_eq!((edit.copy(&text), edit.cut(&mut text)), (None, None));
+        assert_eq!(text, "old xkey pas");
+
+        assert!(edit.erase(&mut text, false, false));
+
+        assert_eq!(text, "");
     }
 
     #[test]

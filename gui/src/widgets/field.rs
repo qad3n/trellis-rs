@@ -4,8 +4,10 @@ use crate::host::{Cursor, PointerButton};
 use crate::input::Button;
 use crate::paint::Painter;
 use crate::response::{ItemState, Sense};
-use crate::text::{CharFilter, EditResult, Face, TextEdit, TextStyle};
+use crate::text::{CharFilter, EditResult, Face, TextEdit, TextStyle, mask};
 use crate::theme::{Slot, Theme};
+use std::borrow::Cow;
+use std::ops::Range;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 
@@ -14,6 +16,9 @@ use trellis_core::math::{Color, Rect};
 pub(crate) struct FieldState {
     pub(crate) m_edit: TextEdit,
     m_scroll: Vec2,
+    // byte offsets into the painted text
+    m_caret: usize,
+    m_selection: Option<Range<usize>>,
 }
 
 // what text a field takes and how many lines it shows
@@ -22,18 +27,46 @@ pub(crate) struct Spec {
     pub(crate) m_lines: usize,
     pub(crate) m_filter: CharFilter,
     pub(crate) m_style: TextStyle,
+    m_secret: bool,
 }
 
 impl Spec {
     pub(crate) const fn line(filter: CharFilter) -> Self {
-        Self { m_lines: 1, m_filter: filter, m_style: TextStyle::Body }
+        Self { m_lines: 1, m_filter: filter, m_style: TextStyle::Body, m_secret: false }
     }
 
+    pub(crate) const fn secret() -> Self { Self { m_secret: true, ..Self::line(CharFilter::Any) } }
+
     pub(crate) const fn area(lines: usize) -> Self {
-        Self { m_lines: lines, m_filter: CharFilter::Any, m_style: TextStyle::Body }
+        Self { m_lines: lines, m_filter: CharFilter::Any, m_style: TextStyle::Body, m_secret: false }
     }
 
     fn multiline(&self) -> bool { self.m_lines > 1 }
+
+    // the text as painted
+    fn view<'t>(&self, text: &'t str) -> Cow<'t, str> {
+        if self.m_secret {
+            Cow::Owned(mask::hide(text))
+        } else {
+            Cow::Borrowed(text)
+        }
+    }
+
+    fn viewIndex(&self, text: &str, index: usize) -> usize {
+        if self.m_secret {
+            mask::masked(text, index)
+        } else {
+            index
+        }
+    }
+
+    fn textIndex(&self, text: &str, index: usize) -> usize {
+        if self.m_secret {
+            mask::plain(text, index)
+        } else {
+            index
+        }
+    }
 }
 
 // what a queued field paints
@@ -46,7 +79,7 @@ pub(crate) struct Field {
 
 impl Field {
     pub(crate) fn new(text: &str, hint: &str, spec: Spec) -> Self {
-        Self { m_text: text.to_string(), m_hint: hint.to_string(), m_spec: spec }
+        Self { m_text: spec.view(text).into_owned(), m_hint: hint.to_string(), m_spec: spec }
     }
 }
 
@@ -101,8 +134,9 @@ fn indexAt(ui: &mut Ui<'_>, text: &str, spec: Spec, local: Vec2) -> usize {
     let face: Face = spec.m_style.face();
     let line: f32 = ui.fonts().lineHeight(face, size);
     let row: usize = (local.y / line).floor().max(0.0) as usize;
-    let (start, content): (usize, &str) = lines(text).take(row + 1).last().unwrap_or((0, text));
-    start + ui.fonts().hit(face, size, content, local.x)
+    let view: Cow<'_, str> = spec.view(text);
+    let (start, content): (usize, &str) = lines(&view).take(row + 1).last().unwrap_or((0, &view));
+    spec.textIndex(text, start + ui.fonts().hit(face, size, content, local.x))
 }
 
 // runs one text field at a rect and edits the string while it has keyboard focus
@@ -153,12 +187,15 @@ pub(crate) fn edit(ui: &mut Ui<'_>, id: Id, rect: Rect, text: &mut String, spec:
     let field: &mut FieldState = gui.m_storage.get::<FieldState>(id);
     field.m_edit.setMultiline(spec.multiline());
     field.m_edit.setFilter(spec.m_filter);
+    field.m_edit.setSecret(spec.m_secret);
     field.m_edit.clamp(text);
 
     result = field.m_edit.handle(text, &mut gui.m_input, &mut *ui.m_clipboard);
 
-    let cursor: usize = field.m_edit.cursor();
-
+    let cursor: usize = spec.viewIndex(text, field.m_edit.cursor());
+    field.m_caret = cursor;
+    field.m_selection =
+        field.m_edit.selection().map(|range| spec.viewIndex(text, range.start)..spec.viewIndex(text, range.end));
     state.m_changed = result.m_changed;
     state.m_submitted = result.m_submitted;
 
@@ -166,11 +203,12 @@ pub(crate) fn edit(ui: &mut Ui<'_>, id: Id, rect: Rect, text: &mut String, spec:
         ui.setFocus(None);
     }
 
-    let (row, lineStart, content): (usize, usize, &str) = lineOf(text, cursor);
+    let view: Cow<'_, str> = spec.view(text);
+    let (row, lineStart, content): (usize, usize, &str) = lineOf(&view, cursor);
     let x: f32 = ui.fonts().caret(face, size, content, cursor - lineStart);
     let y: f32 = row as f32 * line;
-    let view: Vec2 = Vec2::new(rect.w - theme.spacing.sm * 2.0, rect.h - (start.y - rect.y) * 2.0);
-    let scroll: Vec2 = Vec2::new(follow(scroll.x, x, 0.0, view.x), follow(scroll.y, y, line, view.y));
+    let room: Vec2 = Vec2::new(rect.w - theme.spacing.sm * 2.0, rect.h - (start.y - rect.y) * 2.0);
+    let scroll: Vec2 = Vec2::new(follow(scroll.x, x, 0.0, room.x), follow(scroll.y, y, line, room.y));
     ui.state::<FieldState>(id).m_scroll = scroll;
 
     let caret: Rect = Rect::new(start.x + x - scroll.x, start.y + y - scroll.y, theme.sizes.border, line);
@@ -208,7 +246,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, field: &Field) {
     let ring: f32 = ui.light(state.m_id.with(super::lights::FOCUS), focused);
     let edge: Color = theme.palette.get(Slot::Border).lerp(theme.palette.get(Slot::Accent), ring);
     let mut shown: String = field.m_text.clone();
-    let mut caret: usize = saved.m_edit.cursor();
+    let mut caret: usize = saved.m_caret;
     let preedit: Option<String> = saved.m_edit.preedit().filter(|_| focused).map(str::to_string);
     if let Some(preedit) = &preedit {
         shown.insert_str(caret.min(shown.len()), preedit);
@@ -217,7 +255,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, field: &Field) {
     }
 
     let mut selections: Vec<Rect> = Vec::new();
-    if let Some(range) = saved.m_edit.selection().filter(|_| focused && preedit.is_none()) {
+    if let Some(range) = saved.m_selection.clone().filter(|_| focused && preedit.is_none()) {
         for (row, (lineStart, content)) in lines(&shown).enumerate() {
             let lineEnd: usize = lineStart + content.len();
             let from: usize = range.start.clamp(lineStart, lineEnd) - lineStart;
