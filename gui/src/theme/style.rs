@@ -1,3 +1,4 @@
+use super::shape::{CheckMark, HeaderShape, TabMark, ThumbShape};
 use crate::error::GuiError;
 use crate::text::TextStyle;
 use serde::{Deserialize, Serialize};
@@ -22,7 +23,7 @@ macro_rules! checked {
     };
 }
 
-checked!(TextStyle);
+checked!(TextStyle, CheckMark, TabMark, HeaderShape, ThumbShape);
 
 // one struct per widget with its trellis values
 macro_rules! sections {
@@ -100,6 +101,9 @@ sections! {
         bar: f32 = 0.7,
     }
     check: CheckStyle {
+        mark: CheckMark = CheckMark::Fill,
+        // room between switch knob and its slot
+        knob: f32 = 3.0,
         edge: f32 = 1.0,
         below: f32 = 2.0,
     }
@@ -334,6 +338,7 @@ sections! {
         gutter: f32 = 6.0,
     }
     section: SectionStyle {
+        header: HeaderShape = HeaderShape::Band,
         height: f32 = 20.0,
         caret: f32 = 10.0,
         pad: f32 = 10.0,
@@ -381,6 +386,9 @@ sections! {
         accent: f32 = 3.0,
         inset: f32 = 4.0,
     }
+    slider: SliderStyle {
+        thumb: ThumbShape = ThumbShape::Round,
+    }
     stripe: StripeStyle {
         tint: f32 = 0.12,
         stripe: f32 = 3.0,
@@ -395,6 +403,9 @@ sections! {
     }
     swatch: SwatchStyle {
         size: f32 = 22.0,
+    }
+    tabs: TabsStyle {
+        mark: TabMark = TabMark::Under,
     }
     tip: TipStyle {
         pad_x: f32 = 10.0,

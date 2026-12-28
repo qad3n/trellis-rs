@@ -1,5 +1,4 @@
-use super::multi::tick;
-use super::{Look, Note, Tag};
+use super::{Look, Note, Tag, check};
 use crate::context::{Id, Ui};
 use crate::headless::Role;
 use crate::layout::{Align, Size, Stack};
@@ -146,7 +145,7 @@ impl Ui<'_> {
         }
 
         let over: bool = flip.m_hovered && flip.m_enabled;
-        tick(self, flip.m_id, square, item.m_enabled, over);
+        check::mark(self, flip.m_id, square, item.m_enabled, over);
 
         let share: f32 = if item.m_enabled { 1.0 } else { skin.select.dim };
         let left: f32 = square.right() + skin.select.split;

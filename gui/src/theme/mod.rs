@@ -11,6 +11,7 @@ mod chrome;
 mod look;
 mod motion;
 mod palette;
+pub mod shape;
 pub mod style;
 
 // what a theme file may hold before the editor refuses it

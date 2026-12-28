@@ -5,6 +5,7 @@ use crate::motion::Part;
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::{Face, TextStyle};
+use crate::theme::shape::CheckMark;
 use crate::theme::{Control, Paint, Slot, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
@@ -47,7 +48,8 @@ impl<'f> Ui<'f> {
         let skin: Style = self.theme().style;
         let theme: Theme = *self.theme();
         let line: Option<f32> = self.region().line();
-        let left: f32 = theme.sizes.check + theme.spacing.sm;
+        let slot: Vec2 = slotSize(&theme);
+        let left: f32 = slot.x + theme.spacing.sm;
         let room: f32 = line.unwrap_or_else(|| self.available().w) - left;
         let single: Vec2 = self.measure(TextStyle::Strong, text);
         let wraps: bool = !self.region().yields() && single.x + layout::SLACK > room && room > 0.0;
@@ -57,7 +59,7 @@ impl<'f> Ui<'f> {
         } else {
             Vec2::new(single.x + layout::SLACK, 0.0)
         };
-        let height: f32 = theme.sizes.check.max(label.y) + skin.check.edge * 2.0;
+        let height: f32 = slot.y.max(label.y) + skin.check.edge * 2.0;
         let rect: Rect = self.place(Vec2::new(left + label.x, height));
         if self.region().axis() == Axis::Vertical {
             self.region().advance(skin.check.below);
@@ -67,10 +69,39 @@ impl<'f> Ui<'f> {
     }
 }
 
-// the fill and edge of a box as its lights have them
-pub(crate) fn body(ui: &mut Ui<'_>, id: Id, on: bool, hovered: bool) -> Paint {
+// the slot every check box and switch takes beside its label
+pub(crate) fn slotSize(theme: &Theme) -> Vec2 {
+    match theme.style.check.mark {
+        CheckMark::Fill | CheckMark::Tick => Vec2::splat(theme.sizes.check),
+        CheckMark::Switch => Vec2::new(theme.sizes.switch_width, theme.sizes.switch_height),
+    }
+}
+
+// a check box in any slot, a square one never holds a switch
+pub(crate) fn mark(ui: &mut Ui<'_>, id: Id, slot: Rect, on: bool, hovered: bool) {
     let theme: Theme = *ui.theme();
     let lit: f32 = ui.toggled(id.with(super::lights::ON), on);
+    let body: Paint = body(ui, id, lit, hovered);
+    let ink: Color = theme.onAccent();
+    let painter: &mut Painter = ui.painter();
+    if theme.style.check.mark == CheckMark::Switch && slot.w > slot.h {
+        painter.framed(slot, slot.h * 0.5, theme.sizes.border, body.m_fill, body.m_border);
+
+        let radius: f32 = slot.h * 0.5 - theme.style.check.knob;
+        let travel: f32 = slot.w - slot.h;
+        let center: Vec2 = Vec2::new(slot.x + slot.h * 0.5 + travel * lit, slot.center().y);
+        painter.disc(center, radius.max(0.0), theme.palette.get(Slot::MutedText).lerp(ink, lit));
+        return;
+    }
+
+    super::frame(painter, &theme, slot, body.m_fill, body.m_border);
+    if theme.style.check.mark == CheckMark::Tick {
+        glyph::tick(painter, slot, theme.sizes.border * theme.style.glyph.stroke, ink.faded(lit));
+    }
+}
+
+fn body(ui: &mut Ui<'_>, id: Id, lit: f32, hovered: bool) -> Paint {
+    let theme: Theme = *ui.theme();
     let hover: f32 = ui.lightOf(Part::Hover, id.with(super::lights::HOVER), hovered);
     let off: Paint = theme.chrome(Control::CheckOff).paint(hover, false);
     off.lerp(theme.chrome(Control::CheckOn).paint(hover, false), lit)
@@ -82,28 +113,33 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, on: bool, mark: Ch
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
     let (face, size): (Face, f32) = (TextStyle::Strong.face(), TextStyle::Strong.size(&theme.fonts));
-    let left: f32 = rect.x + theme.sizes.check + theme.spacing.sm;
+    let slot: Vec2 = match mark {
+        Choice::Check => slotSize(&theme),
+        Choice::Radio => Vec2::splat(theme.sizes.check),
+    };
+    let left: f32 = rect.x + slot.x + theme.spacing.sm;
     let room: f32 = rect.right() - left;
-    let tall: bool = rect.h > theme.sizes.check + skin.check.edge * 2.0;
+    let tall: bool = rect.h > slot.y + skin.check.edge * 2.0;
     let wraps: bool = tall && ui.fonts().measure(face, size, text).x > room;
     let row: Rect = if wraps {
-        Rect::new(rect.x, rect.y, rect.w, theme.sizes.check + skin.check.edge * 2.0)
+        Rect::new(rect.x, rect.y, rect.w, slot.y + skin.check.edge * 2.0)
     } else {
         rect
     };
-    let square: Rect = glyph::slot(row, rect.x, theme.sizes.check);
-    let body: Paint = body(ui, state.m_id, on, state.m_hovered && state.m_enabled);
-    let painter: &mut Painter = ui.painter();
+    let square: Rect = Rect::new(rect.x, row.y + (row.h - slot.y) * 0.5, slot.x, slot.y);
+    let over: bool = state.m_hovered && state.m_enabled;
     match mark {
-        Choice::Check => super::frame(painter, &theme, square, body.m_fill, body.m_border),
+        Choice::Check => self::mark(ui, state.m_id, square, on, over),
 
         Choice::Radio => {
+            let lit: f32 = ui.toggled(state.m_id.with(super::lights::ON), on);
+            let body: Paint = body(ui, state.m_id, lit, over);
+            let painter: &mut Painter = ui.painter();
             painter.disc(square.center(), square.w * 0.5, body.m_fill);
             painter.ring(square.center(), square.w * 0.5, theme.sizes.border, body.m_border);
         }
     }
 
-    let over: bool = state.m_hovered && state.m_enabled;
     let ink: Color = theme.palette.get(if over { Slot::HoverText } else { Slot::Text });
     if wraps {
         let at: Vec2 = Vec2::new(left, rect.y + skin.check.edge - skin.touch.lift);

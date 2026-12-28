@@ -289,8 +289,9 @@ impl<'f> Ui<'f> {
     // the accent band under the selected tab, gliding when the selection moves and riding with the strip
     pub(crate) fn tabMarker(&mut self, id: Id, strip: Vec2, cell: Rect) {
         let theme: Theme = *self.theme();
-        let target: Rect = Rect::new(cell.x, cell.bottom() - theme.sizes.bar, cell.w, theme.sizes.bar);
-        self.accent(id.with("marker"), strip, target, true);
+        if let Some(target) = theme.style.tabs.mark.bar(cell, theme.sizes.bar) {
+            self.accent(id.with("marker"), strip, target, true);
+        }
     }
 
     pub(crate) fn paintTab(&mut self, state: &ItemState, tab: &Tab<'_>, selected: bool, close: Option<&ItemState>) {

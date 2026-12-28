@@ -1,6 +1,6 @@
 use super::keybind::{Pick, Wash, endWidth};
 use super::popup::{self, Side};
-use super::{Item, Look, dropdown};
+use super::{Item, Look, check, dropdown};
 use crate::context::{Id, Ui};
 use crate::layout::Align;
 use crate::response::{ItemState, Response, Sense};
@@ -245,16 +245,6 @@ impl<'f> Ui<'f> {
     }
 }
 
-// a check box of any size
-pub(crate) fn tick(ui: &mut Ui<'_>, id: Id, square: Rect, on: bool, over: bool) {
-    let theme: Theme = *ui.theme();
-    let lit: f32 = ui.light(id.with(super::lights::ON), on);
-    let hover: f32 = ui.light(id.with(super::lights::HOVER), over);
-    let off: Paint = theme.chrome(Control::CheckOff).paint(hover, false);
-    let body: Paint = off.lerp(theme.chrome(Control::CheckOn).paint(hover, false), lit);
-    super::frame(ui.painter(), &theme, square, body.m_fill, body.m_border);
-}
-
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, entry: &Entry) {
     let skin: Style = ui.theme().style;
     let theme: Theme = *ui.theme();
@@ -270,7 +260,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, entry: &Entry) {
     if let Some(on) = entry.m_tick {
         let top: f32 = rect.y + (rect.h - skin.multi.tick) * 0.5;
         let square: Rect = Rect::new(rect.x + skin.multi.gap, top, skin.multi.tick, skin.multi.tick);
-        tick(ui, state.m_id.with("tick"), square, on, state.m_hovered && state.m_enabled);
+        check::mark(ui, state.m_id.with("tick"), square, on, state.m_hovered && state.m_enabled);
 
         left = square.right() + skin.multi.gap;
         style = skin.multi.ticked;

@@ -1,5 +1,4 @@
-use super::multi::tick;
-use super::{Item, KeyChord, Look};
+use super::{Item, KeyChord, Look, check};
 use crate::context::{Id, Ui};
 use crate::layout::{Align, Axis, Memory, Region, Size};
 use crate::motion::Fade;
@@ -98,7 +97,7 @@ impl<'f> Ui<'f> {
         let width: f32 = self.available().w;
         let span: f32 = self.state::<Span>(id).0;
         let reserve: f32 = if side.is_some() { span } else { 0.0 };
-        let lead: f32 = theme.sizes.check + theme.spacing.sm;
+        let lead: f32 = check::slotSize(&theme).x + theme.spacing.sm;
         let most: f32 = (width - lead - reserve).max(0.0);
         let wanted: f32 = self.measure(skin.inline.text, text).x + layout::label::SLACK;
         let wraps: bool = wanted > most || text.contains('\n');
@@ -175,9 +174,9 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, flag: &Flag) {
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
     let over: bool = state.m_hovered && state.m_enabled;
-    let side: f32 = theme.sizes.check;
-    let square: Rect = Rect::new(rect.x, rect.y + (theme.sizes.entry - side) * 0.5, side, side);
-    tick(ui, state.m_id, square, flag.m_on, over);
+    let slot: Vec2 = check::slotSize(&theme);
+    let square: Rect = Rect::new(rect.x, rect.y + (theme.sizes.entry - slot.y) * 0.5, slot.x, slot.y);
+    check::mark(ui, state.m_id, square, flag.m_on, over);
 
     let face: Face = skin.inline.text.face();
     let ink: Color = theme.palette.get(if over { Slot::HoverText } else { Slot::Text });

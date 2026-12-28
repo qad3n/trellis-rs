@@ -7,6 +7,7 @@ use crate::motion::Part;
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::{Face, TextStyle};
+use crate::theme::shape::ThumbShape;
 use crate::theme::{Control, Paint, Slot, Theme};
 use std::ops::RangeInclusive;
 use trellis_core::Vec2;
@@ -110,11 +111,20 @@ pub(crate) fn paintTrack(ui: &mut Ui<'_>, state: &ItemState, bar: Rect, ratio: f
     if rest.w > 0.0 {
         painter.stroke(rest, theme.palette.get(Slot::SliderTrack));
     }
-    painter.disc(knob.center(), side * 0.5, body.m_fill);
+    let round: bool = theme.style.slider.thumb == ThumbShape::Round;
+    if round {
+        painter.disc(knob.center(), side * 0.5, body.m_fill);
+    } else {
+        super::frame(painter, &theme, knob, body.m_fill, body.m_border);
+    }
 
     let ring: f32 = super::ring(ui, state);
     let accent: Color = theme.palette.get(Slot::HoverText).faded(ring);
-    ui.painter().ring(knob.center(), side * 0.5 + theme.sizes.bar, theme.sizes.border, accent);
+    if round {
+        ui.painter().ring(knob.center(), side * 0.5 + theme.sizes.bar, theme.sizes.border, accent);
+    } else {
+        ui.painter().border(knob.inset(-theme.sizes.bar), theme.rounding.widget, theme.sizes.border, accent);
+    }
 }
 
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, slide: &Slide) {

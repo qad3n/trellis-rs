@@ -4,6 +4,8 @@ use crate::layout::Align;
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
+use crate::theme::shape::HeaderShape;
+use crate::theme::style::SectionStyle;
 use crate::theme::{Shade, Slot, Style, Theme, shade};
 use std::hash::Hash;
 use trellis_core::Vec2;
@@ -81,39 +83,63 @@ pub(crate) fn paintHeader(ui: &mut Ui<'_>, item: &Item, text: &str, trailing: &s
     };
     let end: Rect = Rect::new(rect.right() - past, rect.y, (past - skin.section.pad).max(0.0), rect.h);
     let hovered: bool = item.m_state.m_hovered && item.m_tip.is_some();
-    if theme.look.tactical_headers {
-        let title: Color = if hovered {
-            shade(theme.palette.get(Slot::Accent), Shade::Bright)
-        } else {
-            title
-        };
-        let upper: String = text.to_uppercase();
-        let room: Rect = Rect::new(rect.x, rect.y, rect.w - past, rect.h);
-        let written: f32 = ui.measure(TextStyle::CompactStrong, &upper).x.min(room.w);
-
-        ui.caption(room, &upper, TextStyle::CompactStrong, Align::Start, title);
-
-        let left: f32 = room.x + written + skin.section.pad;
-        let rule: Rect = Rect::new(
-            left,
-            room.center().y - skin.section.rule * 0.5,
-            (room.right() - left).max(0.0),
-            skin.section.rule,
-        );
-        ui.painter().stroke(rule, theme.divider());
+    let shape: HeaderShape = if theme.look.tactical_headers {
+        HeaderShape::Tactical
     } else {
-        let painter: &mut Painter = ui.painter();
-        painter.rect(rect, theme.faint());
-        if hovered {
-            painter.rect(rect, theme.whisper());
+        skin.section.header
+    };
+    match shape {
+        HeaderShape::Tactical => {
+            let room: Rect = Rect::new(rect.x, rect.y, rect.w - past, rect.h);
+            tactical(
+                ui,
+                room,
+                text,
+                if hovered {
+                    shade(theme.palette.get(Slot::Accent), Shade::Bright)
+                } else {
+                    title
+                },
+            );
         }
-        painter.underline(rect, theme.sizes.bar, theme.glow());
 
-        let room: Rect =
-            Rect::new(rect.x + skin.section.title, rect.y, (rect.w - skin.section.title - past).max(0.0), rect.h);
-        ui.caption(room, text, TextStyle::Strong, Align::Start, title);
+        HeaderShape::Band => {
+            let painter: &mut Painter = ui.painter();
+            painter.rect(rect, theme.faint());
+            if hovered {
+                painter.rect(rect, theme.whisper());
+            }
+            painter.underline(rect, theme.sizes.bar, theme.glow());
+
+            let room: Rect =
+                Rect::new(rect.x + skin.section.title, rect.y, (rect.w - skin.section.title - past).max(0.0), rect.h);
+            ui.caption(room, text, TextStyle::Strong, Align::Start, title);
+        }
+
+        HeaderShape::Rule | HeaderShape::Plain => {
+            if shape == HeaderShape::Rule {
+                ui.painter().underline(rect, skin.section.rule, theme.divider());
+            }
+
+            let room: Rect = Rect::new(rect.x, rect.y, (rect.w - past).max(0.0), rect.h);
+            ui.caption(room, text, TextStyle::Strong, Align::Start, title);
+        }
     }
     ui.caption(end, trailing, TextStyle::Compact, Align::End, theme.palette.get(Slot::MutedText));
+}
+
+// capitals with a rule from their end to the far side
+fn tactical(ui: &mut Ui<'_>, room: Rect, text: &str, ink: Color) {
+    let theme: Theme = *ui.theme();
+    let look: SectionStyle = theme.style.section;
+    let upper: String = text.to_uppercase();
+    let written: f32 = ui.measure(TextStyle::CompactStrong, &upper).x.min(room.w);
+
+    ui.caption(room, &upper, TextStyle::CompactStrong, Align::Start, ink);
+
+    let left: f32 = room.x + written + look.pad;
+    let rule: Rect = Rect::new(left, room.center().y - look.rule * 0.5, (room.right() - left).max(0.0), look.rule);
+    ui.painter().stroke(rule, theme.divider());
 }
 
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, title: &str, open: f32) {

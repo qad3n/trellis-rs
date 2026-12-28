@@ -306,8 +306,7 @@ impl<'f> Ui<'f> {
             rainbow.m_on = !rainbow.m_on;
         }
 
-        let body: crate::theme::Paint = check::body(self, state.m_id, rainbow.m_on, over || state.m_hovered);
-        super::frame(self.painter(), &theme, square, body.m_fill, body.m_border);
+        check::mark(self, state.m_id, square, rainbow.m_on, over || state.m_hovered);
 
         let left: f32 = square.right() + skin.picker.gap;
         let label: Rect = Rect::new(left, row.y, row.right() - left, row.h);

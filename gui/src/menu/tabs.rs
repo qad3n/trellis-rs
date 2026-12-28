@@ -186,14 +186,15 @@ impl Menu {
         }
 
         let open: Rect = cell(self.sub(index));
-        let target: Rect = Rect::new(open.x, open.bottom() - skin.subs.accent, open.w, skin.subs.accent);
         let state: &mut TabState = &mut self.m_tabs[index];
         let resized: bool = (state.m_width - grid.w).abs() > layout::subs::EPSILON;
 
         state.m_width = grid.w;
 
         let marker: Id = ui.makeId("sub accent");
-        ui.accentSnap(marker, grid.pos(), target, true, resized);
+        if let Some(target) = skin.tabs.mark.bar(open, skin.subs.accent) {
+            ui.accentSnap(marker, grid.pos(), target, true, resized);
+        }
     }
 
     fn content(
