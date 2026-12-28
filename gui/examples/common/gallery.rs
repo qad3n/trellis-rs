@@ -12,6 +12,8 @@ use trellis_gui::{
 };
 use trellis_render::{Gpu, PixelCanvas, Sprite, TextureId};
 
+#[path = "more.rs"]
+mod more;
 #[path = "motion.rs"]
 mod motion;
 #[path = "rows.rs"]
@@ -80,10 +82,10 @@ enum Page {
     Display,
     Files,
     Theme,
+    More,
     Motion,
 }
 
-// one sidebar entry and the page it opens
 const CHECKS: [(CheckMark, &str); 3] =
     [(CheckMark::Fill, "Fill"), (CheckMark::Tick, "Tick"), (CheckMark::Switch, "Switch")];
 const TAB_MARKS: [(TabMark, &str); 3] =
@@ -96,6 +98,7 @@ const HEADERS: [(HeaderShape, &str); 4] = [
 ];
 const THUMBS: [(ThumbShape, &str); 2] = [(ThumbShape::Round, "Round"), (ThumbShape::Square, "Square")];
 
+// one sidebar entry and the page it opens
 struct PageRow {
     m_page: Page,
     m_label: &'static str,
@@ -103,7 +106,7 @@ struct PageRow {
     m_style: bool,
 }
 
-const PAGES: [PageRow; 9] = [
+const PAGES: [PageRow; 10] = [
     PageRow { m_page: Page::Input, m_label: "Input", m_tip: "Text, numbers, sliders and choices", m_style: false },
     PageRow { m_page: Page::Rows, m_label: "Rows", m_tip: "Labelled rows and inline controls", m_style: false },
     PageRow {
@@ -120,6 +123,7 @@ const PAGES: [PageRow; 9] = [
         m_tip: "Badges, progress, images and colours",
         m_style: false,
     },
+    PageRow { m_page: Page::More, m_label: "More", m_tip: "Boards, marked lists and notes", m_style: false },
     PageRow { m_page: Page::Files, m_label: "Files", m_tip: "The file picker", m_style: false },
     PageRow { m_page: Page::Theme, m_label: "Theme", m_tip: "Edit the live theme and save it", m_style: true },
     PageRow {
@@ -182,6 +186,7 @@ struct Demo {
     m_log: Vec<String>,
     m_motion: motion::MotionDemo,
     m_rows: rows::RowsDemo,
+    m_more: more::MoreDemo,
     m_spot: [f32; 3],
     m_low: i32,
     m_high: i32,
@@ -370,6 +375,7 @@ impl Demo {
             m_log: vec!["Gallery started".to_string()],
             m_motion: motion::MotionDemo::new(),
             m_rows: rows::RowsDemo::new(),
+            m_more: more::MoreDemo::new(),
             m_spot: [4.0, 2.0, 0.0],
             m_low: 2,
             m_high: 6,
@@ -513,6 +519,7 @@ impl Demo {
                 Page::Theme => self.theme(ui),
                 Page::Motion => self.m_motion.draw(ui),
                 Page::Rows => self.m_rows.draw(ui),
+                Page::More => self.m_more.draw(ui),
             });
         });
     }
