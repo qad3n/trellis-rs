@@ -10,7 +10,7 @@ use crate::motion::{Clock, Prefs};
 use crate::paint::{Layer, Painter, Plane};
 use crate::text::FontSet;
 use crate::theme::{Slot, Theme};
-use crate::widgets::Toast;
+use crate::widgets::Toasts;
 use std::any::Any;
 use std::cell::{RefCell, RefMut};
 use std::path::PathBuf;
@@ -84,7 +84,7 @@ pub struct Gui {
     pub(crate) m_reveal: Option<Rect>,
     // outlines every region so layout faults show on screen
     pub(crate) m_debug: bool,
-    pub(crate) m_toasts: Vec<Toast>,
+    pub(crate) m_toasts: Toasts,
     pub(crate) m_popupRects: Vec<Rect>,
     pub(crate) m_lastPopupRects: Vec<Rect>,
     pub(crate) m_cursor: Cursor,
@@ -146,7 +146,7 @@ impl Gui {
             m_carried: None,
             m_reveal: None,
             m_debug: false,
-            m_toasts: Vec::new(),
+            m_toasts: Toasts::default(),
             m_popupRects: Vec::new(),
             m_lastPopupRects: Vec::new(),
             m_cursor: Cursor::Default,

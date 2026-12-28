@@ -6,8 +6,12 @@ use crate::theme::{Slot, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::Rect;
 
-// share of the bar the segment for work of unknown length covers
-const BUSY: f32 = 0.3;
+mod layout {
+    // segment share for unknown length
+    pub const BUSY: f32 = 0.3;
+    // shortest fill drawn
+    pub const LEAST: f32 = 1.0;
+}
 
 impl<'f> Ui<'f> {
     // a bar filled to the share given, none shows a centred segment for work of unknown length
@@ -22,7 +26,6 @@ impl<'f> Ui<'f> {
 }
 
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, amount: Option<f32>) {
-    const LEAST: f32 = 1.0;
     let theme: Theme = *ui.theme();
     let rect: Rect = item.m_state.m_rect;
     let filled: Rect = match amount {
@@ -31,13 +34,13 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, amount: Option<f32>) {
             Rect::new(rect.x, rect.y, rect.w * shown, rect.h)
         }
 
-        None => Rect::centered(rect.center(), Vec2::new(rect.w * BUSY, rect.h)),
+        None => Rect::centered(rect.center(), Vec2::new(rect.w * layout::BUSY, rect.h)),
     };
 
     let painter: &mut Painter = ui.painter();
-    super::frame(painter, &theme, rect, theme.blockFill(), theme.palette.get(Slot::ContainerBorder));
+    super::block(painter, &theme, rect);
 
-    if filled.w >= LEAST {
-        painter.roundRect(filled, theme.rounding.widget, theme.palette.get(Slot::Accent));
+    if filled.w >= layout::LEAST {
+        painter.roundRect(filled, theme.rounding.panel, theme.palette.get(Slot::Accent));
     }
 }

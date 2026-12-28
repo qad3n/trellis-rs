@@ -4,12 +4,16 @@ use crate::context::{Exit, Id, Ui};
 use crate::headless::Role;
 use crate::host::Cursor;
 use crate::layout::Align;
-use crate::paint::Painter;
+use crate::motion::Part;
+use crate::paint::{BoxMetrics, Painter};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
 use crate::theme::{Slot, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
+
+// resize corner in grip widths
+const CORNER: f32 = 2.0;
 
 // where a floating window sits, kept by id
 #[derive(Clone, Copy, Debug, Default)]
@@ -34,7 +38,7 @@ pub(crate) fn closeMark(painter: &mut Painter, theme: &Theme, band: Rect, danger
     painter.rect(fill, red.withAlpha(red.m_a * danger));
 
     let cross: Color = theme.palette.get(Slot::MutedText).lerp(theme.palette.get(Slot::Text), danger);
-    glyph::cross(painter, close.center(), theme.sizes.icon, theme.sizes.border * 2.0, cross);
+    glyph::cross(painter, close.center(), theme.sizes.icon, theme.sizes.border * glyph::shape::STROKE, cross);
 }
 
 impl<'f> Ui<'f> {
@@ -63,8 +67,8 @@ impl<'f> Ui<'f> {
 
         // a window lights over its size as it opens and cuts out from its last look when closed
         let state: ItemState = self.floating(id, rect, |ui| {
-            ui.surface(id, Exit::Cut, |ui| {
-                ui.sheetScope(id, rect, None, |ui| ui.windowBody(id, rect, title, open, add))
+            ui.surface(id, ui.exit(Part::Window, Exit::Cut), |ui| {
+                ui.sheetScope(Part::Window, id, rect, None, |ui| ui.windowBody(id, rect, title, open, add))
             })
         });
         self.add(state, Look::None).note(Role::Window, title, false)
@@ -82,7 +86,7 @@ impl<'f> Ui<'f> {
         let theme: Theme = *self.theme();
         let screen: Rect = self.screen();
         let band: Rect = Rect::new(rect.x, rect.y, rect.w, theme.sizes.title_band);
-        let corner: f32 = theme.sizes.grip * 2.0;
+        let corner: f32 = theme.sizes.grip * CORNER;
         let grip: Rect = Rect::new(rect.right() - corner, rect.bottom() - corner, corner, corner);
 
         let closed: ItemState = self.interact(id.with("close"), closeRect(band), Sense::click());
@@ -107,7 +111,7 @@ impl<'f> Ui<'f> {
         let next: Rect = settle(rect, moved, grown, least, screen);
         self.kept::<Placement>(id).m_rect = Some(next);
 
-        let danger: f32 = self.light(closed.m_id.with(super::lights::HOVER), closed.m_hovered);
+        let danger: f32 = self.lightOf(Part::Hover, closed.m_id.with(super::lights::HOVER), closed.m_hovered);
         self.windowFrame(next, title, danger);
 
         let body: Rect = Rect::new(next.x, next.y + band.h, next.w, next.h - band.h);
@@ -129,20 +133,22 @@ impl<'f> Ui<'f> {
         let room: Rect = Rect::new(band.x + pad, band.y, (closeRect(band).x - band.x - pad * 2.0).max(0.0), band.h);
         let ink: Color = theme.palette.get(Slot::Text);
         let radius: f32 = theme.rounding.panel;
-        let corner: f32 = theme.sizes.grip * 2.0;
+        let corner: f32 = theme.sizes.grip * CORNER;
         let mark: Vec2 = Vec2::new(rect.right(), rect.bottom()) - Vec2::splat(theme.sizes.grip * 0.5);
         let painter: &mut Painter = self.painter();
-        painter.roundRect(rect, radius, theme.palette.get(Slot::Window));
-        painter.roundRect(rect, radius, theme.panelFill());
+        let border: f32 = theme.sizes.border;
+        let metrics: BoxMetrics = painter.metrics(rect, radius, border);
 
-        super::titleBand(painter, &theme, band, theme.glow());
+        painter.framed(rect, radius, border, theme.palette.get(Slot::Window), theme.palette.get(Slot::Border));
+
+        super::bandIn(painter, &theme, &metrics, band.h, theme.glow());
 
         closeMark(painter, &theme, band, danger);
 
-        painter.line(mark - Vec2::new(corner, 0.0), mark - Vec2::new(0.0, corner), theme.sizes.border, ink);
-        painter.border(rect, radius, theme.sizes.border, theme.palette.get(Slot::Border));
-
-        super::footShade(painter, &theme, rect, theme.panelFill());
+        let body: Rect = Rect::new(rect.x, band.bottom(), rect.w, rect.h - band.h);
+        painter.part(&metrics, body, theme.panelFill());
+        painter.footShade(&metrics, theme.panelFill());
+        painter.line(mark - Vec2::new(corner, 0.0), mark - Vec2::new(0.0, corner), border, ink);
 
         self.caption(room, title, TextStyle::Heading, Align::Start, ink);
     }

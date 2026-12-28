@@ -218,7 +218,7 @@ impl<'f> Ui<'f> {
             painter.rect(rect, fill);
         }
         if let Some(turn) = turn {
-            glyph::turned(painter, arrow.center(), arrow.w, turn, theme.sizes.border * 2.0, ink);
+            glyph::turned(painter, arrow.center(), arrow.w, turn, theme.sizes.border * glyph::shape::STROKE, ink);
         }
         painter.text(Vec2::new(left, rect.center().y - height * 0.5), Face::Sans, size, &shown, ink);
 

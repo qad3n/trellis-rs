@@ -248,7 +248,14 @@ impl<'f> Ui<'f> {
             if let Some(ascending) = sorted {
                 let arrow: Rect = glyph::slot(cell, inner.right() - theme.sizes.icon, theme.sizes.icon);
                 let facing: Facing = if ascending { Facing::Up } else { Facing::Down };
-                glyph::chevron(painter, arrow.center(), theme.sizes.icon, facing, theme.sizes.border * 2.0, ink);
+                glyph::chevron(
+                    painter,
+                    arrow.center(),
+                    theme.sizes.icon,
+                    facing,
+                    theme.sizes.border * glyph::shape::STROKE,
+                    ink,
+                );
             }
             painter.vline(cell.right(), cell.y, cell.bottom(), theme.sizes.border, theme.palette.get(Slot::Border));
 

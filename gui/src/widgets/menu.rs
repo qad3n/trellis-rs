@@ -5,12 +5,20 @@ use crate::context::{Id, Ui};
 use crate::host::PointerButton;
 use crate::input::Button;
 use crate::layout::{Align, Stack};
+use crate::motion::Part;
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
 use crate::theme::{Control, Paint, Slot, Space, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
+
+mod row {
+    pub const LEFT: f32 = 10.0;
+    pub const RIGHT: f32 = 4.0;
+    pub const SLACK: f32 = 10.0;
+    pub const INDENT: &str = "  ";
+}
 
 // which top menu of a bar is open
 #[derive(Clone, Copy, Debug, Default)]
@@ -162,7 +170,8 @@ impl<'f> Ui<'f> {
     pub(crate) fn rowRect(&mut self, text: &str, shortcut: &str, sub: bool) -> Rect {
         let theme: Theme = *self.theme();
         let gap: f32 = theme.spacing.sm;
-        let mut width: f32 = gap * 2.0 + theme.sizes.icon + gap + self.measure(TextStyle::Compact, text).x;
+        let written: f32 = self.measure(TextStyle::Compact, text).x;
+        let mut width: f32 = indent(self) + written + row::RIGHT + row::SLACK;
         if !shortcut.is_empty() {
             width += theme.spacing.xl + self.measure(TextStyle::Small, shortcut).x;
         }
@@ -211,14 +220,17 @@ impl<'f> Response<'_, 'f> {
     }
 }
 
+// where a row's text starts
+fn indent(ui: &mut Ui<'_>) -> f32 { row::LEFT + ui.measure(TextStyle::Compact, row::INDENT).x }
+
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, row: &Row) {
     let theme: Theme = *ui.theme();
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
     let ink: Color = theme.palette.get(Slot::Text);
     let hovered: bool = (state.m_hovered && state.m_enabled) || row.m_open;
-    let lit: f32 = ui.light(state.m_id.with(super::lights::HOVER), hovered);
-    let chosen: f32 = ui.light(state.m_id.with(super::lights::ON), row.m_check == Some(true));
+    let lit: f32 = ui.lightOf(Part::Hover, state.m_id.with(super::lights::HOVER), hovered);
+    let chosen: f32 = ui.toggled(state.m_id.with(super::lights::ON), row.m_check == Some(true));
     let hover: Paint = theme.chrome(Control::Item).paint(lit, false);
     let mark: Rect = Rect::new(rect.x, rect.y, theme.sizes.bar, rect.h);
 
@@ -235,8 +247,8 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, row: &Row) {
     }
 
     let gap: f32 = theme.spacing.sm;
-    let left: f32 = rect.x + gap * 2.0;
-    let label: Rect = Rect::new(left, rect.y, rect.right() - gap - left, rect.h);
+    let left: f32 = rect.x + indent(ui);
+    let label: Rect = Rect::new(left, rect.y, (rect.right() - row::RIGHT - left).max(0.0), rect.h);
     ui.caption(label, &row.m_text, TextStyle::Compact, Align::Start, ink);
     if !row.m_shortcut.is_empty() {
         ui.caption(label, &row.m_shortcut, TextStyle::Small, Align::End, theme.palette.get(Slot::MutedText));
@@ -245,6 +257,13 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, row: &Row) {
     if row.m_kind == RowKind::Sub {
         let arrow: Rect = glyph::slot(rect, rect.right() - gap - theme.sizes.icon, theme.sizes.icon);
         let painter: &mut Painter = ui.painter();
-        glyph::chevron(painter, arrow.center(), theme.sizes.icon, Facing::Right, theme.sizes.border * 2.0, ink);
+        glyph::chevron(
+            painter,
+            arrow.center(),
+            theme.sizes.icon,
+            Facing::Right,
+            theme.sizes.border * glyph::shape::STROKE,
+            ink,
+        );
     }
 }

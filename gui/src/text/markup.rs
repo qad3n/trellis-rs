@@ -1,0 +1,206 @@
+use super::ELLIPSIS;
+use std::ops::Range;
+use trellis_core::math::Color;
+
+const OPEN: char = '<';
+const CLOSE: char = '>';
+// zero width space keeps a bracket from opening a tag
+const GUARD: char = '\u{200B}';
+
+mod names {
+    pub const BOLD: &str = "b";
+    pub const SIZE: &str = "size";
+    pub const COLOR: &str = "color";
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Tag {
+    Bold,
+    Size(f32),
+    Color(Color),
+}
+
+impl Tag {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Bold => names::BOLD,
+            Self::Size(_) => names::SIZE,
+            Self::Color(_) => names::COLOR,
+        }
+    }
+
+    // unknown names and bad values give none
+    fn parse(body: &str) -> Option<Self> {
+        if body.starts_with('#') {
+            return Color::parseHex(body).map(Self::Color);
+        }
+
+        let (name, value): (&str, &str) = body.split_once('=').unwrap_or((body, ""));
+        match name.to_ascii_lowercase().as_str() {
+            names::BOLD if value.is_empty() => Some(Self::Bold),
+            names::SIZE => value.parse().ok().filter(|size: &f32| size.is_finite() && *size > 0.0).map(Self::Size),
+            names::COLOR => Color::parseHex(value).map(Self::Color),
+            _ => None,
+        }
+    }
+}
+
+// a stretch of visible text in one look
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Run {
+    pub(crate) m_range: Range<usize>,
+    pub(crate) m_bold: bool,
+    pub(crate) m_size: Option<f32>,
+    pub(crate) m_color: Option<Color>,
+}
+
+impl Run {
+    fn new(range: Range<usize>, open: &[Tag]) -> Self {
+        let mut run: Self = Self { m_range: range, ..Self::default() };
+        for tag in open {
+            match *tag {
+                Tag::Bold => run.m_bold = true,
+                Tag::Size(size) => run.m_size = Some(size),
+                Tag::Color(color) => run.m_color = Some(color),
+            }
+        }
+        run
+    }
+}
+
+// visible text with its b, size and color runs
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Markup {
+    m_text: String,
+    m_runs: Vec<Run>,
+}
+
+impl Markup {
+    // text from outside that must not open tags
+    pub fn escape(text: &str) -> String { text.replace(OPEN, &format!("{OPEN}{GUARD}")) }
+
+    pub(crate) fn parse(source: &str) -> Self {
+        let mut markup: Self = Self::default();
+        let mut open: Vec<Tag> = Vec::new();
+        let mut rest: &str = source;
+        while let Some(at) = rest.find(OPEN) {
+            markup.push(&rest[..at], &open);
+
+            rest = &rest[at + OPEN.len_utf8()..];
+
+            let Some((body, after)) = tag(rest) else {
+                markup.push("<", &open);
+
+                rest = rest.strip_prefix(GUARD).unwrap_or(rest);
+                continue;
+            };
+
+            rest = after;
+
+            if let Some(name) = body.strip_prefix('/') {
+                let last: Option<usize> = open.iter().rposition(|tag| tag.name().eq_ignore_ascii_case(name));
+                if let Some(last) = last {
+                    open.remove(last);
+                }
+            } else {
+                open.extend(Tag::parse(body));
+            }
+        }
+        markup.push(rest, &open);
+        markup
+    }
+
+    pub(crate) fn text(&self) -> &str { &self.m_text }
+
+    // the runs inside a byte range cut to it
+    pub(crate) fn runs(&self, range: Range<usize>) -> impl Iterator<Item = Run> + '_ {
+        self.m_runs.iter().filter_map(move |run| {
+            let part: Range<usize> = run.m_range.start.max(range.start)..run.m_range.end.min(range.end);
+            (!part.is_empty()).then(|| Run { m_range: part, ..run.clone() })
+        })
+    }
+
+    // the text up to a byte index with a plain ellipsis after it
+    pub(crate) fn cut(&self, end: usize) -> Self {
+        let mut markup: Self = Self { m_text: self.m_text[..end].to_string(), m_runs: self.runs(0..end).collect() };
+        markup.push(ELLIPSIS, &[]);
+        markup
+    }
+
+    fn push(&mut self, text: &str, open: &[Tag]) {
+        if text.is_empty() {
+            return;
+        }
+
+        let start: usize = self.m_text.len();
+
+        self.m_text.push_str(text);
+
+        self.m_runs.push(Run::new(start..self.m_text.len(), open));
+    }
+}
+
+// a tag body and the text after it
+fn tag(rest: &str) -> Option<(&str, &str)> {
+    let name: &str = rest.strip_prefix('/').unwrap_or(rest);
+    if !name.starts_with(|first: char| first.is_ascii_alphabetic() || first == '#') {
+        return None;
+    }
+
+    rest.split_once(CLOSE)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn looks(source: &str) -> Vec<(String, bool, Option<f32>, Option<Color>)> {
+        let markup: Markup = Markup::parse(source);
+        markup
+            .runs(0..markup.text().len())
+            .map(|run| (markup.text()[run.m_range].to_string(), run.m_bold, run.m_size, run.m_color))
+            .collect()
+    }
+
+    fn plain(text: &str) -> (String, bool, Option<f32>, Option<Color>) { (text.to_string(), false, None, None) }
+
+    #[test]
+    fn nestedTagsStyleTheirRuns() {
+        let red: Option<Color> = Color::parseHex("ff0000");
+        let expected: Vec<(String, bool, Option<f32>, Option<Color>)> = vec![
+            ("12".to_string(), true, None, None),
+            plain(" "),
+            ("red ".to_string(), false, None, red),
+            ("small".to_string(), false, Some(10.0), red),
+        ];
+        assert_eq!(looks("<b>12</b> <color=#ff0000>red <size=10>small</size></color>"), expected);
+    }
+
+    #[test]
+    fn aCloserLeavesTheOtherOpenTagsAlone() {
+        let expected: Vec<(String, bool, Option<f32>, Option<Color>)> =
+            vec![("a".to_string(), true, Some(9.0), None), ("b".to_string(), false, Some(9.0), None)];
+        assert_eq!(looks("<b><size=9>a</b>b"), expected);
+    }
+
+    #[test]
+    fn unknownTagsVanishAndLooseBracketsStay() {
+        assert_eq!(Markup::parse("<i>a</i> </b>b").text(), "a b");
+        assert_eq!(Markup::parse("1 < 2 <3 <b").text(), "1 < 2 <3 <b");
+    }
+
+    #[test]
+    fn escapedTextShowsItsTags() {
+        let name: &str = "<b>é</b>";
+        assert_eq!(Markup::parse(&Markup::escape(name)).text(), name);
+    }
+
+    #[test]
+    fn cutKeepsTheLooksBeforeTheEllipsis() {
+        let markup: Markup = Markup::parse("<b>abc</b>def").cut(4);
+        let runs: Vec<(Range<usize>, bool)> =
+            markup.runs(0..markup.text().len()).map(|run| (run.m_range, run.m_bold)).collect();
+        assert_eq!(markup.text(), "abcd...");
+        assert_eq!(runs, vec![(0..3, true), (3..4, false), (4..7, false)]);
+    }
+}

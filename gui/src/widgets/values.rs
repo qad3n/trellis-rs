@@ -3,6 +3,7 @@ use super::{Item, Look, lights};
 use crate::context::{Id, Ui};
 use crate::input::Key;
 use crate::layout::Align;
+use crate::motion::Part;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
 use crate::theme::{Control, Slot, Theme};
@@ -146,13 +147,13 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, segments: &Segments) {
     let theme: Theme = *ui.theme();
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
-    let radius: f32 = theme.rounding.widget;
+    let (radius, pad): (f32, f32) = (theme.rounding.widget, theme.spacing.md);
     let parts: Vec<Rect> = segments.parts(rect);
     for (i, (part, option)) in parts.iter().zip(&segments.m_options).enumerate() {
         let chosen: bool = i == segments.m_chosen;
         let over: bool = segments.m_over == Some(i) && state.m_enabled;
         let held: bool = over && state.m_pressed;
-        let lit: f32 = ui.light(state.m_id.with((lights::HOVER, i)), over && !held);
+        let lit: f32 = ui.lightOf(Part::Hover, state.m_id.with((lights::HOVER, i)), over && !held);
         let control: Control = if chosen {
             Control::ActiveSub
         } else {
@@ -166,7 +167,11 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, segments: &Segments) {
         } else {
             (TextStyle::Compact, Slot::MutedText)
         };
-        ui.caption(*part, &option.to_uppercase(), style, Align::Center, theme.palette.get(slot));
+        let shift: f32 = super::sink(held);
+        let label: Rect = Rect::new(part.x + pad, part.y + shift, (part.w - pad * 2.0).max(0.0), part.h);
+        ui.caption(label, &option.to_uppercase(), style, Align::Center, theme.palette.get(slot));
+
+        super::pressTint(ui, *part, state.m_id.with(i), held);
     }
 
     if let Some(chosen) = parts.get(segments.m_chosen) {

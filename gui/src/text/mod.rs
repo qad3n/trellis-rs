@@ -2,14 +2,20 @@ use crate::error::GuiError;
 use crate::theme::Fonts;
 pub use edit::{CharFilter, EditResult, Move, TextEdit};
 pub use faces::Faces;
+pub(crate) use layout::Layout;
+pub use markup::Markup;
+pub(crate) use markup::Run;
 use std::borrow::Cow;
 use std::path::Path;
 use trellis_core::Vec2;
 use trellis_core::math::Color;
+use trellis_core::math::easing::floorTo;
 use trellis_render::{DrawList, Font, Gpu};
 
 mod edit;
 mod faces;
+mod layout;
+mod markup;
 pub(crate) mod mask;
 mod motion;
 
@@ -24,6 +30,8 @@ mod sizes {
     pub const SLACK: f32 = 0.5;
     // text never shrinks below this to fit
     pub const LEAST: u32 = 9;
+    // width step of a room text shrinks into
+    pub const ROOM: f32 = 4.0;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -161,9 +169,27 @@ impl FontSet {
         self.font(face).lineHeight(pixels) / self.m_scale
     }
 
+    // line height and ascent
+    pub(crate) fn line(&mut self, face: Face, size: f32) -> (f32, f32) {
+        let (pixels, scale): (u32, f32) = (self.pixels(size), self.m_scale);
+        let font: &mut Font = self.font(face);
+        (font.lineHeight(pixels) / scale, font.ascent(pixels) / scale)
+    }
+
     pub fn measure(&mut self, face: Face, size: f32, text: &str) -> Vec2 {
         let pixels: u32 = self.pixels(size);
         self.font(face).measure(text, pixels) / self.m_scale
+    }
+
+    // the same with the exact height of its lines
+    pub(crate) fn extent(&mut self, face: Face, size: f32, text: &str) -> Vec2 {
+        let pixels: u32 = self.pixels(size);
+        self.font(face).extent(text, pixels) / self.m_scale
+    }
+
+    fn extentWrapped(&mut self, face: Face, size: f32, text: &str, width: f32) -> Vec2 {
+        let (pixels, scale): (u32, f32) = (self.pixels(size), self.m_scale);
+        self.font(face).extentWrapped(text, pixels, width * scale) / scale
     }
 
     pub fn measureWrapped(&mut self, face: Face, size: f32, text: &str, width: f32) -> Vec2 {
@@ -190,26 +216,31 @@ impl FontSet {
             m_wrap: None,
             m_measured: measured,
         };
-        let natural: Vec2 = self.measure(face, size, text);
+        let natural: Vec2 = self.extent(face, size, text);
         if fits(natural, room) {
             return whole(size, natural);
         }
 
-        for smaller in (sizes::LEAST..size as u32).rev() {
-            let measured: Vec2 = self.measure(face, smaller as f32, text);
-            if fits(measured, room) {
+        // the shrunk text fits a coarser room
+        let tight: Vec2 = Vec2::new(floorTo(room.x, sizes::ROOM), room.y.floor());
+        let within = |measured: Vec2| measured.x <= tight.x && measured.y <= tight.y;
+        let ratio: f32 = (tight.x.max(1.0) / natural.x.max(1.0)).min(tight.y / natural.y.max(1.0));
+        let estimate: u32 = (size * ratio.min(1.0)) as u32;
+        for smaller in (sizes::LEAST..=estimate).rev() {
+            let measured: Vec2 = self.extent(face, smaller as f32, text);
+            if within(measured) {
                 return whole(smaller as f32, measured);
             }
         }
 
         let least: f32 = sizes::LEAST as f32;
-        let wrapped: Vec2 = self.measureWrapped(face, least, text, room.x);
-        if fits(wrapped, room) {
+        if within(self.extentWrapped(face, least, text, tight.x)) {
+            let wrapped: Vec2 = self.extentWrapped(face, least, text, room.x);
             return Fitted { m_wrap: Some(room.x), ..whole(least, wrapped) };
         }
 
-        let cut: String = self.ellipsize(face, least, text, room.x).into_owned();
-        let measured: Vec2 = self.measure(face, least, &cut);
+        let cut: String = self.ellipsize(face, least, text, tight.x).into_owned();
+        let measured: Vec2 = self.extent(face, least, &cut);
         Fitted { m_text: cut, ..whole(least, measured) }
     }
 

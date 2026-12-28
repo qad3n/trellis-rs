@@ -1,17 +1,14 @@
 use super::{Id, Ui};
 use crate::layout::Stack;
 use crate::motion::flow::{ARMED_FRAMES, Ghost, Row};
-use crate::motion::{Clock, Fade, Flow, Motion, Prefs, Profile};
+use crate::motion::{Clock, Fade, Flow, Motion, Part, Prefs, Profile};
 use crate::paint::{Snapshot, Tape};
-use crate::theme::{Slot, Space};
+use crate::theme::{Slot, Space, Theme};
 use std::hash::Hash;
 use trellis_core::math::{Color, Rect, lerp, spring};
 use trellis_core::{FxHashSet, Vec2};
 
 const DAWN_KEY: &str = "window dawn";
-
-// how strongly a hopped row glows at the start of its hop
-const HOP_GLOW: f32 = 0.18;
 
 // how a surface leaves once it stops drawing, by what took it away
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -20,6 +17,8 @@ pub enum Exit {
     Cut,
     // the system let it go
     Release,
+    // gone at once
+    Snap,
 }
 
 // a surface that stopped drawing, replayed from its last frame while its light fades
@@ -85,7 +84,22 @@ struct Underline {
 #[derive(Clone, Debug, Default)]
 struct Page {
     m_key: Option<Id>,
+    m_incoming: Motion,
+    m_left: Option<Id>,
     m_ghost: Option<Fading>,
+}
+
+impl Page {
+    // starts the way to another page, one still fading carries on from its light
+    fn turn(&mut self, to: Id, snapshot: Option<Snapshot>, clock: &Clock) {
+        let ghost: Option<Fading> = self.m_ghost.take().filter(|_| self.m_left == Some(to));
+        let incoming: Motion = ghost.map_or_else(|| Motion::at(0.0, clock), |ghost| ghost.m_light);
+        let mut leaving: Motion = std::mem::replace(&mut self.m_incoming, incoming);
+        leaving.vent(0.0, clock.light(), clock);
+
+        self.m_ghost = snapshot.map(|snapshot| Fading { m_snapshot: snapshot, m_light: leaving });
+        self.m_left = self.m_key;
+    }
 }
 
 // what a sheet shows this frame while it opens: its light and the part of it uncovered
@@ -118,6 +132,36 @@ impl Ui<'_> {
 
         gui.m_moving |= !motion.rest();
         value
+    }
+
+    // the same, at its goal at once while the part is off
+    pub(crate) fn motionOf(
+        &mut self,
+        part: Part,
+        id: Id,
+        seed: f32,
+        drive: impl FnOnce(&mut Motion, &Clock) -> f32,
+    ) -> f32 {
+        self.motion(id, seed, |motion, clock| drive(motion, &clock.of(part)))
+    }
+
+    pub(crate) fn lightOf(&mut self, part: Part, id: Id, on: bool) -> f32 {
+        self.motionOf(part, id, 0.0, |light, clock| Fade::cut(light, on, clock))
+    }
+
+    // the light of something on or off, already there the first time
+    pub(crate) fn toggled(&mut self, id: Id, on: bool) -> f32 {
+        let seed: f32 = if on { 1.0 } else { 0.0 };
+        self.motion(id, seed, |light, clock| Fade::cut(light, on, clock))
+    }
+
+    // how a surface of the part leaves
+    pub(crate) fn exit(&self, part: Part, exit: Exit) -> Exit {
+        if self.prefs().allows(part) {
+            exit
+        } else {
+            Exit::Snap
+        }
     }
 
     // hover, press and focus light, cut fast when it goes
@@ -229,7 +273,7 @@ impl Ui<'_> {
     // the share a card sits off its side and whether it came to rest there
     pub(crate) fn slide(&mut self, id: Id, leaving: bool, extent: f32, travel: f32) -> (f32, bool) {
         let mut rests: bool = false;
-        let share: f32 = self.motion(id, 1.0, |slide, clock| {
+        let share: f32 = self.motionOf(Part::Toasts, id, 1.0, |slide, clock| {
             if leaving {
                 slide.vent(1.0, clock.body(extent, travel), clock);
             } else {
@@ -257,7 +301,8 @@ impl Ui<'_> {
         }
 
         // a resized strip carries its accent along
-        let moved: bool = line.m_target.pos() != target.pos();
+        let drift: Vec2 = (line.m_target.pos() - target.pos()).abs();
+        let moved: bool = drift.max_element() >= clock.tokens().solver.rest;
         if moved {
             line.m_leaving = blend(line.m_origin, line.m_target, line.m_payout.light(clock));
             line.m_light = Motion::at(1.0, clock);
@@ -298,7 +343,7 @@ impl Ui<'_> {
         let full: f32 = self.state::<Opened>(id).0;
         let extent: f32 = spring::extent(self.available().w, full);
         let seed: f32 = if open { 1.0 } else { 0.0 };
-        let paid: f32 = self.motion(id.with("payout"), seed, |payout, clock| {
+        let paid: f32 = self.motionOf(Part::Sections, id.with("payout"), seed, |payout, clock| {
             let profile: Profile = clock.payout(extent, full);
             if open {
                 payout.reel(1.0, profile, clock);
@@ -307,7 +352,8 @@ impl Ui<'_> {
             }
             payout.light(clock)
         });
-        let light: f32 = self.motion(id.with("light"), seed, |light, clock| Fade::cut(light, open, clock));
+        let light: f32 =
+            self.motionOf(Part::Sections, id.with("light"), seed, |light, clock| Fade::cut(light, open, clock));
         if paid <= 0.0 && !open {
             return None;
         }
@@ -383,27 +429,30 @@ impl Ui<'_> {
     // true when the surface drew last frame, so a fresh one can start its opening from nothing
     fn shownBefore(&self, id: Id) -> bool { self.m_gui.m_lastExits.contains_key(&id) }
 
-    // the light and uncovered part of a sheet such as a popup or menu opening from its anchor side,
-    // up when it opens above the anchor
     // the light of a surface opening over its size, starting dark when it did not draw last frame
-    pub(crate) fn opening(&mut self, id: Id, extent: f32) -> f32 {
+    pub(crate) fn opening(&mut self, part: Part, id: Id, extent: f32) -> f32 {
         let fresh: bool = !self.shownBefore(id);
-        self.motion(id.with("light"), 0.0, |light, clock| {
+        self.motionOf(part, id.with("light"), 0.0, |light, clock| {
             if fresh {
                 light.snap(0.0, clock);
+            }
+
+            if part == Part::Tooltips {
+                return Fade::cut(light, true, clock);
             }
             Fade::frame(light, true, extent, clock)
         })
     }
 
-    fn sheet(&mut self, id: Id, rect: Rect, row: f32, from: Option<bool>) -> Sheet {
+    // the light and uncovered part of a sheet opening from its anchor side, up above the anchor
+    fn sheet(&mut self, part: Part, id: Id, rect: Rect, row: f32, from: Option<bool>) -> Sheet {
         let fresh: bool = !self.shownBefore(id);
-        let light: f32 = self.opening(id, spring::extent(rect.w, rect.h));
+        let light: f32 = self.opening(part, id, spring::extent(rect.w, rect.h));
         let Some(up) = from else {
             return Sheet { m_light: light, m_clip: None, m_shift: 0.0 };
         };
 
-        let paid: f32 = self.motion(id.with("payout"), 0.0, |payout, clock| {
+        let paid: f32 = self.motionOf(part, id.with("payout"), 0.0, |payout, clock| {
             if fresh {
                 payout.snap(0.0, clock);
             }
@@ -425,13 +474,14 @@ impl Ui<'_> {
     // when it has one, true when it opens upward
     pub(crate) fn sheetScope<R>(
         &mut self,
+        part: Part,
         id: Id,
         rect: Rect,
         from: Option<bool>,
         add: impl FnOnce(&mut Self) -> R,
     ) -> R {
         let row: f32 = self.theme().sizes.row;
-        let sheet: Sheet = self.sheet(id, rect, row, from);
+        let sheet: Sheet = self.sheet(part, id, rect, row, from);
 
         self.flushItem();
 
@@ -460,21 +510,20 @@ impl Ui<'_> {
 
         let current: Id = id.with(key);
         let mut page: Page = std::mem::take(self.state::<Page>(id));
-        let switched: bool = page.m_key.is_some_and(|last| last != current);
-        if switched {
-            let clock: Clock = self.m_gui.m_clock;
-            page.m_ghost = page.m_key.and_then(|last| self.m_gui.m_painter.lost(last)).map(|snapshot| {
-                let mut light: Motion = Motion::at(1.0, &clock);
-                light.vent(0.0, clock.light(), &clock);
-                Fading { m_snapshot: snapshot, m_light: light }
-            });
+        let clock: Clock = self.m_gui.m_clock.of(Part::Tabs);
+        match page.m_key {
+            None => page.m_incoming = Motion::at(1.0, &clock),
+
+            Some(last) if last != current => {
+                let snapshot: Option<Snapshot> = self.m_gui.m_painter.lost(last);
+                page.turn(current, snapshot, &clock);
+            }
+
+            Some(_) => {}
         }
-
-        let seed: f32 = if page.m_key.is_some() { 0.0 } else { 1.0 };
-
         page.m_key = Some(current);
         if let Some(ghost) = &mut page.m_ghost {
-            let alpha: f32 = ghost.m_light.light(&self.m_gui.m_clock);
+            let alpha: f32 = ghost.m_light.light(&clock);
 
             self.m_gui.m_moving |= !ghost.m_light.rest();
 
@@ -483,14 +532,13 @@ impl Ui<'_> {
                 page.m_ghost = None;
             }
         }
+
+        let incoming: f32 = Fade::cut(&mut page.m_incoming, true, &clock);
+
+        self.m_gui.m_moving |= !page.m_incoming.rest();
+
         *self.state::<Page>(id) = page;
 
-        let incoming: f32 = self.motion(id.with("incoming"), seed, |light, clock| {
-            if switched {
-                light.snap(0.0, clock);
-            }
-            Fade::cut(light, true, clock)
-        });
         let previous: f32 = self.m_gui.m_painter.alpha();
         self.m_gui.m_painter.setAlpha(previous * incoming);
 
@@ -588,8 +636,9 @@ impl Ui<'_> {
 
         let drawn: Rect = Rect::new(place.x, place.y, content.x.max(place.w), content.y);
         if entry.m_hop > 0.0 {
-            let glow: trellis_core::math::Color = self.color(Slot::Accent).withAlpha(HOP_GLOW * entry.m_hop);
-            self.m_gui.m_painter.rect(drawn, glow);
+            let theme: Theme = *self.theme();
+            let glow: Color = theme.hopGlow().faded(entry.m_hop);
+            self.m_gui.m_painter.border(drawn, theme.rounding.panel, theme.sizes.border, glow);
         }
 
         if shifted {
@@ -612,7 +661,8 @@ impl Ui<'_> {
     // where a row of the innermost flow stands this frame, joining with motion when the flow drew last frame
     // and hopping from where it was while a shuffle is armed
     fn enter(&mut self, row: Id, place: Rect) -> Entry {
-        let clock: Clock = self.m_gui.m_clock;
+        let clock: Clock = self.m_gui.m_clock.of(Part::Sections);
+        let hops: Clock = self.m_gui.m_clock.of(Part::Shuffle);
         let Some((_, flow)) = self.m_flows.last_mut() else {
             return Entry::default();
         };
@@ -637,8 +687,8 @@ impl Ui<'_> {
 
         let jump: f32 = state.m_top - place.y;
         if armed && jump.abs() >= clock.tokens().solver.rest {
-            state.m_offset.offsetBy(jump, &clock);
-            state.m_offset.reel(0.0, clock.glide(spring::extent(state.m_width, state.m_height)), &clock);
+            state.m_offset.offsetBy(jump, &hops);
+            state.m_offset.reel(0.0, hops.glide(spring::extent(state.m_width, state.m_height)), &hops);
 
             state.m_hop = state.m_offset.sample(&clock).abs();
         }
@@ -666,7 +716,7 @@ impl Ui<'_> {
 
     // ghosts every old row in the range that was not seen, which left this frame
     fn leave(&mut self, flow: &mut Flow, range: std::ops::Range<usize>) {
-        let clock: Clock = self.m_gui.m_clock;
+        let clock: Clock = self.m_gui.m_clock.of(Part::Sections);
         for index in range {
             let Some(key) = flow.m_order.get(index).copied() else {
                 break;
@@ -747,7 +797,8 @@ impl Ui<'_> {
     pub(crate) fn dawn(&mut self) {
         let screen: Rect = self.screen();
         let extent: f32 = spring::extent(screen.w, screen.h);
-        let light: f32 = self.motion(Id::new(DAWN_KEY), 0.0, |light, clock| Fade::frame(light, true, extent, clock));
+        let light: f32 =
+            self.motionOf(Part::Window, Id::new(DAWN_KEY), 0.0, |light, clock| Fade::frame(light, true, extent, clock));
         self.m_gui.m_painter.setAlpha(light);
     }
 
@@ -758,6 +809,7 @@ impl Ui<'_> {
             .m_gui
             .m_lastExits
             .iter()
+            .filter(|(_, exit)| **exit != Exit::Snap)
             .filter(|(id, _)| !self.m_gui.m_painter.taped(**id) && !self.m_gui.m_ghosts.contains_key(id))
             .map(|(id, exit)| (*id, *exit))
             .collect();
@@ -768,7 +820,7 @@ impl Ui<'_> {
 
             let mut light: Motion = Motion::at(1.0, &clock);
             let profile: Profile = match exit {
-                Exit::Cut => clock.light(),
+                Exit::Cut | Exit::Snap => clock.light(),
                 Exit::Release => clock.release(snapshot.extent()),
             };
             light.vent(0.0, profile, &clock);

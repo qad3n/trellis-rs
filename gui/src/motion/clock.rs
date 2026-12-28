@@ -1,4 +1,4 @@
-use super::{Prefs, Profile};
+use super::{Part, Prefs, Profile};
 use crate::theme::{Load, Tokens};
 use trellis_core::math::spring;
 
@@ -58,6 +58,9 @@ impl Clock {
     pub fn tokens(&self) -> &Tokens { &self.m_tokens }
 
     pub fn prefs(&self) -> Prefs { self.m_prefs }
+
+    // the same clock with every motion instant while the part is off
+    pub fn of(&self, part: Part) -> Self { Self { m_snap: self.m_snap || !self.m_prefs.allows(part), ..*self } }
 
     // a frame that waited longer than this lands every motion
     pub fn maxSteps(&self) -> u64 { (self.m_tokens.solver.catch_up / self.seconds()) as u64 }

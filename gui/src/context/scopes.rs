@@ -389,9 +389,7 @@ impl Ui<'_> {
             other => (theme.palette.get(other), Slot::Border),
         };
         self.m_gui.m_painter.fillMark(mark, |painter| {
-            let radius: f32 = theme.rounding.panel;
-            painter.roundRect(rect, radius, fill);
-            painter.border(rect, radius, theme.sizes.border, theme.palette.get(edge));
+            painter.framed(rect, theme.rounding.panel, theme.sizes.border, fill, theme.palette.get(edge));
         });
         (result, rect)
     }

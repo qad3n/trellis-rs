@@ -10,10 +10,13 @@ use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 use trellis_render::Sprite;
 
-const TAB_HEIGHT: f32 = 32.0;
-const TAB_PAD: f32 = 14.0;
-const ACCENT_WIDTH: f32 = 3.0;
-const ACCENT_INSET: f32 = 4.0;
+mod layout {
+    pub const HEIGHT: f32 = 32.0;
+    pub const PAD: f32 = 14.0;
+    // accent bar width and end gap
+    pub const BAR: f32 = 3.0;
+    pub const INSET: f32 = 4.0;
+}
 
 // what a queued nav entry paints
 #[derive(Clone, Debug)]
@@ -38,8 +41,7 @@ impl<'f> Ui<'f> {
         let height: f32 = self.available().h;
         let rect: Rect = self.place(Vec2::new(theme.sizes.sidebar, height));
         let painter: &mut Painter = self.painter();
-        painter.rect(rect, theme.sidebarFill());
-        painter.vline(rect.right(), rect.y, rect.bottom(), theme.sizes.border, theme.palette.get(Slot::Border));
+        painter.roundRect(rect, theme.rounding.panel, theme.sidebarFill());
 
         let stack: Stack = Stack::vertical().withPadding(Space::Xs);
         self.stackAt("nav", rect, stack, |ui| {
@@ -77,7 +79,7 @@ impl<'f> Ui<'f> {
     ) -> Response<'_, 'f> {
         let id: Id = self.makeId(("nav", label));
         let width: f32 = self.available().w;
-        let rect: Rect = self.place(Vec2::new(width, TAB_HEIGHT));
+        let rect: Rect = self.place(Vec2::new(width, layout::HEIGHT));
         let state: ItemState = self.interact(id, rect, Sense::click().focusable());
         let (region, anchor): (Id, Vec2) = (self.region().m_id, self.region().m_rect.pos());
         let group: Id = self.m_flows.last().map_or(region, |(flow, _)| *flow);
@@ -107,8 +109,9 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, nav: &Nav) {
     super::frame(ui.painter(), &theme, rect, body.m_fill, body.m_border);
 
     let gap: f32 = theme.spacing.sm;
-    let shift: f32 = if super::held(state) { 1.0 } else { 0.0 };
-    let icon: Rect = glyph::slot(rect, rect.x + TAB_PAD, theme.sizes.icon);
+    let held: bool = super::held(state);
+    let shift: f32 = super::sink(held);
+    let icon: Rect = glyph::slot(rect, rect.x + layout::PAD, theme.sizes.icon);
     if let Some(sprite) = &nav.m_icon {
         ui.painter().sprite(sprite, icon, Color::WHITE);
     }
@@ -116,7 +119,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, nav: &Nav) {
     let left: f32 = if nav.m_slot && nav.m_icon.is_some() {
         icon.right() + gap
     } else {
-        rect.x + TAB_PAD
+        rect.x + layout::PAD
     };
     let badge: f32 = ui.measure(TextStyle::Small, &nav.m_badge).x;
     let label: Rect = Rect::new(left, rect.y + shift, rect.right() - gap - badge - gap - left, rect.h);
@@ -129,8 +132,11 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, nav: &Nav) {
 
     let end: Rect = Rect::new(rect.x, rect.y, rect.w - gap, rect.h);
     ui.caption(end, &nav.m_badge, TextStyle::Small, Align::End, theme.palette.get(Slot::MutedText));
+
+    super::pressTint(ui, rect, state.m_id, held);
+
     if nav.m_active {
-        let bar: Rect = Rect::new(rect.x, rect.y + ACCENT_INSET, ACCENT_WIDTH, rect.h - ACCENT_INSET * 2.0);
+        let bar: Rect = Rect::new(rect.x, rect.y + layout::INSET, layout::BAR, rect.h - layout::INSET * 2.0);
         ui.accent(nav.m_group.with("accent"), nav.m_anchor, bar, false);
     }
     super::focusRing(ui, state);

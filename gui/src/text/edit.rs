@@ -6,12 +6,16 @@ use std::ops::Range;
 
 const UNDO_DEPTH: usize = 100;
 
+// the index a move from an index lands on
+pub(crate) type Resolve<'r> = dyn FnMut(&str, usize, Move) -> usize + 'r;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CharFilter {
     #[default]
     Any,
     Integer,
     Decimal,
+    Hex,
 }
 
 impl CharFilter {
@@ -20,6 +24,7 @@ impl CharFilter {
             Self::Any => true,
             Self::Integer => character.is_ascii_digit() || matches!(character, '-' | '+'),
             Self::Decimal => character.is_ascii_digit() || matches!(character, '-' | '+' | '.' | 'e' | 'E'),
+            Self::Hex => character.is_ascii_hexdigit(),
         }
     }
 }
@@ -157,16 +162,7 @@ impl TextEdit {
         self.m_cursor = text.len();
     }
 
-    pub fn moveTo(&mut self, text: &str, motion: Move, select: bool) {
-        self.clamp(text);
-        let collapse: Option<usize> = match (self.selection(), motion, select) {
-            (Some(range), Move::Left, false) => Some(range.start),
-            (Some(range), Move::Right, false) => Some(range.end),
-            _ => None,
-        };
-        let target: usize = collapse.unwrap_or_else(|| self.reach(text, motion));
-        self.place(target, select);
-    }
+    pub fn moveTo(&mut self, text: &str, motion: Move, select: bool) { self.step(text, motion, select, &mut target); }
 
     pub fn insert(&mut self, text: &mut String, input: &str) -> bool { self.write(text, input, Kind::Typing) }
 
@@ -185,7 +181,7 @@ impl TextEdit {
                     (false, true) => Move::WordLeft,
                     (true, true) => Move::WordRight,
                 };
-                let other: usize = self.reach(text, motion);
+                let other: usize = self.reach(text, motion, &mut target);
                 self.m_cursor.min(other)..self.m_cursor.max(other)
             }
         };
@@ -247,6 +243,16 @@ impl TextEdit {
 
     // runs this frame's keys, typed text and ime state against the field and takes the keys it used
     pub fn handle(&mut self, text: &mut String, input: &mut Input, clipboard: &mut Clipboard) -> EditResult {
+        self.handleWith(text, input, clipboard, &mut target)
+    }
+
+    pub(crate) fn handleWith(
+        &mut self,
+        text: &mut String,
+        input: &mut Input,
+        clipboard: &mut Clipboard,
+        resolve: &mut Resolve<'_>,
+    ) -> EditResult {
         let mut result: EditResult = EditResult::default();
         let presses: Vec<KeyPress> = input.keys().to_vec();
         let multiline: bool = self.m_multiline;
@@ -258,7 +264,7 @@ impl TextEdit {
             };
 
             match action {
-                Action::Move(motion, select) => self.moveTo(text, motion, select),
+                Action::Move(motion, select) => self.step(text, motion, select, resolve),
                 Action::Erase(forward, word) => result.m_changed |= self.erase(text, forward, word),
                 Action::SelectAll => self.selectAll(text),
                 Action::Copy => copyTo(self.copy(text), clipboard),
@@ -291,13 +297,24 @@ impl TextEdit {
         result
     }
 
-    fn reach(&self, text: &str, motion: Move) -> usize {
+    fn step(&mut self, text: &str, motion: Move, select: bool, resolve: &mut Resolve<'_>) {
+        self.clamp(text);
+        let collapse: Option<usize> = match (self.selection(), motion, select) {
+            (Some(range), Move::Left | Move::WordLeft, false) => Some(range.start),
+            (Some(range), Move::Right | Move::WordRight, false) => Some(range.end),
+            _ => None,
+        };
+        let index: usize = collapse.unwrap_or_else(|| self.reach(text, motion, resolve));
+        self.place(index, select);
+    }
+
+    fn reach(&self, text: &str, motion: Move, resolve: &mut Resolve<'_>) -> usize {
         let motion: Move = match motion {
             Move::WordLeft if self.m_secret => Move::Start,
             Move::WordRight if self.m_secret => Move::Finish,
             other => other,
         };
-        target(text, self.m_cursor, motion)
+        resolve(text, self.m_cursor, motion)
     }
 
     fn write(&mut self, text: &mut String, input: &str, kind: Kind) -> bool {
@@ -323,18 +340,9 @@ impl TextEdit {
 
     fn accepted<'i>(&self, input: &'i str) -> impl Iterator<Item = char> + 'i {
         let (multiline, filter): (bool, CharFilter) = (self.m_multiline, self.m_filter);
-        input.chars().filter(|character| *character != '\r').filter_map(move |character| {
-            let character: char = if character == '\n' && !multiline {
-                ' '
-            } else {
-                character
-            };
-            let control: bool = character.is_control() && character != '\n' && character != '\t';
-            if control || !filter.allows(character) {
-                None
-            } else {
-                Some(character)
-            }
+        input.chars().filter(move |character| {
+            let line: bool = multiline && *character == '\n';
+            line || !character.is_control() && filter.allows(*character)
         })
     }
 
@@ -387,8 +395,8 @@ fn action(press: &KeyPress, multiline: bool) -> Option<Action> {
         Key::Right => Action::Move(if word { Move::WordRight } else { Move::Right }, select),
         Key::Home => Action::Move(if command { Move::Start } else { Move::Home }, select),
         Key::End => Action::Move(if command { Move::Finish } else { Move::End }, select),
-        Key::Up if multiline => Action::Move(Move::Up, select),
-        Key::Down if multiline => Action::Move(Move::Down, select),
+        Key::Up => Action::Move(Move::Up, select),
+        Key::Down => Action::Move(Move::Down, select),
         Key::Backspace => Action::Erase(false, word),
         Key::Delete => Action::Erase(true, word),
         Key::Enter if multiline && !command => Action::Newline,
@@ -431,13 +439,14 @@ mod tests {
     }
 
     #[test]
-    fn wordMovesSkipSpacesAndStopAtClassChanges() {
+    fn wordMovesOnlyStopAtSpaces() {
         let text: &str = "let  value = a.b";
-        assert_eq!(wordLeft(text, text.len()), text.len() - 1);
+        assert_eq!(wordLeft(text, text.len()), 13);
+        assert_eq!(wordLeft(text, 13), 11);
         assert_eq!(wordLeft(text, 10), 5);
-        assert_eq!(wordRight(text, 0), 3);
-        assert_eq!(wordRight(text, 3), 10);
-        assert_eq!(wordRight(text, 10), 12);
+        assert_eq!(wordRight(text, 0), 5);
+        assert_eq!(wordRight(text, 3), 5);
+        assert_eq!(wordRight(text, 13), text.len());
     }
 
     #[test]
@@ -455,7 +464,7 @@ mod tests {
 
         assert!(edit.erase(&mut text, true, true));
 
-        assert_eq!(text, " ");
+        assert_eq!(text, "");
     }
 
     #[test]
@@ -496,16 +505,16 @@ mod tests {
     }
 
     #[test]
-    fn singleLineTurnsPastedNewlinesIntoSpaces() {
+    fn singleLineDropsPastedBreaksAndTabs() {
         let (mut edit, mut text): (TextEdit, String) = field("");
-        edit.paste(&mut text, "one\r\ntwo");
+        edit.paste(&mut text, "one\r\n\ttwo");
 
-        assert_eq!(text, "one two");
+        assert_eq!(text, "onetwo");
 
         edit.setMultiline(true);
         edit.paste(&mut text, "\nthree");
 
-        assert_eq!(text, "one two\nthree");
+        assert_eq!(text, "onetwo\nthree");
     }
 
     #[test]
@@ -556,6 +565,15 @@ mod tests {
     }
 
     #[test]
+    fn aWordMoveCollapsesTheSelectionFirst() {
+        let (mut edit, text): (TextEdit, String) = field("one two");
+        edit.moveTo(&text, Move::WordLeft, true);
+        edit.moveTo(&text, Move::WordRight, false);
+
+        assert_eq!((edit.cursor(), edit.selection()), (7, None));
+    }
+
+    #[test]
     fn homeAndEndStayOnTheLine() {
         let (mut edit, text): (TextEdit, String) = field("one\ntwo");
         edit.moveTo(&text, Move::Home, false);
@@ -575,7 +593,7 @@ mod tests {
         assert_eq!(action(&redo, false), Some(Action::Redo));
         assert_eq!(action(&press(Key::Enter, Modifiers::NONE), true), Some(Action::Newline));
         assert_eq!(action(&press(Key::Enter, Modifiers::NONE), false), Some(Action::Submit));
-        assert_eq!(action(&press(Key::Up, Modifiers::NONE), false), None);
+        assert_eq!(action(&press(Key::Up, Modifiers::NONE), false), Some(Action::Move(Move::Up, false)));
         assert_eq!(action(&press(Key::Tab, Modifiers::NONE), true), None);
     }
 }

@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 mod color;
 pub mod easing;
+mod hex;
 pub mod pack;
 pub mod spring;
 

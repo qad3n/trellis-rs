@@ -1,10 +1,6 @@
 use super::lerp;
 use serde::{Deserialize, Serialize};
 
-const HEX_PREFIX: char = '#';
-const RGB_HEX_DIGITS: usize = 6;
-const RGBA_HEX_DIGITS: usize = 8;
-const BITS_PER_CHANNEL: u32 = 8;
 const HUE_SECTORS: f32 = 6.0;
 
 mod srgb {
@@ -149,20 +145,6 @@ impl Color {
         [channelToU8(self.m_r), channelToU8(self.m_g), channelToU8(self.m_b), channelToU8(self.m_a)]
     }
 
-    pub fn parseHex(text: &str) -> Option<Self> {
-        let digits: &str = text.strip_prefix(HEX_PREFIX).unwrap_or(text);
-        let value: u32 = u32::from_str_radix(digits, 16).ok()?;
-        match digits.len() {
-            RGB_HEX_DIGITS => Some(Self::hex(value)),
-
-            RGBA_HEX_DIGITS => {
-                Some(Self::hex(value >> BITS_PER_CHANNEL).withAlpha((value & 0xFF) as f32 / Self::CHANNEL_MAX))
-            }
-
-            _ => None,
-        }
-    }
-
     // hue in turns so 0.5 is cyan, saturation and value in 0 to 1
     pub fn toHsv(self) -> (f32, f32, f32) {
         let high: f32 = self.m_r.max(self.m_g.max(self.m_b));
@@ -214,16 +196,12 @@ impl Color {
         };
         Self::fromHsv(hue, (oldSaturation + shift).clamp(0.0, 1.0), (oldValue + value).clamp(0.0, 1.0), 1.0)
     }
-
-    fn toHex(self) -> String {
-        let [r, g, b, a]: [u8; 4] = self.toRgba8();
-        format!("{HEX_PREFIX}{r:02x}{g:02x}{b:02x}{a:02x}")
-    }
 }
 
 impl Serialize for Color {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_str(&self.toHex())
+        let [r, g, b, a]: [u8; 4] = self.toRgba8();
+        serializer.serialize_str(&format!("#{r:02x}{g:02x}{b:02x}{a:02x}"))
     }
 }
 
@@ -265,14 +243,6 @@ fn solve(short: impl Fn(f32) -> bool) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn parseHexReadsAlpha() {
-        assert_eq!(Color::parseHex("#ff000080").map(super::Color::toRgba8), Some([255, 0, 0, 128]));
-        assert_eq!(Color::parseHex("00ff00").map(super::Color::toRgba8), Some([0, 255, 0, 255]));
-
-        assert!(Color::parseHex("#12").is_none());
-    }
 
     #[test]
     fn colorHexRoundTrips() {

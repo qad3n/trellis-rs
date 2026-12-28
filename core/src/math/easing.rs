@@ -28,6 +28,8 @@ pub fn snapStep(value: f32, low: f32, high: f32, step: f32) -> f32 {
     ((value / step).round_ties_even() * step).max(low).min(high)
 }
 
+pub fn floorTo(value: f32, step: f32) -> f32 { (value / step).floor() * step }
+
 pub fn fadeOut(elapsed: f32, hold: f32, fade: f32) -> f32 {
     if elapsed <= hold {
         return 1.0;
@@ -37,6 +39,12 @@ pub fn fadeOut(elapsed: f32, hold: f32, fade: f32) -> f32 {
 }
 
 pub fn pulse(seconds: f32, hertz: f32) -> f32 { 0.5 + 0.5 * (seconds * hertz * std::f32::consts::TAU).sin() }
+
+// hue in turns of a rainbow that runs at a speed
+pub fn rainbowHue(time: f64, speed: f32) -> f32 {
+    const SCALE: f64 = 0.25;
+    (time * f64::from(speed) * SCALE).rem_euclid(1.0) as f32
+}
 
 // weight of an edge fade at a share of its depth
 pub fn edgeWeight(distance: f32) -> f32 {

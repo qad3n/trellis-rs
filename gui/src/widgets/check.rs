@@ -1,12 +1,20 @@
 use super::{Item, Look, glyph};
 use crate::context::{Id, Ui};
-use crate::layout::Align;
+use crate::layout::{Align, Axis};
+use crate::motion::Part;
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
-use crate::text::TextStyle;
+use crate::text::{Face, TextStyle};
 use crate::theme::{Control, Paint, Slot, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
+
+mod layout {
+    // room above and below the box
+    pub const EDGE: f32 = 1.0;
+    pub const BELOW: f32 = 2.0;
+    pub const SLACK: f32 = 1.0;
+}
 
 // the box a choice draws, a square check or a round radio
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,22 +48,52 @@ impl<'f> Ui<'f> {
 
     pub(super) fn choice(&mut self, id: Id, text: &str) -> ItemState {
         let theme: Theme = *self.theme();
-        let label: Vec2 = self.measure(TextStyle::Strong, text);
-        let width: f32 = theme.sizes.check + theme.spacing.sm + label.x + 1.0;
-        let rect: Rect = self.place(Vec2::new(width, theme.sizes.entry));
+        let line: Option<f32> = self.region().line();
+        let left: f32 = theme.sizes.check + theme.spacing.sm;
+        let room: f32 = line.unwrap_or_else(|| self.available().w) - left;
+        let single: Vec2 = self.measure(TextStyle::Strong, text);
+        let wraps: bool = !self.region().yields() && single.x + layout::SLACK > room && room > 0.0;
+        let label: Vec2 = if wraps {
+            let (face, size): (Face, f32) = (TextStyle::Strong.face(), TextStyle::Strong.size(&theme.fonts));
+            Vec2::new(room, self.fonts().measureWrapped(face, size, text, room).y)
+        } else {
+            Vec2::new(single.x + layout::SLACK, 0.0)
+        };
+        let height: f32 = theme.sizes.check.max(label.y) + layout::EDGE * 2.0;
+        let rect: Rect = self.place(Vec2::new(left + label.x, height));
+        if self.region().axis() == Axis::Vertical {
+            self.region().advance(layout::BELOW);
+        }
+
         self.interact(id, rect, Sense::click().focusable())
     }
+}
+
+// the fill and edge of a box as its lights have them
+pub(crate) fn body(ui: &mut Ui<'_>, id: Id, on: bool, hovered: bool) -> Paint {
+    let theme: Theme = *ui.theme();
+    let lit: f32 = ui.toggled(id.with(super::lights::ON), on);
+    let hover: f32 = ui.lightOf(Part::Hover, id.with(super::lights::HOVER), hovered);
+    let off: Paint = theme.chrome(Control::CheckOff).paint(hover, false);
+    off.lerp(theme.chrome(Control::CheckOn).paint(hover, false), lit)
 }
 
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, on: bool, mark: Choice) {
     let theme: Theme = *ui.theme();
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
-    let square: Rect = glyph::slot(rect, rect.x, theme.sizes.check);
-    let lit: f32 = ui.light(state.m_id.with(super::lights::ON), on);
-    let hover: f32 = super::hovered(ui, state);
-    let off: Paint = theme.chrome(Control::CheckOff).paint(hover, false);
-    let body: Paint = off.lerp(theme.chrome(Control::CheckOn).paint(hover, false), lit);
+    let (face, size): (Face, f32) = (TextStyle::Strong.face(), TextStyle::Strong.size(&theme.fonts));
+    let left: f32 = rect.x + theme.sizes.check + theme.spacing.sm;
+    let room: f32 = rect.right() - left;
+    let tall: bool = rect.h > theme.sizes.check + layout::EDGE * 2.0;
+    let wraps: bool = tall && ui.fonts().measure(face, size, text).x > room;
+    let row: Rect = if wraps {
+        Rect::new(rect.x, rect.y, rect.w, theme.sizes.check + layout::EDGE * 2.0)
+    } else {
+        rect
+    };
+    let square: Rect = glyph::slot(row, rect.x, theme.sizes.check);
+    let body: Paint = body(ui, state.m_id, on, state.m_hovered && state.m_enabled);
     let painter: &mut Painter = ui.painter();
     match mark {
         Choice::Check => super::frame(painter, &theme, square, body.m_fill, body.m_border),
@@ -68,9 +106,12 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, on: bool, mark: Ch
 
     let over: bool = state.m_hovered && state.m_enabled;
     let ink: Color = theme.palette.get(if over { Slot::HoverText } else { Slot::Text });
-    let left: f32 = square.right() + theme.spacing.sm;
-    let label: Rect = Rect::new(left, rect.y, rect.right() - left, rect.h);
-    ui.caption(label, text, TextStyle::Strong, Align::Start, ink);
+    if wraps {
+        let at: Vec2 = Vec2::new(left, rect.y + layout::EDGE - super::touch::LIFT);
+        ui.painter().textWrapped(at, face, size, room, text, ink);
+    } else {
+        ui.caption(Rect::new(left, rect.y, room, rect.h), text, TextStyle::Strong, Align::Start, ink);
+    }
 
     let lit: f32 = super::ring(ui, state);
     let accent: Color = theme.palette.get(Slot::Accent).faded(lit);

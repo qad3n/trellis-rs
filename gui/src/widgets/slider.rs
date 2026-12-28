@@ -3,6 +3,7 @@ use super::{Item, Look};
 use crate::context::{Id, Ui};
 use crate::input::Key;
 use crate::layout::Align;
+use crate::motion::Part;
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::{Face, TextStyle};
@@ -25,7 +26,7 @@ fn track(theme: &Theme, rect: Rect, width: f32) -> Rect {
 }
 
 // the share of the track a pointer x sits at, the thumb centre stays inside
-fn ratioAt(track: Rect, thumb: f32, x: f32) -> f32 {
+pub(crate) fn ratioAt(track: Rect, thumb: f32, x: f32) -> f32 {
     let travel: f32 = (track.w - thumb).max(f32::EPSILON);
     ((x - track.x - thumb * 0.5) / travel).clamp(0.0, 1.0)
 }
@@ -71,7 +72,7 @@ impl<'f> Ui<'f> {
         }
 
         if state.m_doubleClicked {
-            number::startEdit(self, id, &bounds.format(current));
+            number::startEdit(self, id, &value.text());
         }
 
         if next != current {
@@ -92,7 +93,8 @@ pub(crate) fn paintTrack(ui: &mut Ui<'_>, state: &ItemState, bar: Rect, ratio: f
     let side: f32 = theme.sizes.thumb;
     let held: bool = state.m_enabled && state.m_pressed;
     let ratio: f32 = ui.shown(state.m_id.with(super::lights::ON), ratio, held, bar.w);
-    let hover: f32 = ui.light(state.m_id.with(super::lights::HOVER), state.m_hovered && state.m_enabled && !held);
+    let hover: f32 =
+        ui.lightOf(Part::Hover, state.m_id.with(super::lights::HOVER), state.m_hovered && state.m_enabled && !held);
     let body: Paint = theme.chrome(Control::Thumb).paint(hover, held);
     let center: Vec2 = Vec2::new(bar.x + side * 0.5 + ratio * (bar.w - side), bar.center().y);
 

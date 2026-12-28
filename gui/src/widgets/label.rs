@@ -3,7 +3,7 @@ use crate::context::{Id, Ui};
 use crate::host::Cursor;
 use crate::layout::{Align, Stack};
 use crate::response::{ItemState, Response, Sense};
-use crate::text::{Face, TextStyle};
+use crate::text::{Face, Layout, TextStyle};
 use crate::theme::Slot;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
@@ -15,6 +15,7 @@ pub(crate) struct Text {
     m_slot: Slot,
     m_wrap: Option<f32>,
     m_height: f32,
+    m_align: Align,
 }
 
 impl<'f> Ui<'f> {
@@ -27,14 +28,28 @@ impl<'f> Ui<'f> {
 
     // text in any style and colour, wrapped when it is wider than the room left
     pub fn text(&mut self, text: &str, style: TextStyle, slot: Slot) -> Response<'_, 'f> {
-        let id: Id = self.makeId(("text", text));
-        // a wrapping row moves a line that fits its whole width down instead of breaking the text
+        self.written(text, style, slot, Align::Start)
+    }
+
+    // text whose wrapped lines each sit in the middle
+    pub(crate) fn centred(&mut self, text: &str, style: TextStyle, slot: Slot) {
+        self.written(text, style, slot, Align::Center);
+    }
+
+    // the width text of this width wraps at
+    pub(crate) fn breakAt(&mut self, width: f32) -> Option<f32> {
+        // a wrapping row moves whole lines down first
         let line: Option<f32> = self.region().line();
         let room: f32 = line.unwrap_or_else(|| self.available().w);
-        let single: Vec2 = self.measure(style, text);
-        // past a spacer the room is last frame's, so wrapping there would lock in a stale width and a taller row
+        // past a spacer the room is last frame's
         let yields: bool = self.region().yields();
-        let wrap: Option<f32> = (!yields && single.x > room && room > 0.0).then_some(room);
+        (!yields && width > room && room > 0.0).then_some(room)
+    }
+
+    fn written(&mut self, text: &str, style: TextStyle, slot: Slot, align: Align) -> Response<'_, 'f> {
+        let id: Id = self.makeId(("text", text));
+        let single: Vec2 = self.measure(style, text);
+        let wrap: Option<f32> = self.breakAt(single.x);
         let desired: Vec2 = match wrap {
             Some(width) => {
                 let size: f32 = style.size(&self.theme().fonts);
@@ -50,8 +65,14 @@ impl<'f> Ui<'f> {
         };
         let rect: Rect = self.place(Vec2::new(desired.x, desired.y.max(lead)));
         let state: ItemState = self.interact(id, rect, Sense::hover());
-        let look: Text =
-            Text { m_text: text.to_string(), m_style: style, m_slot: slot, m_wrap: wrap, m_height: desired.y };
+        let look: Text = Text {
+            m_text: text.to_string(),
+            m_style: style,
+            m_slot: slot,
+            m_wrap: wrap,
+            m_height: desired.y,
+            m_align: align,
+        };
         self.add(state, Look::Text(look))
     }
 }
@@ -94,7 +115,7 @@ pub(crate) fn paintLink(ui: &mut Ui<'_>, item: &Item, text: &str) {
     let thickness: f32 = ui.theme().sizes.border;
     let shown: String = ui.fit(Face::Sans, size, text, rect.w);
     let measured: Vec2 = ui.fonts().measure(Face::Sans, size, &shown);
-    let origin: Vec2 = Vec2::new(rect.x, rect.y + ((rect.h - measured.y) * 0.5).max(0.0));
+    let origin: Vec2 = Vec2::new(rect.x, rect.y + ((rect.h - measured.y) * 0.5).max(0.0) - super::touch::LIFT);
     ui.painter().text(origin, Face::Sans, size, &shown, ink);
 
     let under: f32 = origin.y + measured.y;
@@ -105,13 +126,31 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &Text) {
     let rect: Rect = item.m_state.m_rect;
     let size: f32 = text.m_style.size(&ui.theme().fonts);
     let color: Color = ui.color(text.m_slot);
-    let origin: Vec2 = Vec2::new(rect.x, rect.y + ((rect.h - text.m_height) * 0.5).max(0.0));
+    let origin: Vec2 = Vec2::new(rect.x, rect.y + ((rect.h - text.m_height) * 0.5).max(0.0) - super::touch::LIFT);
     let face: Face = text.m_style.face();
+    if text.m_align == Align::Center {
+        paintCentred(ui, text, Rect::new(rect.x, origin.y, rect.w, text.m_height), color);
+        return;
+    }
+
     match text.m_wrap {
         Some(width) => ui.painter().textWrapped(origin, face, size, width, &text.m_text, color),
         None => {
             let shown: String = ui.fit(face, size, &text.m_text, rect.w);
             ui.painter().text(origin, face, size, &shown, color);
         }
+    }
+}
+
+fn paintCentred(ui: &mut Ui<'_>, text: &Text, rect: Rect, color: Color) {
+    let (face, size): (Face, f32) = (text.m_style.face(), text.m_style.size(&ui.theme().fonts));
+    let height: f32 = ui.fonts().lineHeight(face, size);
+    let written: &str = &text.m_text;
+    let layout: Layout = Layout::new(written, rect.w, |run| ui.fonts().measure(face, size, run).x);
+    for (row, range) in layout.ranges().enumerate() {
+        let line: &str = written[range].trim_end();
+        let width: f32 = ui.fonts().measure(face, size, line).x;
+        let at: Vec2 = Vec2::new(rect.x + (rect.w - width) * 0.5, rect.y + height * row as f32);
+        ui.painter().text(at, face, size, line, color);
     }
 }

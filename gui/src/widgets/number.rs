@@ -16,7 +16,7 @@ const MAX_DECIMALS: usize = 6;
 const LOOSE_DECIMALS: usize = 3;
 const TEN: f64 = 10.0;
 // how near a scaled step must sit to a whole number to count as one
-const WHOLE_SLACK: f64 = 1e-9;
+const WHOLE_SLACK: f64 = 1e-4;
 
 // a value a number field or slider can edit
 pub trait Number: Copy + PartialOrd {
@@ -25,6 +25,9 @@ pub trait Number: Copy + PartialOrd {
     fn toF64(self) -> f64;
 
     fn fromF64(value: f64) -> Self;
+
+    // the shortest text that reads back as the value
+    fn text(self) -> String { self.toF64().to_string() }
 }
 
 // float to integer casts saturate so out of range values land on the type's bounds
@@ -48,6 +51,8 @@ impl Number for f32 {
     fn toF64(self) -> f64 { f64::from(self) }
 
     fn fromF64(value: f64) -> Self { value as Self }
+
+    fn text(self) -> String { self.to_string() }
 }
 
 impl Number for f64 {
@@ -82,6 +87,9 @@ impl Bounds {
         }
 
         let places: usize = decimals(self.m_step);
+        // plain formatting rounds halves to even
+        let scale: f64 = TEN.powi(places as i32);
+        let value: f64 = (value * scale).round() / scale;
         format!("{value:.places$}")
     }
 }
@@ -94,17 +102,13 @@ pub(crate) struct Scrub {
     m_carry: f64,
 }
 
-// the value clamped to the range and moved onto the nearest step counted from the minimum
+// the nearest step counted from zero inside the range
 fn snapValue(value: f64, min: f64, max: f64, step: f64) -> f64 {
-    let clamped: f64 = value.clamp(min, max);
-    if step <= 0.0 || !min.is_finite() {
-        return clamped;
+    if step <= 0.0 {
+        return value.clamp(min, max);
     }
 
-    // the last step that still fits under the maximum, so a value past it lands on a step
-    let most: f64 = ((max - min) / step).floor();
-    let steps: f64 = ((clamped - min) / step).round().min(most);
-    (min + steps * step).clamp(min, max)
+    ((value / step).round_ties_even() * step).clamp(min, max)
 }
 
 // decimals a step needs so every step shows apart
@@ -115,7 +119,7 @@ fn decimals(step: f64) -> usize {
 
     let whole: Option<usize> = (0..MAX_DECIMALS).find(|places| {
         let scaled: f64 = step * TEN.powi(*places as i32);
-        (scaled - scaled.round()).abs() < WHOLE_SLACK
+        scaled.round() >= 1.0 && (scaled - scaled.round()).abs() < WHOLE_SLACK
     });
     whole.unwrap_or(MAX_DECIMALS)
 }
@@ -161,7 +165,7 @@ impl<'f> Ui<'f> {
         }
 
         if state.m_clicked {
-            startEdit(self, id, &bounds.format(current));
+            startEdit(self, id, &value.text());
         }
 
         if next != current {
@@ -232,7 +236,7 @@ pub(crate) fn editValue(ui: &mut Ui<'_>, id: Id, rect: Rect, value: &mut f64, bo
     }
 
     if let Ok(typed) = text.trim().parse::<f64>() {
-        let next: f64 = bounds.snap(typed);
+        let next: f64 = typed.clamp(bounds.m_min, bounds.m_max);
         state.m_changed = next != *value;
         *value = next;
     }
@@ -262,9 +266,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn valuesSnapToStepsFromTheMinimumAndStayInRange() {
-        assert_eq!(snapValue(7.4, 1.0, 10.0, 2.0), 7.0);
-        assert_eq!(snapValue(12.0, 1.0, 10.0, 2.0), 9.0);
+    fn valuesSnapToStepsFromZeroAndStayInRange() {
+        assert_eq!(snapValue(7.4, 1.0, 10.0, 2.0), 8.0);
+        assert_eq!(snapValue(12.0, 1.0, 10.0, 2.0), 10.0);
+        assert_eq!(snapValue(0.5, 1.0, 10.0, 2.0), 1.0);
         assert_eq!(snapValue(-3.0, 0.0, 10.0, 0.0), 0.0);
         assert_eq!(snapValue(0.26, 0.0, 1.0, 0.25), 0.25);
     }
@@ -276,8 +281,11 @@ mod tests {
         assert_eq!(decimals(0.25), 2);
         assert_eq!(decimals(0.01), 2);
         assert_eq!(decimals(0.0), LOOSE_DECIMALS);
+        assert_eq!(decimals(f64::from(0.1f32)), 1);
+        assert_eq!(decimals(f64::from(0.05f32)), 2);
 
         let bounds: Bounds = Bounds::new(&(0.0..=1.0), 0.05);
         assert_eq!(bounds.format(0.5), "0.50");
+        assert_eq!(bounds.format(0.125), "0.13");
     }
 }
