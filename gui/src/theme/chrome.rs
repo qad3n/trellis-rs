@@ -1,23 +1,6 @@
+use super::style::MixesStyle;
 use super::{Shade, Slot, Theme, shade};
 use trellis_core::math::Color;
-
-mod alpha {
-    pub const FAINT: f32 = 0.04;
-    pub const TAB_HOVER: f32 = 0.06;
-    pub const DIM: f32 = 0.08;
-    pub const ACUTE: f32 = 0.15;
-    pub const HOVER: f32 = 0.3;
-    pub const GLOW: f32 = 0.5;
-}
-
-mod mix {
-    pub const PRESS: f32 = 0.7;
-    pub const FOCUS: f32 = 0.3;
-    // lifts the active tab from a 14 to a 20 percent accent
-    pub const TAB_LIFT: f32 = (0.2 - 0.14) / (1.0 - 0.14);
-    pub const CAPTURE: [f32; 3] = [0.35, 0.45, 0.6];
-    pub const INSET: f32 = 0.5;
-}
 
 // a luminance past this takes dark text
 const LIGHT_ACCENT: f32 = 0.4;
@@ -97,7 +80,7 @@ impl Theme {
                 Chrome {
                     m_normal: Paint::new(red, red),
                     m_hover: Paint::new(lit, lit),
-                    m_active: Paint::new(red.scaled(mix::PRESS), red),
+                    m_active: Paint::new(red.scaled(self.style.mixes.press), red),
                 }
             }
 
@@ -107,11 +90,11 @@ impl Theme {
                 m_active: Paint::new(dim, dim),
             },
 
-            Control::Tab => flat(Color::CLEAR, self.accentAt(alpha::TAB_HOVER), lifted),
+            Control::Tab => flat(Color::CLEAR, self.accentAt(self.style.accents.tab_hover), lifted),
 
             Control::ActiveTab => {
                 let fill: Color = get(Slot::TabActiveFill);
-                flat(fill, fill.lerp(accent, mix::TAB_LIFT), self.accentAt(alpha::DIM))
+                flat(fill, fill.lerp(accent, self.style.mixes.tab_lift), self.accentAt(self.style.accents.dim))
             }
 
             Control::SubTab => flat(widget, lifted, pressed),
@@ -132,12 +115,15 @@ impl Theme {
             Control::Field => Chrome {
                 m_normal: plain(widget),
                 m_hover: plain(lifted),
-                m_active: Paint::new(lifted, get(Slot::WidgetBorder).lerp(accent, mix::FOCUS)),
+                m_active: Paint::new(lifted, get(Slot::WidgetBorder).lerp(accent, self.style.mixes.focus)),
             },
 
             Control::Capture => {
-                let [normal, lit, held]: [Paint; 3] =
-                    mix::CAPTURE.map(|share| Paint::new(lifted.lerp(accent, share), hover));
+                let [normal, lit, held]: [Paint; 3] = {
+                    let looks: &MixesStyle = &self.style.mixes;
+                    [looks.capture, looks.capture_hover, looks.capture_held]
+                }
+                .map(|share| Paint::new(lifted.lerp(accent, share), hover));
                 Chrome { m_normal: normal, m_hover: lit, m_active: held }
             }
 
@@ -159,7 +145,7 @@ impl Theme {
             }
 
             Control::Item => {
-                let lit: Paint = Paint::new(self.accentAt(alpha::HOVER), dim);
+                let lit: Paint = Paint::new(self.accentAt(self.style.accents.hover), dim);
                 Chrome { m_normal: plain(Color::CLEAR), m_hover: lit, m_active: lit }
             }
         }
@@ -168,22 +154,22 @@ impl Theme {
     fn accentAt(&self, alpha: f32) -> Color { self.palette.get(Slot::Accent).faded(self.look.accentAlpha(alpha)) }
 
     // the wash behind section headers and picked rows
-    pub fn faint(&self) -> Color { self.accentAt(alpha::DIM) }
+    pub fn faint(&self) -> Color { self.accentAt(self.style.accents.dim) }
 
     // the edge of a block that hops to a new place
-    pub(crate) fn hopGlow(&self) -> Color { self.accentAt(alpha::GLOW) }
+    pub(crate) fn hopGlow(&self) -> Color { self.accentAt(self.style.accents.glow) }
 
-    pub fn whisper(&self) -> Color { self.accentAt(alpha::FAINT) }
+    pub fn whisper(&self) -> Color { self.accentAt(self.style.accents.faint) }
 
     // dividers and tactical header rules
-    pub fn divider(&self) -> Color { self.accentAt(alpha::ACUTE) }
+    pub fn divider(&self) -> Color { self.accentAt(self.style.accents.acute) }
 
     // the rule under a title band
-    pub fn glow(&self) -> Color { self.accentAt(alpha::GLOW) }
+    pub fn glow(&self) -> Color { self.accentAt(self.style.accents.glow) }
 
-    pub fn scrollThumb(&self) -> Color { self.palette.get(Slot::ScrollThumb).faded(alpha::HOVER) }
+    pub fn scrollThumb(&self) -> Color { self.palette.get(Slot::ScrollThumb).faded(self.style.accents.hover) }
 
-    pub fn scrollGlow(&self) -> Color { self.palette.get(Slot::ScrollThumb).faded(alpha::GLOW) }
+    pub fn scrollGlow(&self) -> Color { self.palette.get(Slot::ScrollThumb).faded(self.style.accents.glow) }
 
     pub fn panelFill(&self) -> Color { self.palette.get(Slot::Panel).faded(self.look.panel_opacity) }
 
@@ -195,7 +181,8 @@ impl Theme {
 
     // the sunk box behind an open disclosure
     pub fn insetFill(&self) -> Color {
-        let sunk: Color = self.palette.get(Slot::Container).lerp(self.palette.get(Slot::TitleBar), mix::INSET);
+        let sunk: Color =
+            self.palette.get(Slot::Container).lerp(self.palette.get(Slot::TitleBar), self.style.mixes.inset);
         sunk.faded(self.look.block_opacity)
     }
 

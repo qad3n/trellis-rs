@@ -5,11 +5,13 @@ pub use motion::{Dwell, Load, Solver, Tokens};
 pub use palette::{Palette, Shade, Slot, shade};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
+pub use style::Style;
 
 mod chrome;
 mod look;
 mod motion;
 mod palette;
+pub mod style;
 
 // what a theme file may hold before the editor refuses it
 mod limits {
@@ -224,6 +226,7 @@ pub struct Theme {
     pub rounding: Rounding,
     pub fonts: Fonts,
     pub motion: Tokens,
+    pub style: Style,
     pub disabled: f32,
 }
 
@@ -237,6 +240,7 @@ impl Default for Theme {
             rounding: Rounding::default(),
             fonts: Fonts::default(),
             motion: Tokens::default(),
+            style: Style::default(),
             disabled: 0.35,
         }
     }
@@ -309,6 +313,8 @@ impl Theme {
         }
 
         self.look.validate()?;
+
+        self.style.validate()?;
 
         self.motion.validate()?;
         within("disabled", self.disabled, 0.0, 1.0)

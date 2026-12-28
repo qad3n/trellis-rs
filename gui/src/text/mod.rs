@@ -5,6 +5,7 @@ pub use faces::Faces;
 pub(crate) use layout::Layout;
 pub use markup::Markup;
 pub(crate) use markup::Run;
+use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::path::Path;
 use trellis_core::Vec2;
@@ -43,7 +44,8 @@ pub enum Face {
     Named(u16),
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum TextStyle {
     #[default]
     Body,
