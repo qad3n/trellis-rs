@@ -8,6 +8,7 @@ pub mod headless;
 pub mod host;
 mod input;
 mod layout;
+mod menu;
 mod motion;
 mod paint;
 mod pictures;
