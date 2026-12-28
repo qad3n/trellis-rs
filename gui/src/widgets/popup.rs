@@ -1,0 +1,178 @@
+use crate::context::{Exit, Id, Ui};
+use crate::host::PointerButton;
+use crate::input::{Key, Shortcut};
+use crate::layout::Stack;
+use crate::paint::{Layer, Painter};
+use crate::theme::{Slot, Space, Theme};
+use trellis_core::Vec2;
+use trellis_core::math::Rect;
+
+// where a popup opens against its anchor
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Side {
+    Below,
+    Right,
+}
+
+// open flag, last size and open submenu of one popup kept by id
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct PopupState {
+    pub(crate) m_open: bool,
+    pub(crate) m_at: Vec2,
+    pub(crate) m_child: Option<Id>,
+    m_size: Vec2,
+    m_want: f32,
+}
+
+pub(crate) fn opened(ui: &mut Ui<'_>, id: Id) -> bool { ui.state::<PopupState>(id).m_open }
+
+pub(crate) fn set(ui: &mut Ui<'_>, id: Id, open: bool) {
+    let state: &mut PopupState = ui.state::<PopupState>(id);
+    state.m_open = open;
+    if !open {
+        state.m_child = None;
+    }
+}
+
+// asks the running popup for at least this width next frame
+pub(crate) fn want(ui: &mut Ui<'_>, width: f32) { ui.m_popups.m_want = ui.m_popups.m_want.max(width); }
+
+// the popup id whose body is running, if any
+pub(crate) fn current(ui: &Ui<'_>) -> Option<Id> { ui.m_popups.m_stack.last().copied() }
+
+// below the anchor or to its right, flipped when it would leave the screen and kept on it
+pub(crate) fn place(anchor: Rect, size: Vec2, screen: Rect, side: Side) -> Rect {
+    let (x, y): (f32, f32) = match side {
+        Side::Below => {
+            let below: bool = anchor.bottom() + size.y <= screen.bottom();
+            let y: f32 = if below {
+                anchor.bottom()
+            } else {
+                anchor.y - size.y
+            };
+            (anchor.x, y)
+        }
+
+        Side::Right => {
+            let right: bool = anchor.right() + size.x <= screen.right();
+            let x: f32 = if right {
+                anchor.right()
+            } else {
+                anchor.x - size.x
+            };
+            (x, anchor.y)
+        }
+    };
+    Rect::fromPosSize(Vec2::new(x, y), size).keptInside(&screen)
+}
+
+// draws an open popup by its anchor, closing it on escape, a press outside every popup or a menu action
+pub(crate) fn show<'f>(
+    ui: &mut Ui<'f>,
+    id: Id,
+    anchor: Rect,
+    side: Side,
+    width: f32,
+    add: impl FnOnce(&mut Ui<'f>),
+) -> bool {
+    let saved: PopupState = *ui.state::<PopupState>(id);
+    if !saved.m_open {
+        return false;
+    }
+
+    let theme: Theme = *ui.theme();
+    let pad: f32 = theme.spacing.xs;
+    let height: f32 = if saved.m_size.y > 0.0 {
+        saved.m_size.y
+    } else {
+        theme.sizes.control
+    };
+    let size: Vec2 = Vec2::new(width.max(saved.m_want), height);
+    let rect: Rect = place(anchor, size, ui.screen(), side);
+    let layer: Layer = ui.m_gui.m_painter.layer().max(Layer::Popups);
+
+    ui.m_gui.m_popupRects.push(rect);
+
+    let outer: f32 = std::mem::replace(&mut ui.m_popups.m_want, 0.0);
+
+    ui.m_popups.m_stack.push(id);
+
+    // one step deeper than its owner so a popup inside a modal still blocks the modal below it
+    let up: bool = rect.bottom() <= anchor.y;
+    let content: Vec2 = ui.layer(layer, |ui| {
+        let depth: u32 = ui.m_gui.m_painter.depth() + 1;
+        let previous: u32 = ui.m_gui.m_painter.setDepth(depth);
+        let content: Vec2 = ui.surface(id, Exit::Cut, |ui| {
+            ui.sheetScope(id, rect, Some(up), |ui| {
+                let painter: &mut Painter = ui.painter();
+                let radius: f32 = theme.rounding.popup;
+                painter.roundRect(rect, radius, theme.palette.get(Slot::Container));
+                painter.border(rect, radius, theme.sizes.border, theme.palette.get(Slot::Border));
+                painter.pushClip(rect);
+
+                let rows: Stack = Stack::vertical().withGap(Space::None);
+                let (_, content): ((), Vec2) = ui.stackAt("popup", rect.inset(pad), rows, add);
+
+                ui.painter().popClip();
+                content
+            })
+        });
+        ui.block(rect);
+        ui.flushItem();
+
+        ui.m_gui.m_painter.setDepth(previous);
+        content
+    });
+    ui.m_popups.m_stack.pop();
+
+    let wanted: f32 = std::mem::replace(&mut ui.m_popups.m_want, outer);
+
+    let escape: bool = ui.eventsMut().take(Shortcut::plain(Key::Escape));
+    let buttons: [PointerButton; 3] = [PointerButton::Primary, PointerButton::Secondary, PointerButton::Middle];
+    let pressed: bool = buttons.into_iter().any(|button| ui.events().button(button).m_pressed);
+    let pointer: Option<Vec2> = ui.events().pointer();
+    let inside: bool = pointer.is_some_and(|point| {
+        let gui: &crate::Gui = &*ui.m_gui;
+        let popups: bool = gui.m_popupRects.iter().chain(&gui.m_lastPopupRects).any(|area| area.contains(point));
+        popups || anchor.contains(point)
+    });
+    let close: bool = escape || (pressed && !inside) || ui.m_popups.m_close;
+
+    let grown: Vec2 = Vec2::new(size.x, content.y + pad * 2.0);
+    let want: f32 = wanted + pad * 2.0;
+    let state: &mut PopupState = ui.state::<PopupState>(id);
+    let moved: bool = state.m_size != grown || state.m_want != want;
+
+    state.m_size = grown;
+    state.m_want = want;
+    if close {
+        state.m_open = false;
+        state.m_child = None;
+    }
+
+    if moved || close {
+        ui.repaint();
+    }
+    !close
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SCREEN: Rect = Rect::new(0.0, 0.0, 50.0, 50.0);
+
+    #[test]
+    fn popupsFlipWhenTheyWouldLeaveTheScreen() {
+        let anchor: Rect = Rect::new(10.0, 10.0, 10.0, 5.0);
+        let size: Vec2 = Vec2::new(20.0, 20.0);
+        assert_eq!(place(anchor, size, SCREEN, Side::Below).pos(), Vec2::new(10.0, 15.0));
+        assert_eq!(place(anchor, size, SCREEN, Side::Right).pos(), Vec2::new(20.0, 10.0));
+
+        let low: Rect = Rect::new(10.0, 40.0, 10.0, 5.0);
+        assert_eq!(place(low, size, SCREEN, Side::Below).y, 20.0);
+
+        let edge: Rect = Rect::new(40.0, 10.0, 10.0, 5.0);
+        assert_eq!(place(edge, size, SCREEN, Side::Right).x, 20.0);
+    }
+}

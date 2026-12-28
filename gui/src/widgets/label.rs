@@ -1,0 +1,117 @@
+use super::{Item, Look};
+use crate::context::{Id, Ui};
+use crate::host::Cursor;
+use crate::layout::{Align, Stack};
+use crate::response::{ItemState, Response, Sense};
+use crate::text::{Face, TextStyle};
+use crate::theme::Slot;
+use trellis_core::Vec2;
+use trellis_core::math::{Color, Rect};
+
+#[derive(Clone, Debug)]
+pub(crate) struct Text {
+    pub(crate) m_text: String,
+    m_style: TextStyle,
+    m_slot: Slot,
+    m_wrap: Option<f32>,
+    m_height: f32,
+}
+
+impl<'f> Ui<'f> {
+    pub fn label(&mut self, text: &str) -> Response<'_, 'f> { self.text(text, TextStyle::Body, Slot::Text) }
+
+    pub fn heading(&mut self, text: &str) -> Response<'_, 'f> { self.text(text, TextStyle::Heading, Slot::Text) }
+
+    // small grey text for hints under a field or an empty page
+    pub fn muted(&mut self, text: &str) -> Response<'_, 'f> { self.text(text, TextStyle::Small, Slot::MutedText) }
+
+    // text in any style and colour, wrapped when it is wider than the room left
+    pub fn text(&mut self, text: &str, style: TextStyle, slot: Slot) -> Response<'_, 'f> {
+        let id: Id = self.makeId(("text", text));
+        // a wrapping row moves a line that fits its whole width down instead of breaking the text
+        let line: Option<f32> = self.region().line();
+        let room: f32 = line.unwrap_or_else(|| self.available().w);
+        let single: Vec2 = self.measure(style, text);
+        // past a spacer the room is last frame's, so wrapping there would lock in a stale width and a taller row
+        let yields: bool = self.region().yields();
+        let wrap: Option<f32> = (!yields && single.x > room && room > 0.0).then_some(room);
+        let desired: Vec2 = match wrap {
+            Some(width) => {
+                let size: f32 = style.size(&self.theme().fonts);
+                self.fonts().measureWrapped(style.face(), size, text, width)
+            }
+
+            None => single,
+        };
+        let lead: f32 = if wrap.is_none() {
+            self.region().lead()
+        } else {
+            0.0
+        };
+        let rect: Rect = self.place(Vec2::new(desired.x, desired.y.max(lead)));
+        let state: ItemState = self.interact(id, rect, Sense::hover());
+        let look: Text =
+            Text { m_text: text.to_string(), m_style: style, m_slot: slot, m_wrap: wrap, m_height: desired.y };
+        self.add(state, Look::Text(look))
+    }
+}
+
+impl<'f> Ui<'f> {
+    // accent text that acts on a click, underlined while pointed at, for jumps to another page or file
+    pub fn link(&mut self, text: &str) -> Response<'_, 'f> {
+        let id: Id = self.makeId(("link", text));
+        let measured: Vec2 = self.measure(TextStyle::Body, text);
+        let lead: f32 = self.region().lead();
+        let placed: Rect = self.place(Vec2::new(measured.x, measured.y.max(lead)));
+        // a stretching stack widens the room but only the words take the click
+        let rect: Rect = Rect::new(placed.x, placed.y, measured.x.min(placed.w), placed.h);
+        let state: ItemState = self.interact(id, rect, Sense::click().focusable());
+        if state.m_hovered && state.m_enabled {
+            self.setCursor(Cursor::Pointer);
+        }
+        self.add(state, Look::Link(text.to_string()))
+    }
+
+    // a line of text after a dot, wrapped lines stay under the text, for short lists in notes and help
+    pub fn bullet(&mut self, text: &str) {
+        let dot: f32 = self.theme().sizes.dot * 0.5;
+        let line: f32 = self.measure(TextStyle::Body, text).y;
+        let ink: Color = self.color(Slot::MutedText);
+        self.stack(Stack::horizontal().withAlign(Align::Start), |ui| {
+            let mark: Rect = ui.place(Vec2::new(dot, line));
+            ui.painter().disc(mark.center(), dot * 0.5, ink);
+            ui.fill().label(text);
+        });
+    }
+}
+
+pub(crate) fn paintLink(ui: &mut Ui<'_>, item: &Item, text: &str) {
+    let state: &ItemState = &item.m_state;
+    let rect: Rect = state.m_rect;
+    let lit: f32 = super::hovered(ui, state).max(super::ring(ui, state));
+    let ink: Color = ui.color(Slot::Accent).lerp(ui.color(Slot::AccentHover), lit);
+    let size: f32 = ui.theme().fonts.body;
+    let thickness: f32 = ui.theme().sizes.border;
+    let shown: String = ui.fit(Face::Sans, size, text, rect.w);
+    let measured: Vec2 = ui.fonts().measure(Face::Sans, size, &shown);
+    let origin: Vec2 = Vec2::new(rect.x, rect.y + ((rect.h - measured.y) * 0.5).max(0.0));
+    ui.painter().text(origin, Face::Sans, size, &shown, ink);
+
+    let under: f32 = origin.y + measured.y;
+    ui.painter().hline(origin.x, origin.x + measured.x, under, thickness, ink.withAlpha(ink.m_a * lit));
+}
+
+pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &Text) {
+    let rect: Rect = item.m_state.m_rect;
+    let size: f32 = text.m_style.size(&ui.theme().fonts);
+    let color: Color = ui.color(text.m_slot);
+    let origin: Vec2 = Vec2::new(rect.x, rect.y + ((rect.h - text.m_height) * 0.5).max(0.0));
+    let face: Face = text.m_style.face();
+    match text.m_wrap {
+        Some(width) => ui.painter().textWrapped(origin, face, size, width, &text.m_text, color),
+        None => {
+            let shown: String = ui.fit(face, size, &text.m_text, rect.w);
+            ui.painter().text(origin, face, size, &shown, color);
+        }
+    }
+}

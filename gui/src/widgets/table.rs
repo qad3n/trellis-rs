@@ -1,0 +1,289 @@
+use super::Look;
+use super::glyph::{self, Facing};
+use super::selection::Selection;
+use crate::context::{Id, Ui};
+use crate::headless::Role;
+use crate::host::{Cursor, Modifiers};
+use crate::input::{Key, Shortcut};
+use crate::layout::Size;
+use crate::paint::{Mark, Painter};
+use crate::response::{ItemState, Response, Sense};
+use crate::text::Face;
+use crate::theme::{Slot, Theme};
+use std::cmp::Ordering;
+use trellis_core::Vec2;
+use trellis_core::math::{Color, Rect};
+
+// one table column, its width changes when the user drags the header edge
+#[derive(Clone, Debug, PartialEq)]
+pub struct Column {
+    pub m_title: String,
+    pub m_tip: String,
+    pub m_width: f32,
+    pub m_sortable: bool,
+}
+
+impl Column {
+    pub fn new(title: &str, tip: &str, width: f32) -> Self {
+        Self { m_title: title.to_string(), m_tip: tip.to_string(), m_width: width, m_sortable: true }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Sort {
+    pub m_column: usize,
+    pub m_ascending: bool,
+}
+
+impl Sort {
+    // a click on a header sorts a new column ascending and flips the current one
+    pub fn next(current: Option<Self>, column: usize) -> Self {
+        match current {
+            Some(sort) if sort.m_column == column => Self { m_column: column, m_ascending: !sort.m_ascending },
+            _ => Self { m_column: column, m_ascending: true },
+        }
+    }
+}
+
+// what a cell call draws, editing is set after a double click until the call returns true,
+// fresh marks the first frame of an edit so the cell can focus its editor
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Cell {
+    pub m_row: usize,
+    pub m_column: usize,
+    pub m_editing: bool,
+    pub m_fresh: bool,
+}
+
+// columns, sort, selection and the cell being edited of one table, owned by its screen
+#[derive(Clone, Debug, Default)]
+pub struct Table {
+    pub m_columns: Vec<Column>,
+    pub m_sort: Option<Sort>,
+    pub m_selection: Selection,
+    pub m_multi: bool,
+    m_editing: Option<(usize, usize)>,
+    m_fresh: bool,
+}
+
+impl Table {
+    pub fn new(columns: Vec<Column>) -> Self { Self { m_columns: columns, ..Self::default() } }
+
+    pub fn editing(&self) -> Option<(usize, usize)> { self.m_editing }
+
+    // row indices in display order for the current sort, compare gets the column and two rows
+    pub fn order(&self, count: usize, compare: impl FnMut(usize, usize, usize) -> Ordering) -> Vec<usize> {
+        order(count, self.m_sort, compare)
+    }
+}
+
+// a stable sort of row indices by one column, ties keep their data order
+fn order(count: usize, sort: Option<Sort>, mut compare: impl FnMut(usize, usize, usize) -> Ordering) -> Vec<usize> {
+    let mut rows: Vec<usize> = (0..count).collect();
+    if let Some(sort) = sort {
+        rows.sort_by(|left, right| {
+            let ordering: Ordering = compare(sort.m_column, *left, *right);
+            if sort.m_ascending {
+                ordering
+            } else {
+                ordering.reverse()
+            }
+        });
+    }
+    rows
+}
+
+// the column under an x, the last one past the right edge
+fn columnAt(columns: &[Column], left: f32, x: f32) -> usize {
+    let mut edge: f32 = left;
+    for (index, column) in columns.iter().enumerate() {
+        edge += column.m_width;
+        if x < edge {
+            return index;
+        }
+    }
+    columns.len().saturating_sub(1)
+}
+
+impl<'f> Ui<'f> {
+    // a virtual table with a sticky header, resizable and sortable columns and a hook for each cell
+    pub fn table(
+        &mut self,
+        table: &mut Table,
+        rows: usize,
+        mut cell: impl FnMut(&mut Ui<'f>, Cell) -> bool,
+    ) -> Response<'_, 'f> {
+        let id: Id = self.makeId("table");
+        let theme: Theme = *self.theme();
+        let before: (Selection, Option<Sort>) = (table.m_selection.clone(), table.m_sort);
+
+        table.m_selection.limit(rows);
+
+        let width: f32 = self.available().w;
+        let size: Size = std::mem::take(&mut self.region().m_next);
+        let header: Rect = self.place(Vec2::new(width, theme.sizes.row));
+        self.header(table, header);
+
+        self.size(size);
+
+        if self.focused() == Some(id) {
+            let steps: f64 = self.keySteps(Key::Down, Key::Up);
+            if steps != 0.0 {
+                table.m_selection.step(steps as isize, rows, false, table.m_multi);
+            }
+        }
+
+        let escape: bool = table.m_editing.is_some() && self.m_gui.m_input.take(Shortcut::plain(Key::Escape));
+        if escape {
+            table.m_editing = None;
+        }
+
+        let height: f32 = theme.sizes.row;
+        let mods: Modifiers = self.events().mods();
+        let pointer: Option<Vec2> = self.events().pointer();
+        let columns: &[Column] = &table.m_columns;
+        let selection: &mut Selection = &mut table.m_selection;
+        let editing: &mut Option<(usize, usize)> = &mut table.m_editing;
+        let fresh: bool = std::mem::take(&mut table.m_fresh);
+        let mut started: bool = false;
+        let multi: bool = table.m_multi;
+        let view: ItemState = self
+            .rows(rows, height, None, Id::new, |ui, index| {
+                let width: f32 = ui.available().w;
+                let rect: Rect = ui.place(Vec2::new(width, height));
+                let mark: Mark = ui.painter().reserve();
+                let mut x: f32 = rect.x;
+                for (column, spec) in columns.iter().enumerate() {
+                    let area: Rect = Rect::new(x, rect.y, spec.m_width, height);
+                    let open: bool = *editing == Some((index, column));
+                    let info: Cell = Cell { m_row: index, m_column: column, m_editing: open, m_fresh: open && fresh };
+
+                    ui.painter().pushClip(area);
+                    let done: bool =
+                        ui.id(column, |ui| ui.inside("cell", super::padded(&theme, area), |ui| cell(ui, info)).0);
+                    ui.painter().popClip();
+
+                    if open && done {
+                        *editing = None;
+                    }
+                    x += spec.m_width;
+                }
+
+                let rowId: Id = ui.makeId("row");
+                let state: ItemState = ui.interact(rowId, rect, Sense::click());
+                if state.m_clicked {
+                    selection.click(index, mods, multi);
+                }
+
+                if state.m_clicked && editing.is_none() {
+                    ui.m_gui.m_focus.set(Some(id), false);
+                }
+
+                if let Some(pointer) = pointer.filter(|_| state.m_doubleClicked) {
+                    *editing = Some((index, columnAt(columns, rect.x, pointer.x)));
+                    started = true;
+                }
+
+                let fills: [Color; 2] = ui.rowFills(&state, selection.contains(index));
+                ui.painter().fillMark(mark, |painter| {
+                    for fill in fills {
+                        painter.rect(rect, fill);
+                    }
+                });
+            })
+            .state();
+
+        table.m_fresh = started;
+
+        let whole: Rect = Rect::new(header.x, header.y, header.w, header.h + view.m_rect.h);
+        let mut state: ItemState = self.interact(id, whole, Sense::hover().focusable());
+        state.m_changed = (table.m_selection.clone(), table.m_sort) != before;
+        self.add(state, Look::None)
+    }
+
+    fn header(&mut self, table: &mut Table, rect: Rect) {
+        let theme: Theme = *self.theme();
+        let grip: f32 = theme.sizes.grip;
+        let size: f32 = theme.fonts.body;
+        let painter: &mut Painter = self.painter();
+        painter.rect(rect, theme.palette.get(Slot::TitleBar));
+        painter.hline(rect.x, rect.right(), rect.bottom(), theme.sizes.border, theme.palette.get(Slot::Border));
+
+        let mut x: f32 = rect.x;
+        for index in 0..table.m_columns.len() {
+            let width: f32 = table.m_columns[index].m_width;
+            let cell: Rect = Rect::new(x, rect.y, width, rect.h);
+            let edge: Rect = Rect::new(cell.right() - grip * 0.5, rect.y, grip, rect.h);
+            let gripId: Id = self.makeId(("grip", index));
+            let resize: ItemState = self.interact(gripId, edge, Sense::drag());
+            if resize.m_hovered || resize.m_dragged {
+                self.setCursor(Cursor::ResizeColumn);
+            }
+
+            if resize.m_dragged {
+                let delta: f32 = self.events().delta().x;
+                table.m_columns[index].m_width = (width + delta).max(theme.sizes.column);
+            }
+
+            let headId: Id = self.makeId(("head", index));
+            let head: ItemState = self.interact(headId, cell, Sense::click());
+            let column: &Column = &table.m_columns[index];
+            if head.m_clicked && column.m_sortable {
+                table.m_sort = Some(Sort::next(table.m_sort, index));
+            }
+
+            let sorted: Option<bool> = table.m_sort.filter(|sort| sort.m_column == index).map(|sort| sort.m_ascending);
+            let title: String = column.m_title.clone();
+            let tip: String = column.m_tip.clone();
+            let inner: Rect = super::padded(&theme, cell);
+            let shown: String =
+                self.fonts().ellipsize(Face::Sans, size, &title, inner.w - theme.sizes.icon).into_owned();
+            let height: f32 = self.fonts().lineHeight(Face::Sans, size);
+            let ink: Color = theme.palette.get(Slot::Text);
+            let lit: f32 = super::hovered(self, &head);
+            let hover: Color = theme.palette.get(Slot::WidgetHover);
+            let painter: &mut Painter = self.painter();
+            painter.rect(cell, hover.withAlpha(hover.m_a * lit));
+            painter.text(Vec2::new(inner.x, cell.center().y - height * 0.5), Face::Sans, size, &shown, ink);
+            if let Some(ascending) = sorted {
+                let arrow: Rect = glyph::slot(cell, inner.right() - theme.sizes.icon, theme.sizes.icon);
+                let facing: Facing = if ascending { Facing::Up } else { Facing::Down };
+                glyph::chevron(painter, arrow.center(), theme.sizes.icon, facing, theme.sizes.border * 2.0, ink);
+            }
+            painter.vline(cell.right(), cell.y, cell.bottom(), theme.sizes.border, theme.palette.get(Slot::Border));
+
+            self.add(head, Look::None).note(Role::Header, &title, sorted.is_some()).tip(&tip);
+
+            x += table.m_columns[index].m_width;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const VALUES: [u32; 5] = [3, 1, 2, 1, 5];
+
+    fn byValue(_: usize, left: usize, right: usize) -> Ordering { VALUES[left].cmp(&VALUES[right]) }
+
+    #[test]
+    fn sortIsStableAndFlips() {
+        assert_eq!(order(VALUES.len(), None, byValue), vec![0, 1, 2, 3, 4]);
+
+        let up: Option<Sort> = Some(Sort::next(None, 0));
+        assert_eq!(order(VALUES.len(), up, byValue), vec![1, 3, 2, 0, 4]);
+
+        let down: Option<Sort> = Some(Sort::next(up, 0));
+        assert_eq!(order(VALUES.len(), down, byValue), vec![4, 0, 2, 1, 3]);
+        assert_eq!(Sort::next(down, 1), Sort { m_column: 1, m_ascending: true });
+    }
+
+    #[test]
+    fn pointerPicksTheColumnUnderIt() {
+        let columns: Vec<Column> = vec![Column::new("a", "", 10.0), Column::new("b", "", 20.0)];
+        assert_eq!(columnAt(&columns, 5.0, 6.0), 0);
+        assert_eq!(columnAt(&columns, 5.0, 16.0), 1);
+        assert_eq!(columnAt(&columns, 5.0, 90.0), 1);
+    }
+}
