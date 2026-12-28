@@ -7,6 +7,7 @@ use std::borrow::Cow;
 use std::path::Path;
 use trellis_core::Vec2;
 use trellis_core::math::Color;
+use trellis_core::math::easing::floorTo;
 use trellis_render::{DrawList, Font, Gpu};
 
 mod edit;
@@ -26,6 +27,8 @@ mod sizes {
     pub const SLACK: f32 = 0.5;
     // text never shrinks below this to fit
     pub const LEAST: u32 = 9;
+    // width step of a room text shrinks into
+    pub const ROOM: f32 = 4.0;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -208,20 +211,25 @@ impl FontSet {
             return whole(size, natural);
         }
 
-        for smaller in (sizes::LEAST..size as u32).rev() {
+        // the shrunk text fits a coarser room
+        let tight: Vec2 = Vec2::new(floorTo(room.x, sizes::ROOM), room.y.floor());
+        let within = |measured: Vec2| measured.x <= tight.x && measured.y <= tight.y;
+        let ratio: f32 = (tight.x.max(1.0) / natural.x.max(1.0)).min(tight.y / natural.y.max(1.0));
+        let estimate: u32 = (size * ratio.min(1.0)) as u32;
+        for smaller in (sizes::LEAST..=estimate).rev() {
             let measured: Vec2 = self.extent(face, smaller as f32, text);
-            if fits(measured, room) {
+            if within(measured) {
                 return whole(smaller as f32, measured);
             }
         }
 
         let least: f32 = sizes::LEAST as f32;
-        let wrapped: Vec2 = self.extentWrapped(face, least, text, room.x);
-        if fits(wrapped, room) {
+        if within(self.extentWrapped(face, least, text, tight.x)) {
+            let wrapped: Vec2 = self.extentWrapped(face, least, text, room.x);
             return Fitted { m_wrap: Some(room.x), ..whole(least, wrapped) };
         }
 
-        let cut: String = self.ellipsize(face, least, text, room.x).into_owned();
+        let cut: String = self.ellipsize(face, least, text, tight.x).into_owned();
         let measured: Vec2 = self.extent(face, least, &cut);
         Fitted { m_text: cut, ..whole(least, measured) }
     }

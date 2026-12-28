@@ -28,6 +28,8 @@ pub fn snapStep(value: f32, low: f32, high: f32, step: f32) -> f32 {
     ((value / step).round_ties_even() * step).max(low).min(high)
 }
 
+pub fn floorTo(value: f32, step: f32) -> f32 { (value / step).floor() * step }
+
 pub fn fadeOut(elapsed: f32, hold: f32, fade: f32) -> f32 {
     if elapsed <= hold {
         return 1.0;
