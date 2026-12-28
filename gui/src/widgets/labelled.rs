@@ -1,6 +1,5 @@
 use super::field::{Field, FieldState, Spec};
 use super::number::Number;
-use super::rows::LABEL;
 use super::unit::{Gauge, Unit};
 use super::{Item, Look, slider};
 use crate::context::{Id, Ui};
@@ -8,33 +7,10 @@ use crate::input::Key;
 use crate::layout::Align;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::{CharFilter, EditResult};
-use crate::theme::Slot;
-use layout::{reset, row};
+use crate::theme::{Slot, Style};
 use std::ops::RangeInclusive;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
-
-mod layout {
-    use crate::text::TextStyle;
-
-    pub mod row {
-        use super::TextStyle;
-
-        pub const NAME: TextStyle = TextStyle::Strong;
-        pub const VALUE: TextStyle = TextStyle::Body;
-        pub const LABEL: f32 = 20.0;
-        pub const GAP: f32 = 2.0;
-        pub const TRACK: f32 = 20.0;
-        pub const EDIT: f32 = 22.0;
-        pub const EDIT_GAP: f32 = 10.0;
-    }
-
-    pub mod reset {
-        pub const HEIGHT: f32 = 24.0;
-        pub const WIDTH: f32 = 58.0;
-        pub const GAP: f32 = 6.0;
-    }
-}
 
 const RESET: &str = "Reset";
 
@@ -81,6 +57,7 @@ impl<'f> Ui<'f> {
     }
 
     fn gaugeRow<T: Number>(&mut self, label: &str, value: &mut T, gauge: Gauge<'_>) -> Response<'_, 'f> {
+        let skin: Style = self.theme().style;
         let id: Id = self.makeId(("slider row", label));
         if self.state::<Typing>(id).m_open {
             return self.typeRow(id, label, value, gauge);
@@ -88,18 +65,22 @@ impl<'f> Ui<'f> {
 
         let current: f64 = value.toF64();
         let outside: bool = gauge.outside(current);
-        let head: f32 = if outside { reset::HEIGHT } else { row::LABEL };
+        let head: f32 = if outside {
+            skin.labelled.reset_height
+        } else {
+            skin.labelled.label
+        };
         let width: f32 = self.available().w;
-        let whole: Rect = self.place(Vec2::new(width, head + row::GAP + row::TRACK));
+        let whole: Rect = self.place(Vec2::new(width, head + skin.labelled.gap + skin.labelled.track));
         let mut host: ItemState = self.interact(id.with("row"), whole, Sense::hover());
-        let track: Rect = Rect::new(whole.x, whole.bottom() - row::TRACK, whole.w, row::TRACK);
+        let track: Rect = Rect::new(whole.x, whole.bottom() - skin.labelled.track, whole.w, skin.labelled.track);
 
         self.enabled(host.m_enabled);
 
         let state: ItemState = self.interact(id, track, Sense::drag().focusable());
         let mut next: f64 = self.gaugeDrag(&state, gauge, current);
         let cut: f32 = if outside {
-            reset::WIDTH + reset::GAP
+            skin.labelled.reset_width + skin.labelled.reset_gap
         } else {
             0.0
         };
@@ -115,7 +96,8 @@ impl<'f> Ui<'f> {
         }
 
         if outside {
-            let rect: Rect = Rect::new(whole.right() - reset::WIDTH, whole.y, reset::WIDTH, head);
+            let rect: Rect =
+                Rect::new(whole.right() - skin.labelled.reset_width, whole.y, skin.labelled.reset_width, head);
             let safe: f64 = self.kept::<Safe>(id).0.unwrap_or(current);
             if self.pressAt(id.with("reset"), rect, RESET).clicked() {
                 next = gauge.clamp(safe);
@@ -149,13 +131,14 @@ impl<'f> Ui<'f> {
 
     // the name in bold then the value in grey
     fn gaugeLabel(&mut self, host: &ItemState, rect: Rect, label: &str, value: &str) {
+        let skin: Style = self.theme().style;
         let name: String = format!("{label}: ");
         self.rowLabel(host, rect, &name);
 
         let muted: Color = self.color(Slot::MutedText);
-        let left: f32 = rect.x + self.measure(row::NAME, &name).x;
+        let left: f32 = rect.x + self.measure(skin.labelled.name, &name).x;
         let room: Rect = Rect::new(left, rect.y, rect.right() - left, rect.h);
-        self.dimmed(host, |ui| ui.caption(room, value, row::VALUE, Align::Start, muted));
+        self.dimmed(host, |ui| ui.caption(room, value, skin.labelled.value, Align::Start, muted));
     }
 
     fn startTyping<T: Number>(&mut self, id: Id, value: &T) {
@@ -173,20 +156,21 @@ impl<'f> Ui<'f> {
 
     // enter or a click away keeps the typed value and escape drops it
     fn typeRow<T: Number>(&mut self, id: Id, label: &str, value: &mut T, gauge: Gauge<'_>) -> Response<'_, 'f> {
+        let skin: Style = self.theme().style;
         let width: f32 = self.available().w;
-        let whole: Rect = self.place(Vec2::new(width, row::EDIT));
+        let whole: Rect = self.place(Vec2::new(width, skin.labelled.edit));
 
-        self.trail(row::EDIT_GAP);
+        self.trail(skin.labelled.edit_gap);
 
         let host: ItemState = self.interact(id.with("row"), whole, Sense::hover());
         let ink: Color = self.color(Slot::Text);
-        let name: Rect = Rect::new(whole.x, whole.y, LABEL, whole.h);
-        self.dimmed(&host, |ui| ui.caption(name, &format!("{label}:"), row::NAME, Align::Start, ink));
+        let name: Rect = Rect::new(whole.x, whole.y, skin.rows.label, whole.h);
+        self.dimmed(&host, |ui| ui.caption(name, &format!("{label}:"), skin.labelled.name, Align::Start, ink));
 
         self.enabled(host.m_enabled);
 
         let spec: Spec = Spec::line(CharFilter::Any);
-        let rect: Rect = Rect::new(name.right(), whole.y, whole.w - LABEL, whole.h);
+        let rect: Rect = Rect::new(name.right(), whole.y, whole.w - skin.rows.label, whole.h);
         let mut text: String = std::mem::take(&mut self.state::<Typing>(id).m_text);
         let (state, result): (ItemState, EditResult) = self.typed(id.with("edit"), rect, &mut text, spec);
         let current: f64 = value.toF64();

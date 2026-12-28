@@ -5,36 +5,9 @@ use crate::host::PointerButton;
 use crate::input::{Bind, Key, Tap};
 use crate::layout::Align;
 use crate::response::{ItemState, Response, Sense};
-use crate::theme::{Control, Paint, Slot, Theme};
-use layout::{button, wash};
+use crate::theme::{Control, Paint, Slot, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
-
-mod layout {
-    use crate::text::TextStyle;
-
-    pub mod button {
-        use super::TextStyle;
-
-        pub const TEXT: TextStyle = TextStyle::Compact;
-        // text padding at both ends then the spare room
-        pub const PAD: f32 = 42.0;
-        pub const LEAST: f32 = 120.0;
-        // the least label then the gap after it
-        pub const LABEL: f32 = 48.0;
-        pub const GAP: f32 = 8.0;
-        pub const LEFT: f32 = 10.0;
-        // room between a button and its key
-        pub const SPLIT: f32 = 10.0;
-        // how far the text drops while pressed
-        pub const DROP: f32 = 1.0;
-    }
-
-    pub mod wash {
-        pub const CAPTURE: f32 = 0.16;
-        pub const CLASH: f32 = 0.22;
-    }
-}
 
 const PROMPT: &str = "<press a key>";
 const TIP: &str = "Bind a key, mouse button or combo like Ctrl + I. Right click to clear.";
@@ -89,8 +62,8 @@ fn catch(held: KeyChord, taps: &[Tap]) -> Catch {
 }
 
 // the width of the button at the end of a row
-pub(crate) fn endWidth(wanted: f32, room: f32) -> f32 {
-    wanted.max(button::LEAST).min((room - button::LABEL).max(button::LEAST))
+pub(crate) fn endWidth(wanted: f32, room: f32, skin: &Style) -> f32 {
+    wanted.max(skin.keybind.least).min((room - skin.keybind.label).max(skin.keybind.least))
 }
 
 impl<'f> Ui<'f> {
@@ -106,6 +79,7 @@ impl<'f> Ui<'f> {
         chord: &mut KeyChord,
         clash: impl Fn(&KeyChord) -> Option<String>,
     ) -> Response<'_, 'f> {
+        let skin: Style = self.theme().style;
         let row: ItemState = self.openRow("keybind", label);
         let id: Id = row.m_id.with("key");
         let before: KeyChord = *chord;
@@ -114,7 +88,7 @@ impl<'f> Ui<'f> {
 
         let width: f32 = self.keyWidth(id, chord, row.m_rect.w);
         let rect: Rect = Rect::new(row.m_rect.right() - width, row.m_rect.y, width, row.m_rect.h);
-        let name: Rect = Rect::new(row.m_rect.x, row.m_rect.y, rect.x - button::GAP - row.m_rect.x, row.m_rect.h);
+        let name: Rect = Rect::new(row.m_rect.x, row.m_rect.y, rect.x - skin.keybind.gap - row.m_rect.x, row.m_rect.h);
         self.rowLabel(&row, name, label);
 
         self.enabled(row.m_enabled);
@@ -141,6 +115,7 @@ impl<'f> Ui<'f> {
 
     // a button with the key that also runs it, true when the button was clicked
     pub fn buttonKey(&mut self, action: &Action<'_>, chord: &mut KeyChord) -> bool {
+        let skin: Style = self.theme().style;
         let id: Id = self.makeId(("button key", action.m_label));
         let before: KeyChord = *chord;
 
@@ -149,10 +124,10 @@ impl<'f> Ui<'f> {
         let size: Vec2 = Vec2::new(self.available().w, self.theme().sizes.control);
         let row: Rect = self.place(size);
 
-        self.trail(button::GAP);
+        self.trail(skin.keybind.gap);
 
         let width: f32 = self.keyWidth(id, chord, row.w);
-        let press: Rect = Rect::new(row.x, row.y, row.w - width - button::SPLIT, row.h);
+        let press: Rect = Rect::new(row.x, row.y, row.w - width - skin.keybind.split, row.h);
         let key: Rect = Rect::new(row.right() - width, row.y, width, row.h);
         self.together(|ui| {
             let clicked: bool = ui.actionAt(press, action);
@@ -178,8 +153,9 @@ impl<'f> Ui<'f> {
     }
 
     fn keyWidth(&mut self, id: Id, chord: &KeyChord, room: f32) -> f32 {
+        let skin: Style = self.theme().style;
         let text: String = self.keyText(id, chord);
-        endWidth(self.measure(button::TEXT, &text).x + button::PAD, room)
+        endWidth(self.measure(skin.keybind.text, &text).x + skin.keybind.pad, room, &skin)
     }
 
     fn keyLook(&mut self, id: Id, chord: &KeyChord, clash: bool) -> Look {
@@ -234,6 +210,7 @@ impl<'f> Ui<'f> {
 }
 
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, pick: &Pick) {
+    let skin: Style = ui.theme().style;
     let theme: Theme = *ui.theme();
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
@@ -247,19 +224,19 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, pick: &Pick) {
     super::frame(ui.painter(), &theme, rect, body.m_fill, body.m_border);
 
     let shift: f32 = if super::held(state) {
-        button::DROP
+        skin.keybind.drop
     } else {
         0.0
     };
-    let left: f32 = rect.x + button::LEFT;
+    let left: f32 = rect.x + skin.keybind.left;
     let label: Rect = Rect::new(left, rect.y + shift, (rect.right() - left).max(0.0), rect.h);
-    ui.caption(label, &pick.m_text, button::TEXT, Align::Start, theme.palette.get(Slot::Text));
+    ui.caption(label, &pick.m_text, skin.keybind.text, Align::Start, theme.palette.get(Slot::Text));
 
     let lit: f32 = ui.light(state.m_id.with(super::lights::ON), capturing);
     let tint: Color = if pick.m_wash == Wash::Clash {
-        theme.palette.get(Slot::Warning).faded(wash::CLASH)
+        theme.palette.get(Slot::Warning).faded(skin.keybind.clash)
     } else {
-        theme.palette.get(Slot::Accent).faded(wash::CAPTURE * lit)
+        theme.palette.get(Slot::Accent).faded(skin.keybind.capture * lit)
     };
     ui.painter().roundRect(rect, theme.rounding.widget, tint);
 
@@ -295,9 +272,9 @@ mod tests {
 
     #[test]
     fn endButtonsLeaveRoomForTheLabel() {
-        assert_eq!(endWidth(60.0, 400.0), 120.0);
-        assert_eq!(endWidth(200.0, 400.0), 200.0);
-        assert_eq!(endWidth(900.0, 400.0), 352.0);
-        assert_eq!(endWidth(900.0, 100.0), 120.0);
+        assert_eq!(endWidth(60.0, 400.0, &Style::default()), 120.0);
+        assert_eq!(endWidth(200.0, 400.0, &Style::default()), 200.0);
+        assert_eq!(endWidth(900.0, 400.0, &Style::default()), 352.0);
+        assert_eq!(endWidth(900.0, 100.0, &Style::default()), 120.0);
     }
 }

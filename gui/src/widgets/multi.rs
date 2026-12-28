@@ -1,48 +1,13 @@
 use super::keybind::{Pick, Wash, endWidth};
 use super::popup::{self, Side};
-use super::rows::LABEL;
 use super::{Item, Look, dropdown};
 use crate::context::{Id, Ui};
 use crate::layout::Align;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
-use crate::theme::{Control, Paint, Slot, Theme};
-use layout::{button, entry};
+use crate::theme::{Control, Paint, Slot, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
-
-mod layout {
-    use crate::text::TextStyle;
-
-    pub mod button {
-        use super::TextStyle;
-
-        pub const TEXT: TextStyle = TextStyle::Compact;
-        // text padding at both ends
-        pub const PAD: f32 = 30.0;
-        pub const LEAST: f32 = 120.0;
-        pub const GAP: f32 = 8.0;
-        // the most of a row a button beside a toggle takes
-        pub const SHARE: f32 = 0.5;
-    }
-
-    pub mod entry {
-        use super::TextStyle;
-
-        pub const TEXT: TextStyle = TextStyle::Body;
-        // beside a box
-        pub const TICKED: TextStyle = TextStyle::Compact;
-        pub const NOTED: TextStyle = TextStyle::Compact;
-        pub const HEIGHT: f32 = 24.0;
-        pub const TICK: f32 = 14.0;
-        pub const GAP: f32 = 6.0;
-        pub const PAD: f32 = 8.0;
-        pub const NOTE: f32 = 10.0;
-        pub const STATE: f32 = 12.0;
-        pub const SPARE: f32 = 10.0;
-        pub const DIM: f32 = 0.5;
-    }
-}
 
 // what one option of a set says beside its name
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -122,10 +87,12 @@ fn flip(chosen: &mut [bool], index: usize, pinned: bool) -> bool {
 impl<'f> Ui<'f> {
     // a label and a button that opens a list of boxes
     pub fn multiSelect(&mut self, label: &str, chosen: &mut [bool], choices: &Choices<'_>) -> Response<'_, 'f> {
+        let skin: Style = self.theme().style;
         let row: ItemState = self.openRow("multi", label);
-        let width: f32 = endWidth(self.widest(choices.m_options), row.m_rect.w);
+        let width: f32 = endWidth(self.widest(choices.m_options), row.m_rect.w, &skin);
         let rect: Rect = Rect::new(row.m_rect.right() - width, row.m_rect.y, width, row.m_rect.h);
-        let name: Rect = Rect::new(row.m_rect.x, row.m_rect.y, rect.x - button::GAP - row.m_rect.x, row.m_rect.h);
+        let name: Rect =
+            Rect::new(row.m_rect.x, row.m_rect.y, rect.x - skin.multi.button_gap - row.m_rect.x, row.m_rect.h);
         self.rowLabel(&row, name, label);
 
         self.enabled(row.m_enabled);
@@ -144,13 +111,15 @@ impl<'f> Ui<'f> {
 
     // a button that opens a list where each click moves an option to its next state, zero is neutral
     pub fn cycleButton(&mut self, states: &mut [usize], options: &[&str], names: &[&str]) -> Response<'_, 'f> {
+        let skin: Style = self.theme().style;
         let id: Id = self.makeId("cycle");
         let rect: Rect = self.placeFit(options);
         let mut state: ItemState = self.opener(id, rect);
-        let column: f32 = names.iter().map(|name| self.measure(entry::NOTED, name).x).fold(0.0, f32::max);
+        let column: f32 = names.iter().map(|name| self.measure(skin.multi.noted, name).x).fold(0.0, f32::max);
         popup::show(self, id, rect, Side::Below, rect.w, |ui| {
             for (index, (option, at)) in options.iter().zip(states.iter_mut()).enumerate() {
-                let row: ItemState = ui.entryRow(index, option, entry::PAD, entry::STATE + column + entry::PAD, 0.0);
+                let row: ItemState =
+                    ui.entryRow(index, option, skin.multi.pad, skin.multi.state + column + skin.multi.pad, 0.0);
                 if row.m_clicked && !names.is_empty() {
                     *at = (*at + 1) % names.len();
                     state.m_changed = true;
@@ -174,12 +143,14 @@ impl<'f> Ui<'f> {
 
     // a label and a wide button that shows the value a click moves on from
     pub fn cycleRow(&mut self, label: &str, shown: &str) -> Response<'_, 'f> {
+        let skin: Style = self.theme().style;
         let row: ItemState = self.openRow("cycle row", label);
-        self.rowLabel(&row, Rect::new(row.m_rect.x, row.m_rect.y, LABEL, row.m_rect.h), label);
+        self.rowLabel(&row, Rect::new(row.m_rect.x, row.m_rect.y, skin.rows.label, row.m_rect.h), label);
 
         self.enabled(row.m_enabled);
 
-        let rect: Rect = Rect::new(row.m_rect.x + LABEL, row.m_rect.y, row.m_rect.w - LABEL, row.m_rect.h);
+        let rect: Rect =
+            Rect::new(row.m_rect.x + skin.rows.label, row.m_rect.y, row.m_rect.w - skin.rows.label, row.m_rect.h);
         let state: ItemState = self.interact(row.m_id.with("press"), rect, Sense::click().focusable());
         self.addRow(row, state, Look::Pick(Pick { m_text: shown.to_string(), m_wash: Wash::None }), label)
     }
@@ -191,19 +162,22 @@ impl<'f> Ui<'f> {
     }
 
     fn multiAt(&mut self, id: Id, rect: Rect, chosen: &mut [bool], choices: &Choices<'_>) -> (ItemState, Look) {
+        let skin: Style = self.theme().style;
+
         keepOne(chosen, choices.m_pinned);
 
         let mut state: ItemState = self.opener(id, rect);
         popup::show(self, id, rect, Side::Below, rect.w, |ui| {
             for (index, option) in choices.m_options.iter().enumerate().take(chosen.len()) {
                 let hint: Hint<'_> = choices.hint(index);
-                let column: f32 = ui.measure(entry::NOTED, hint.m_note).x;
+                let column: f32 = ui.measure(skin.multi.noted, hint.m_note).x;
                 let noted: f32 = if hint.m_note.is_empty() {
                     0.0
                 } else {
-                    entry::NOTE + column + entry::PAD
+                    skin.multi.note + column + skin.multi.pad
                 };
-                let row: ItemState = ui.entryRow(index, option, entry::TICK + entry::GAP * 2.0, noted, entry::SPARE);
+                let row: ItemState =
+                    ui.entryRow(index, option, skin.multi.tick + skin.multi.gap * 2.0, noted, skin.multi.spare);
                 if row.m_clicked {
                     state.m_changed |= flip(chosen, index, choices.m_pinned);
                 }
@@ -240,10 +214,11 @@ impl<'f> Ui<'f> {
 
     // a popup row that asks for room for its text and what sits on both sides of it
     fn entryRow(&mut self, index: usize, text: &str, before: f32, after: f32, spare: f32) -> ItemState {
-        let width: f32 = before + self.measure(entry::TEXT, text).x + after + spare;
+        let skin: Style = self.theme().style;
+        let width: f32 = before + self.measure(skin.multi.text, text).x + after + spare;
         popup::want(self, width);
 
-        let rect: Rect = self.place(Vec2::new(width, entry::HEIGHT));
+        let rect: Rect = self.place(Vec2::new(width, skin.multi.height));
         let id: Id = self.makeId(("entry", index));
         self.interact(id, rect, Sense::click())
     }
@@ -255,14 +230,18 @@ impl<'f> Ui<'f> {
 
     // the width of a button beside a toggle
     fn fitWidth(&mut self, options: &[&str]) -> f32 {
+        let skin: Style = self.theme().style;
         let room: f32 = self.region().m_rect.w;
-        self.widest(options).max(button::LEAST).min((room * button::SHARE).max(button::LEAST))
+        self.widest(options)
+            .max(skin.multi.button_least)
+            .min((room * skin.multi.button_share).max(skin.multi.button_least))
     }
 
     fn widest(&mut self, options: &[&str]) -> f32 {
-        let caret: f32 = self.measure(button::TEXT, dropdown::CARET).x;
-        let text: f32 = options.iter().map(|option| self.measure(button::TEXT, option).x).fold(0.0, f32::max);
-        text + caret + button::PAD
+        let skin: Style = self.theme().style;
+        let caret: f32 = self.measure(skin.multi.button_text, dropdown::CARET).x;
+        let text: f32 = options.iter().map(|option| self.measure(skin.multi.button_text, option).x).fold(0.0, f32::max);
+        text + caret + skin.multi.button_pad
     }
 }
 
@@ -277,6 +256,7 @@ pub(crate) fn tick(ui: &mut Ui<'_>, id: Id, square: Rect, on: bool, over: bool) 
 }
 
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, entry: &Entry) {
+    let skin: Style = ui.theme().style;
     let theme: Theme = *ui.theme();
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
@@ -284,28 +264,28 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, entry: &Entry) {
     let hover: Paint = theme.chrome(Control::Item).paint(lit, false);
     super::frame(ui.painter(), &theme, rect, hover.m_fill, hover.m_border);
 
-    let mut left: f32 = rect.x + entry::PAD;
-    let mut style: TextStyle = entry::TEXT;
-    let mut gap: f32 = entry::STATE;
+    let mut left: f32 = rect.x + skin.multi.pad;
+    let mut style: TextStyle = skin.multi.text;
+    let mut gap: f32 = skin.multi.state;
     if let Some(on) = entry.m_tick {
-        let top: f32 = rect.y + (rect.h - entry::TICK) * 0.5;
-        let square: Rect = Rect::new(rect.x + entry::GAP, top, entry::TICK, entry::TICK);
+        let top: f32 = rect.y + (rect.h - skin.multi.tick) * 0.5;
+        let square: Rect = Rect::new(rect.x + skin.multi.gap, top, skin.multi.tick, skin.multi.tick);
         tick(ui, state.m_id.with("tick"), square, on, state.m_hovered && state.m_enabled);
 
-        left = square.right() + entry::GAP;
-        style = entry::TICKED;
-        gap = entry::NOTE;
+        left = square.right() + skin.multi.gap;
+        style = skin.multi.ticked;
+        gap = skin.multi.note;
     }
 
     let (ink, muted): (Color, Color) = (theme.palette.get(Slot::Text), theme.palette.get(Slot::MutedText));
     let previous: f32 = ui.painter().alpha();
-    let share: f32 = if entry.m_dim { entry::DIM } else { 1.0 };
+    let share: f32 = if entry.m_dim { skin.multi.dim } else { 1.0 };
     ui.painter().setAlpha(previous * share);
 
     let mut right: f32 = rect.right();
     if !entry.m_note.is_empty() {
-        let note: Rect = Rect::new(right - entry::PAD - entry.m_column, rect.y, entry.m_column, rect.h);
-        ui.caption(note, &entry.m_note, entry::NOTED, Align::Start, muted);
+        let note: Rect = Rect::new(right - skin.multi.pad - entry.m_column, rect.y, entry.m_column, rect.h);
+        ui.caption(note, &entry.m_note, skin.multi.noted, Align::Start, muted);
 
         right = note.x - gap;
     }

@@ -3,66 +3,10 @@ use crate::context::{Id, Ui};
 use crate::headless::Role;
 use crate::layout::{Align, Axis};
 use crate::response::{ItemState, Response, Sense};
-use crate::text::TextStyle;
-use crate::theme::{Slot, Theme};
-pub(crate) use layout::LABEL;
-use layout::{NAME, accent, count, divider, info, note, picked};
+use crate::text::{Face, TextStyle};
+use crate::theme::{Slot, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
-
-mod layout {
-    use crate::text::TextStyle;
-
-    // width of the label column of a row
-    pub const LABEL: f32 = 125.0;
-    pub const NAME: TextStyle = TextStyle::Strong;
-
-    pub mod info {
-        use super::TextStyle;
-
-        pub const VALUE: TextStyle = TextStyle::Compact;
-        pub const ROW: f32 = 22.0;
-        pub const GAP: f32 = 2.0;
-        pub const RATIO: f32 = 0.44;
-        pub const SPLIT: f32 = 8.0;
-        pub const STACKED: f32 = 20.0;
-        pub const INDENT: f32 = 12.0;
-        pub const BELOW: f32 = 0.0;
-    }
-
-    pub mod count {
-        use super::TextStyle;
-
-        pub const NUMBER: TextStyle = TextStyle::Strong;
-        pub const TEXT: TextStyle = TextStyle::Body;
-        pub const ROW: f32 = 20.0;
-        pub const GAP: f32 = 8.0;
-    }
-
-    pub mod note {
-        use crate::text::Face;
-
-        pub const FACE: Face = Face::Sans;
-        pub const SIZE: f32 = 10.0;
-        pub const GAP: f32 = 4.0;
-    }
-
-    pub mod divider {
-        pub const PAD: f32 = 10.0;
-        pub const INSET: f32 = 2.0;
-        pub const GAP: f32 = 0.0;
-    }
-
-    pub mod accent {
-        pub const TINT: f32 = 0.12;
-        pub const STRIPE: f32 = 3.0;
-        pub const INSET: f32 = 2.0;
-    }
-
-    pub mod picked {
-        pub const TINT: f32 = 0.242;
-    }
-}
 
 // the noun of a count line with its plural and suffix
 fn counted(count: usize, noun: &str, suffix: &str) -> String {
@@ -73,38 +17,40 @@ fn counted(count: usize, noun: &str, suffix: &str) -> String {
 impl<'f> Ui<'f> {
     // a bold label with its value at the right, long values wrap below
     pub fn infoRow(&mut self, label: &str, value: &str) -> Response<'_, 'f> {
+        let skin: Style = self.theme().style;
         let id: Id = self.makeId(("info", label));
         let width: f32 = self.available().w;
-        let room: f32 = width * (1.0 - info::RATIO) - info::SPLIT;
-        let inline: bool = !value.contains('\n') && self.measure(info::VALUE, value).x <= room;
+        let room: f32 = width * (1.0 - skin.info.ratio) - skin.info.split;
+        let inline: bool = !value.contains('\n') && self.measure(skin.info.value, value).x <= room;
         let ink: Color = self.color(Slot::Text);
         let muted: Color = self.color(Slot::MutedText);
         let state: ItemState = if inline {
-            let rect: Rect = self.place(Vec2::new(width, info::ROW));
+            let rect: Rect = self.place(Vec2::new(width, skin.info.row));
 
-            self.trail(info::GAP);
+            self.trail(skin.info.gap);
 
-            let split: f32 = rect.w * info::RATIO;
+            let split: f32 = rect.w * skin.info.ratio;
             let left: Rect = Rect::new(rect.x, rect.y, split, rect.h);
-            let right: Rect = Rect::new(left.right() + info::SPLIT, rect.y, rect.w - split - info::SPLIT, rect.h);
+            let right: Rect =
+                Rect::new(left.right() + skin.info.split, rect.y, rect.w - split - skin.info.split, rect.h);
 
-            self.caption(left, label, NAME, Align::Start, ink);
-            self.caption(right, value, info::VALUE, Align::End, muted);
+            self.caption(left, label, skin.rows.name, Align::Start, ink);
+            self.caption(right, value, skin.info.value, Align::End, muted);
             self.interact(id, rect, Sense::hover())
         } else {
-            let size: f32 = info::VALUE.size(&self.theme().fonts);
-            let wrap: f32 = (width - info::INDENT).max(0.0);
-            let tall: f32 = self.fonts().measureWrapped(info::VALUE.face(), size, value, wrap).y;
-            let below: f32 = tall.max(info::ROW);
-            let rect: Rect = self.place(Vec2::new(width, info::STACKED + below));
+            let size: f32 = skin.info.value.size(&self.theme().fonts);
+            let wrap: f32 = (width - skin.info.indent).max(0.0);
+            let tall: f32 = self.fonts().measureWrapped(skin.info.value.face(), size, value, wrap).y;
+            let below: f32 = tall.max(skin.info.row);
+            let rect: Rect = self.place(Vec2::new(width, skin.info.stacked + below));
 
-            self.trail(info::BELOW);
+            self.trail(skin.info.below);
 
-            let at: Vec2 = Vec2::new(rect.x + info::INDENT, rect.y + info::STACKED + (below - tall) * 0.5);
+            let at: Vec2 = Vec2::new(rect.x + skin.info.indent, rect.y + skin.info.stacked + (below - tall) * 0.5);
 
-            self.caption(Rect::new(rect.x, rect.y, rect.w, info::ROW), label, NAME, Align::Start, ink);
+            self.caption(Rect::new(rect.x, rect.y, rect.w, skin.info.row), label, skin.rows.name, Align::Start, ink);
 
-            self.painter().textWrapped(at, info::VALUE.face(), size, wrap, value, muted);
+            self.painter().textWrapped(at, skin.info.value.face(), size, wrap, value, muted);
             self.interact(id, rect, Sense::hover())
         };
         self.add(state, Look::None).said(Role::Label, label, value)
@@ -112,17 +58,18 @@ impl<'f> Ui<'f> {
 
     // a bold count with its noun, then trailing text
     pub fn countLine(&mut self, count: usize, noun: &str, suffix: &str, trailing: &str) -> Response<'_, 'f> {
+        let skin: Style = self.theme().style;
         let id: Id = self.makeId(("count", noun));
         let width: f32 = self.available().w;
-        let rect: Rect = self.place(Vec2::new(width, count::ROW));
+        let rect: Rect = self.place(Vec2::new(width, skin.count.row));
 
-        self.trail(count::GAP);
+        self.trail(skin.count.gap);
 
         let number: String = count.to_string();
         let noun: String = counted(count, noun, suffix);
         let (ink, muted): (Color, Color) = (self.color(Slot::Text), self.color(Slot::MutedText));
         let parts: [(&str, TextStyle, Color); 3] =
-            [(&number, count::NUMBER, ink), (&noun, count::TEXT, muted), (trailing, count::TEXT, ink)];
+            [(&number, skin.count.number, ink), (&noun, skin.count.text, muted), (trailing, skin.count.text, ink)];
         let mut left: f32 = rect.x;
         for (text, style, color) in parts {
             let room: Rect = Rect::new(left, rect.y, rect.right() - left, rect.h);
@@ -149,14 +96,15 @@ impl<'f> Ui<'f> {
 
     // fine print in any colour
     pub fn noteTinted(&mut self, text: &str, color: Color) -> Response<'_, 'f> {
+        let skin: Style = self.theme().style;
         let id: Id = self.makeId(("note", text));
         let width: f32 = self.available().w;
-        let measured: Vec2 = self.fonts().measureWrapped(note::FACE, note::SIZE, text, width);
+        let measured: Vec2 = self.fonts().measureWrapped(Face::Sans, skin.note.size, text, width);
         let rect: Rect = self.place(Vec2::new(width, measured.y));
 
-        self.trail(note::GAP);
+        self.trail(skin.note.gap);
 
-        self.painter().textWrapped(rect.pos(), note::FACE, note::SIZE, rect.w, text, color);
+        self.painter().textWrapped(rect.pos(), Face::Sans, skin.note.size, rect.w, text, color);
 
         let state: ItemState = self.interact(id, rect, Sense::hover());
         self.add(state, Look::None).said(Role::Label, text, "")
@@ -164,30 +112,41 @@ impl<'f> Ui<'f> {
 
     // a faint line with room above and below it
     pub fn divider(&mut self) {
+        let skin: Style = self.theme().style;
         let width: f32 = self.available().w;
-        let rect: Rect = self.place(Vec2::new(width, divider::PAD * 2.0));
+        let rect: Rect = self.place(Vec2::new(width, skin.divider.pad * 2.0));
 
-        self.trail(divider::GAP);
+        self.trail(skin.divider.gap);
 
         let color: Color = self.theme().divider();
         let thickness: f32 = self.theme().sizes.border;
-        let line: Rect =
-            Rect::new(rect.x + divider::INSET, rect.y + divider::PAD, rect.w - divider::INSET * 2.0, thickness);
+        let line: Rect = Rect::new(
+            rect.x + skin.divider.inset,
+            rect.y + skin.divider.pad,
+            rect.w - skin.divider.inset * 2.0,
+            thickness,
+        );
         self.painter().stroke(line, color);
     }
 
     // a tinted row with a stripe down its left edge
     pub fn rowAccent(&mut self, rect: Rect, color: Color) {
-        let stripe: Rect =
-            Rect::new(rect.x, rect.y + accent::INSET, accent::STRIPE, (rect.h - accent::INSET * 2.0).max(0.0));
-        self.painter().rect(rect, color.withAlpha(accent::TINT));
+        let skin: Style = self.theme().style;
+        let stripe: Rect = Rect::new(
+            rect.x,
+            rect.y + skin.stripe.inset,
+            skin.stripe.stripe,
+            (rect.h - skin.stripe.inset * 2.0).max(0.0),
+        );
+        self.painter().rect(rect, color.withAlpha(skin.stripe.tint));
         self.painter().stroke(stripe, color);
     }
 
     // the picked row of a list, a zero bar leaves only the tint
     pub fn rowHighlight(&mut self, rect: Rect, bar: f32) {
+        let skin: Style = self.theme().style;
         let accent: Color = self.color(Slot::Accent);
-        let tint: Color = self.color(Slot::MutedText).faded(picked::TINT);
+        let tint: Color = self.color(Slot::MutedText).faded(skin.stripe.picked);
 
         self.painter().rect(rect, tint);
         self.painter().stroke(Rect::new(rect.x, rect.y, bar, rect.h), accent);
@@ -216,9 +175,10 @@ impl<'f> Ui<'f> {
 
     // the bold label of a row, lit while the row is pointed at
     pub(crate) fn rowLabel(&mut self, row: &ItemState, rect: Rect, text: &str) {
+        let skin: Style = self.theme().style;
         let over: bool = row.m_hovered && row.m_enabled;
         let ink: Color = self.color(if over { Slot::HoverText } else { Slot::Text });
-        self.dimmed(row, |ui| ui.caption(rect, text, NAME, Align::Start, ink));
+        self.dimmed(row, |ui| ui.caption(rect, text, skin.rows.name, Align::Start, ink));
     }
 
     // applies a pending enabled call to every widget of the closure

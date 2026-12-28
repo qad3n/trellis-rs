@@ -1,23 +1,11 @@
 use super::Look;
 use super::field::{self, Field, Spec};
-use super::rows::LABEL;
 use crate::context::{Id, Ui};
 use crate::input::{Key, Shortcut};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::{CharFilter, EditResult, mask};
-use layout::{GAP, width};
+use crate::theme::Style;
 use trellis_core::math::Rect;
-
-mod layout {
-    // room between a field and the buttons after it
-    pub const GAP: f32 = 4.0;
-
-    pub mod width {
-        pub const REVEAL: f32 = 46.0;
-        pub const APPLY: f32 = 60.0;
-        pub const ROLL: f32 = 44.0;
-    }
-}
 
 const APPLY: &str = "Apply";
 const ROLL: &str = "Roll";
@@ -34,13 +22,13 @@ pub enum Rolled {
 }
 
 // the rects of a field and the buttons after it, from the left
-fn parts<const COUNT: usize>(row: Rect, widths: [f32; COUNT]) -> (Rect, [Rect; COUNT]) {
-    let taken: f32 = widths.iter().map(|width| width + GAP).sum();
-    let left: f32 = row.x + LABEL;
+fn parts<const COUNT: usize>(row: Rect, widths: [f32; COUNT], skin: &Style) -> (Rect, [Rect; COUNT]) {
+    let taken: f32 = widths.iter().map(|width| width + skin.entry.gap).sum();
+    let left: f32 = row.x + skin.rows.label;
     let text: Rect = Rect::new(left, row.y, (row.right() - taken - left).max(0.0), row.h);
     let mut at: f32 = row.right() - taken;
     let buttons: [Rect; COUNT] = widths.map(|width| {
-        let rect: Rect = Rect::new(at + GAP, row.y, width, row.h);
+        let rect: Rect = Rect::new(at + skin.entry.gap, row.y, width, row.h);
 
         at = rect.right();
         rect
@@ -51,10 +39,11 @@ fn parts<const COUNT: usize>(row: Rect, widths: [f32; COUNT]) -> (Rect, [Rect; C
 impl<'f> Ui<'f> {
     // a labelled masked field with a button that shows its text
     pub fn passwordRow(&mut self, label: &str, text: &mut String) -> Response<'_, 'f> {
+        let skin: Style = self.theme().style;
         let row: ItemState = self.openRow("password", label);
-        self.rowLabel(&row, Rect::new(row.m_rect.x, row.m_rect.y, LABEL, row.m_rect.h), label);
+        self.rowLabel(&row, Rect::new(row.m_rect.x, row.m_rect.y, skin.rows.label, row.m_rect.h), label);
 
-        let (field, [button]): (Rect, [Rect; 1]) = parts(row.m_rect, [width::REVEAL]);
+        let (field, [button]): (Rect, [Rect; 1]) = parts(row.m_rect, [skin.entry.reveal], &skin);
         let shown: bool = self.state::<Reveal>(row.m_id).0;
 
         // the text can be read while the field is off
@@ -86,8 +75,9 @@ impl<'f> Ui<'f> {
 
     // a labelled field with a button, clicked is the button and changed and submitted are the field
     pub fn actionRow(&mut self, label: &str, text: &mut String, action: &str) -> Response<'_, 'f> {
+        let skin: Style = self.theme().style;
         let row: ItemState = self.openRow("action", label);
-        let (field, [button]): (Rect, [Rect; 1]) = parts(row.m_rect, [width::APPLY]);
+        let (field, [button]): (Rect, [Rect; 1]) = parts(row.m_rect, [skin.entry.apply], &skin);
         let edited: ItemState = self.entryAt(&row, field, label, text);
 
         self.enabled(row.m_enabled);
@@ -104,8 +94,9 @@ impl<'f> Ui<'f> {
 
     // a labelled field with a button that rolls a new value and one that applies it
     pub fn rollRow(&mut self, label: &str, text: &mut String) -> Option<Rolled> {
+        let skin: Style = self.theme().style;
         let row: ItemState = self.openRow("roll", label);
-        let (field, buttons): (Rect, [Rect; 2]) = parts(row.m_rect, [width::ROLL, width::APPLY]);
+        let (field, buttons): (Rect, [Rect; 2]) = parts(row.m_rect, [skin.entry.roll, skin.entry.apply], &skin);
         self.entryAt(&row, field, label, text);
 
         let mut clicked: Option<Rolled> = None;
@@ -130,7 +121,8 @@ impl<'f> Ui<'f> {
 
     // the label and the field of an open row
     fn entryAt(&mut self, row: &ItemState, rect: Rect, label: &str, text: &mut String) -> ItemState {
-        self.rowLabel(row, Rect::new(row.m_rect.x, row.m_rect.y, LABEL, row.m_rect.h), label);
+        let skin: Style = self.theme().style;
+        self.rowLabel(row, Rect::new(row.m_rect.x, row.m_rect.y, skin.rows.label, row.m_rect.h), label);
 
         self.enabled(row.m_enabled);
 
@@ -149,7 +141,8 @@ mod tests {
     #[test]
     fn theFieldTakesWhatTheLabelAndButtonsLeave() {
         let row: Rect = Rect::new(10.0, 5.0, 400.0, 24.0);
-        let (field, [roll, apply]): (Rect, [Rect; 2]) = parts(row, [width::ROLL, width::APPLY]);
+        let (field, [roll, apply]): (Rect, [Rect; 2]) =
+            parts(row, [Style::default().entry.roll, Style::default().entry.apply], &Style::default());
         assert_eq!(field, Rect::new(135.0, 5.0, 163.0, 24.0));
         assert_eq!(roll, Rect::new(302.0, 5.0, 44.0, 24.0));
         assert_eq!(apply, Rect::new(350.0, 5.0, 60.0, 24.0));
@@ -157,7 +150,8 @@ mod tests {
 
     #[test]
     fn aRowWithNoRoomLeavesAnEmptyField() {
-        let (field, _): (Rect, [Rect; 1]) = parts(Rect::new(0.0, 0.0, 100.0, 24.0), [width::REVEAL]);
+        let (field, _): (Rect, [Rect; 1]) =
+            parts(Rect::new(0.0, 0.0, 100.0, 24.0), [Style::default().entry.reveal], &Style::default());
         assert_eq!(field.w, 0.0);
     }
 }

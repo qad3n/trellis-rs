@@ -5,26 +5,14 @@ use crate::layout::{Align, Axis, Memory, Region, Size};
 use crate::motion::Fade;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::Face;
-use crate::theme::{Slot, Theme};
-use layout::{GAP, SWATCH, label};
+use crate::theme::{Slot, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 
 mod layout {
-    use crate::text::TextStyle;
-
-    // room between the controls beside a toggle
-    pub const GAP: f32 = 10.0;
-    pub const SWATCH: f32 = 30.0;
-
     pub mod label {
-        use super::TextStyle;
-
-        pub const TEXT: TextStyle = TextStyle::Strong;
         // measured bold text runs a little short
         pub const SLACK: f32 = 1.0;
-        // room a wrapped label keeps above and below in all
-        pub const PAD: f32 = 4.0;
     }
 }
 
@@ -81,7 +69,10 @@ impl<'f> Ui<'f> {
     }
 
     // a narrow colour picker for the end of a row
-    pub fn tint(&mut self, color: &mut Color) -> Response<'_, 'f> { self.size(Size::Fixed(SWATCH)).colorPicker(color) }
+    pub fn tint(&mut self, color: &mut Color) -> Response<'_, 'f> {
+        let skin: Style = self.theme().style;
+        self.size(Size::Fixed(skin.inline.swatch)).colorPicker(color)
+    }
 
     // two narrow colour pickers closer together than the rest of their row
     pub fn tintPair(&mut self, left: &mut Color, right: &mut Color) {
@@ -102,18 +93,19 @@ impl<'f> Ui<'f> {
         side: Option<Side>,
         add: impl FnOnce(&mut Self),
     ) -> Response<'_, 'f> {
+        let skin: Style = self.theme().style;
         let theme: Theme = *self.theme();
         let width: f32 = self.available().w;
         let span: f32 = self.state::<Span>(id).0;
         let reserve: f32 = if side.is_some() { span } else { 0.0 };
         let lead: f32 = theme.sizes.check + theme.spacing.sm;
         let most: f32 = (width - lead - reserve).max(0.0);
-        let wanted: f32 = self.measure(label::TEXT, text).x + label::SLACK;
+        let wanted: f32 = self.measure(skin.inline.text, text).x + layout::label::SLACK;
         let wraps: bool = wanted > most || text.contains('\n');
         let written: f32 = wanted.min(most);
         let tall: f32 = if wraps {
-            self.fonts().measureWrapped(label::TEXT.face(), label::TEXT.size(&theme.fonts), text, written).y
-                + label::PAD
+            self.fonts().measureWrapped(skin.inline.text.face(), skin.inline.text.size(&theme.fonts), text, written).y
+                + skin.inline.pad
         } else {
             0.0
         };
@@ -144,6 +136,7 @@ impl<'f> Ui<'f> {
 
     // runs the controls so they end at the right edge of the row
     fn beside(&mut self, id: Id, row: Rect, side: Side, span: f32, add: impl FnOnce(&mut Self)) {
+        let skin: Style = self.theme().style;
         let area: Id = id.with("side");
         let memory: Memory = self.memory(area);
         // the whole row wide so no control is cut short
@@ -154,7 +147,8 @@ impl<'f> Ui<'f> {
         self.m_popups.m_close |= !side.m_live;
         self.m_disabled += u32::from(!side.m_live);
 
-        let region: Region = Region::new(area, room, Axis::Horizontal, GAP, Align::Center, Some(row.h), memory);
+        let region: Region =
+            Region::new(area, room, Axis::Horizontal, skin.inline.gap, Align::Center, Some(row.h), memory);
         let closed: Option<Region> = self.faded(light, |ui| {
             ui.id(area, |ui| {
                 ui.m_regions.push(region);
@@ -176,6 +170,7 @@ impl<'f> Ui<'f> {
 }
 
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, flag: &Flag) {
+    let skin: Style = ui.theme().style;
     let theme: Theme = *ui.theme();
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
@@ -184,11 +179,11 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, flag: &Flag) {
     let square: Rect = Rect::new(rect.x, rect.y + (theme.sizes.entry - side) * 0.5, side, side);
     tick(ui, state.m_id, square, flag.m_on, over);
 
-    let face: Face = label::TEXT.face();
+    let face: Face = skin.inline.text.face();
     let ink: Color = theme.palette.get(if over { Slot::HoverText } else { Slot::Text });
     let left: f32 = square.right() + theme.spacing.sm;
-    let at: Vec2 = Vec2::new(left, rect.y + label::PAD * 0.5);
-    ui.painter().textWrapped(at, face, label::TEXT.size(&theme.fonts), rect.right() - left, &flag.m_text, ink);
+    let at: Vec2 = Vec2::new(left, rect.y + skin.inline.pad * 0.5);
+    ui.painter().textWrapped(at, face, skin.inline.text.size(&theme.fonts), rect.right() - left, &flag.m_text, ink);
 
     let lit: f32 = super::ring(ui, state);
     let accent: Color = theme.palette.get(Slot::Accent).faded(lit);
