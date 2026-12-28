@@ -20,7 +20,7 @@ pub use context::{Exit, Gui, Id, Shared, Storage, Ui};
 pub use dock::{Dock, Home, View};
 pub use error::GuiError;
 pub use host::Cursor;
-pub use input::{Button, Input, Key, KeyPress, Shortcut};
+pub use input::{Bind, Button, Input, Key, KeyPress, Shortcut, Tap};
 pub use layout::{Align, Axis, Size, Stack};
 pub use motion::{Clock, Fade, Motion, Part, Parts, Phase, Prefs, Profile};
 pub use paint::{BoxMetrics, Layer, Mark, Painter, Plane};
@@ -33,7 +33,5 @@ pub use theme::{
 };
 pub use trellis_render::{PixelCanvas, Sprite};
 pub use widgets::{
-    Board, BoardView, Cell, Choice, Column, FilePicker, FileTag, Fit, Level, List, Marks, Number, PickMode, Place,
-    Rainbow, Reorder, RowAction, Scale, Scroll, Selection, Shell, ShellAction, Sort, Status, Tab, TabBar, Table, Tone,
-    Tree,
+    Action, Board, BoardView, Cell, Choice, Choices, Column, FilePicker, FileTag, Fit, Hint, KeyChord, Level, List, Marks, Number, PickMode, Picked, Place, Rainbow, Reorder, Rolled, RowAction, Scale, Scroll, SelectItem, SelectStyle, Selection, Shell, ShellAction, Sort, Status, Tab, TabBar, Table, Tag, Tone, Tree, Unit,
 };

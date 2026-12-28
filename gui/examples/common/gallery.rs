@@ -14,6 +14,8 @@ use trellis_render::{Gpu, PixelCanvas, Sprite, TextureId};
 
 #[path = "motion.rs"]
 mod motion;
+#[path = "rows.rs"]
+mod rows;
 
 const THEME_FILE: &str = "gallery-theme.toml";
 const LAYOUT_FILE: &str = "gallery-layout.toml";
@@ -71,6 +73,7 @@ mod views {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Page {
     Input,
+    Rows,
     Containers,
     Data,
     Menus,
@@ -88,8 +91,9 @@ struct PageRow {
     m_style: bool,
 }
 
-const PAGES: [PageRow; 8] = [
+const PAGES: [PageRow; 9] = [
     PageRow { m_page: Page::Input, m_label: "Input", m_tip: "Text, numbers, sliders and choices", m_style: false },
+    PageRow { m_page: Page::Rows, m_label: "Rows", m_tip: "Labelled rows and inline controls", m_style: false },
     PageRow {
         m_page: Page::Containers,
         m_label: "Containers",
@@ -165,6 +169,7 @@ struct Demo {
     m_layoutPath: PathBuf,
     m_log: Vec<String>,
     m_motion: motion::MotionDemo,
+    m_rows: rows::RowsDemo,
     m_spot: [f32; 3],
     m_low: i32,
     m_high: i32,
@@ -316,6 +321,7 @@ impl Demo {
             m_layoutPath: dir.join(LAYOUT_FILE),
             m_log: vec!["Gallery started".to_string()],
             m_motion: motion::MotionDemo::new(),
+            m_rows: rows::RowsDemo::new(),
             m_spot: [4.0, 2.0, 0.0],
             m_low: 2,
             m_high: 6,
@@ -458,6 +464,7 @@ impl Demo {
                 Page::Files => self.files(ui),
                 Page::Theme => self.theme(ui),
                 Page::Motion => self.m_motion.draw(ui),
+                Page::Rows => self.m_rows.draw(ui),
             });
         });
     }

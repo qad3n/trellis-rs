@@ -42,6 +42,8 @@ pub struct ItemState {
     pub m_released: bool,
     pub m_changed: bool,
     pub m_submitted: bool,
+    // a typed value past the range of its slider
+    pub m_outside: bool,
     pub m_focused: bool,
     // the pointer from the rect's top left while hovered or held
     pub m_pointer: Option<Vec2>,
@@ -62,6 +64,7 @@ impl ItemState {
             m_released: false,
             m_changed: false,
             m_submitted: false,
+            m_outside: false,
             m_focused: false,
             m_pointer: None,
         }
@@ -118,6 +121,9 @@ impl<'u, 'f> Response<'u, 'f> {
 
     // enter was pressed in a field or a dialog was confirmed
     pub fn submitted(&self) -> bool { self.m_state.m_submitted }
+
+    // a slider row holds a value past its range
+    pub fn outside(&self) -> bool { self.m_state.m_outside }
 
     // one plain sentence shown after a short hover
     pub fn tip(self, text: &str) -> Self {

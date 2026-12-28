@@ -25,11 +25,11 @@ mod action {
 
 impl<'f> Ui<'f> {
     // what an empty area is for in one sentence, for an area whose start action already sits in its header or row bar
-    pub fn emptyNote(&mut self, sentence: &str) { self.emptyCard(sentence, 0.0); }
+    pub fn emptyNote(&mut self, sentence: &str) { self.notice(sentence, 0.0); }
 
     // what an empty area is for in one sentence and the one button that starts it, the response is the button's
     pub fn emptyState(&mut self, sentence: &str, action: &str) -> Response<'_, 'f> {
-        let shown: Rect = self.emptyCard(sentence, action::GAP + action::HEIGHT);
+        let shown: Rect = self.notice(sentence, action::GAP + action::HEIGHT);
         let pad: f32 = self.theme().spacing.md;
         let wanted: f32 = self.measure(TextStyle::Body, action).x + pad * 2.0;
         let width: f32 = wanted.max(action::WIDTH).min(shown.w);
@@ -41,7 +41,7 @@ impl<'f> Ui<'f> {
     }
 
     // the card with its sentence and spare room at its foot
-    fn emptyCard(&mut self, sentence: &str, spare: f32) -> Rect {
+    fn notice(&mut self, sentence: &str, spare: f32) -> Rect {
         let theme: Theme = *self.theme();
 
         self.space(Space::Xl);

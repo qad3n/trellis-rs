@@ -8,19 +8,30 @@ use crate::text::{Face, Fitted, TextStyle};
 use crate::theme::{Chrome, Control, Paint, Slot, Theme};
 pub use badge::Status;
 pub use board::{Board, View as BoardView};
+pub use buttons::Action;
 pub use chart::Scale;
 pub use check::Choice;
+pub(crate) use chips::Chip;
+pub use chips::Tag;
+pub use chord::KeyChord;
+pub use entry::Rolled;
 pub(crate) use field::Field;
 pub use files::{FilePicker, PickMode};
 pub use image::Fit;
+pub(crate) use inline::Flag;
+pub(crate) use keybind::Pick;
 pub(crate) use label::Text;
+pub(crate) use labelled::Track;
 pub use list::{FileTag, List, Marks, RowAction};
 pub(crate) use menu::Row;
+pub(crate) use multi::Entry;
+pub use multi::{Choices, Hint};
 pub(crate) use nav::Nav;
 pub use number::Number;
 pub use picker::Rainbow;
 pub(crate) use rich::Rich;
 pub use scroll::Scroll;
+pub use select::{Picked, SelectItem, SelectStyle};
 pub use selection::Selection;
 pub use shell::{Shell, ShellAction};
 pub(crate) use slider::Slide;
@@ -32,25 +43,36 @@ pub(crate) use toast::{Toasts, drawToasts};
 pub use tree::{Place, Reorder, Tree};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
+pub use unit::Unit;
 pub(crate) use window::{closeMark, closeRect};
 
 mod badge;
+mod banner;
 mod board;
 mod button;
+mod buttons;
+mod card;
 mod chart;
 mod check;
+mod chips;
+mod chord;
 mod color;
 mod dropdown;
 mod empty;
+mod entry;
 mod field;
 mod files;
 mod glyph;
 mod image;
+mod inline;
 mod input;
+mod keybind;
 mod label;
+mod labelled;
 mod list;
 mod menu;
 mod modal;
+mod multi;
 mod nav;
 mod number;
 mod panel;
@@ -59,8 +81,10 @@ mod picker;
 pub(crate) mod popup;
 mod progress;
 mod rich;
+mod rows;
 mod scroll;
 mod section;
+mod select;
 mod selection;
 mod shell;
 mod slider;
@@ -69,6 +93,7 @@ mod tabs;
 mod toast;
 mod toggle;
 mod tree;
+mod unit;
 mod values;
 mod window;
 
@@ -115,6 +140,11 @@ pub(crate) enum Look {
     Row(Row),
     Nav(Nav),
     Segments(values::Segments),
+    Chip(Chip),
+    Track(Track),
+    Pick(Pick),
+    Entry(Entry),
+    Flag(Flag),
 }
 
 #[derive(Clone, Debug)]
@@ -124,6 +154,8 @@ pub(crate) struct Item {
     pub(crate) m_tone: Tone,
     pub(crate) m_tip: Option<String>,
     pub(crate) m_note: Option<Note>,
+    // the row around the widget when hovering all of it shows the tip
+    pub(crate) m_host: Option<ItemState>,
 }
 
 // what a widget with no look of its own says about itself in a recorded tree
@@ -173,6 +205,12 @@ pub(crate) fn describe(item: &Item) -> Option<Note> {
             let chosen: &str = segments.m_options.get(segments.m_chosen).map_or("", String::as_str);
             Note::new(Role::Radio, "", chosen, false)
         }
+
+        Look::Chip(chip) => Note::new(Role::Badge, &chip.m_text, "", false),
+        Look::Track(track) => Note::new(Role::Slider, "", &track.m_text, false),
+        Look::Pick(pick) => Note::new(Role::Button, "", &pick.m_text, false),
+        Look::Entry(entry) => Note::new(Role::MenuItem, &entry.m_text, &entry.m_note, entry.m_tick.unwrap_or(false)),
+        Look::Flag(flag) => Note::new(Role::Toggle, &flag.m_text, onOff(flag.m_on), flag.m_on),
     };
     Some(described)
 }
@@ -207,6 +245,11 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item) {
         Look::Row(row) => menu::paint(ui, item, row),
         Look::Nav(nav) => nav::paint(ui, item, nav),
         Look::Segments(segments) => values::paint(ui, item, segments),
+        Look::Chip(chip) => chips::paint(ui, item, chip),
+        Look::Track(track) => labelled::paint(ui, item, track),
+        Look::Pick(pick) => keybind::paint(ui, item, pick),
+        Look::Entry(entry) => multi::paint(ui, item, entry),
+        Look::Flag(flag) => inline::paint(ui, item, flag),
     }
 }
 

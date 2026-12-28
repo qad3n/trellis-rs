@@ -5,7 +5,7 @@ use winit::keyboard::{Key, ModifiersState, PhysicalKey};
 // one wheel notch in logical pixels
 const LINE_PIXELS: f32 = 40.0;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PointerButton {
     Primary,
     Secondary,

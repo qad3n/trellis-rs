@@ -1,0 +1,239 @@
+use trellis_core::Vec2;
+use trellis_core::math::{Color, Rect};
+use trellis_gui::headless::{Capture, Role, Script, Shot, Widget, runUi};
+use trellis_gui::{Action, Bind, Choices, GuiError, Key, KeyChord, Picked, Rolled, SelectItem, SelectStyle, Ui, Unit};
+
+const PASSWORD: &str = "hunter2";
+const OPTIONS: [&str; 3] = ["Boxes", "Lines", "Names"];
+
+// needs a gpu adapter
+fn drive(steps: &[&str], draw: impl FnMut(&mut Ui<'_>)) -> Result<Capture, GuiError> {
+    runUi(Shot::new(500, 400), &Script::parse(steps)?, draw)
+}
+
+fn find<'a>(capture: &'a Capture, label: &str) -> Option<&'a Widget> { capture.m_tree.find(label, 0) }
+
+fn role(capture: &Capture, role: Role) -> Option<&Widget> {
+    capture.m_tree.m_widgets.iter().find(|widget| widget.m_role == role)
+}
+
+fn letter(letter: char) -> Bind { Bind::Key(Key::Char(letter)) }
+
+// double clicks the name of a slider then runs the steps, gives the value and what the row shows
+fn typeValue(keys: &[&str]) -> Result<(f32, String, bool), GuiError> {
+    let mut value: f32 = 1.0;
+    let mut outside: bool = false;
+    let mut draw = |ui: &mut Ui<'_>| {
+        outside = ui.sliderRow("Scale", &mut value, 0.0..=4.0, Unit::Factor).outside();
+    };
+    let track: Rect = find(&drive(&["wait:1"], &mut draw)?, "Scale").map_or(Rect::default(), |widget| widget.m_rect);
+    let name: String = format!("at:{},{}", track.x + 5.0, track.y - 10.0);
+    let mut steps: Vec<&str> = vec![&name, &name];
+    steps.extend(keys);
+
+    let shown: String =
+        find(&drive(&steps, &mut draw)?, "Scale").map_or(String::new(), |widget| widget.m_value.clone());
+    Ok((value, shown, outside))
+}
+
+#[test]
+fn aDoubleClickedNameTakesAnyValue() {
+    assert_eq!(typeValue(&["type:2.013", "key:enter"]).unwrap(), (2.013, "2.01x".to_string(), false));
+    assert_eq!(typeValue(&["type:9", "key:enter"]).unwrap(), (9.0, "9.00x".to_string(), true));
+    assert_eq!(typeValue(&["type:9", "at:400,300"]).unwrap(), (9.0, "9.00x".to_string(), true));
+    assert_eq!(typeValue(&["type:9", "key:escape"]).unwrap(), (1.0, "1.00x".to_string(), false));
+    assert_eq!(typeValue(&["type:two", "key:enter"]).unwrap(), (1.0, "1.00x".to_string(), false));
+}
+
+#[test]
+fn resetBringsBackTheLastValueInRange() {
+    assert_eq!(typeValue(&["type:9", "key:enter", "click:Reset"]).unwrap(), (1.0, "1.00x".to_string(), false));
+}
+
+#[test]
+fn draggingASliderMovesItByWholeSteps() {
+    let mut value: f32 = 0.0;
+    drive(&["click:Scale"], |ui| {
+        ui.sliderStep("Scale", &mut value, 0.0..=4.0, 1.0, Unit::Factor);
+    })
+    .unwrap();
+
+    assert_eq!(value, 2.0);
+}
+
+#[test]
+fn aKeyBindsOnReleaseAndARightClickClearsIt() {
+    let mut chord: KeyChord = KeyChord::new(&[letter('i')]);
+    let mut draw = |ui: &mut Ui<'_>| {
+        ui.keybind("Menu", &mut chord);
+    };
+    let capture: Capture = drive(&["click:Menu"], &mut draw).unwrap();
+    assert_eq!(find(&capture, "Menu").unwrap().m_value, "<press a key>");
+
+    drive(&["click:Menu", "key:p"], &mut draw).unwrap();
+    drive(&["click:Menu", "key:escape"], &mut draw).unwrap();
+
+    assert_eq!(chord, KeyChord::new(&[letter('p')]));
+
+    let mut draw = |ui: &mut Ui<'_>| {
+        ui.keybind("Menu", &mut chord);
+    };
+    drive(&["rclick:Menu"], &mut draw).unwrap();
+
+    assert!(!chord.bound());
+}
+
+#[test]
+fn keysCaughtByABindReachNothingElse() {
+    let mut chord: KeyChord = KeyChord::default();
+    let mut seen: usize = 0;
+    drive(&["click:Menu", "key:p"], |ui| {
+        ui.keybind("Menu", &mut chord);
+
+        seen += ui.events().keys().len();
+    })
+    .unwrap();
+
+    assert_eq!((seen, chord), (0, KeyChord::new(&[letter('p')])));
+}
+
+#[test]
+fn aMultiSelectStaysOpenWhileItsBoxesFlip() {
+    let mut chosen: [bool; 3] = [true, false, false];
+    let capture: Capture = drive(&["click:Shown", "click:Lines", "click:Names", "click:Boxes"], |ui| {
+        ui.multiSelect("Shown", &mut chosen, &Choices::new(&OPTIONS));
+    })
+    .unwrap();
+
+    assert_eq!(chosen, [false, true, true]);
+    assert_eq!(find(&capture, "Shown").unwrap().m_value, "2 selected");
+
+    assert!(find(&capture, "Lines").unwrap().m_selected);
+}
+
+#[test]
+fn cycleOptionsWrapAroundToNeutral() {
+    let mut on: bool = true;
+    let mut states: [usize; 2] = [0, 1];
+    let mut draw = |ui: &mut Ui<'_>| {
+        ui.toggleCycle(&mut on, "Teams", &mut states, &["Red", "Blue"], &["Neutral", "Friend", "Enemy"]);
+    };
+    let center: Vec2 = role(&drive(&["wait:1"], &mut draw).unwrap(), Role::Dropdown).unwrap().m_rect.center();
+    let open: String = format!("at:{},{}", center.x, center.y);
+    drive(&[&open, "click:Red", "click:Blue", "click:Blue"], &mut draw).unwrap();
+
+    assert_eq!(states, [1, 0]);
+}
+
+#[test]
+fn inlineControlsLeaveWithTheirToggle() {
+    let mut on: bool = true;
+    let mut color: Color = Color::WHITE;
+    let mut draw = |ui: &mut Ui<'_>| {
+        ui.toggleWith(&mut on, "Tint", |ui| {
+            ui.tint(&mut color);
+        });
+    };
+    let capture: Capture = drive(&["wait:5"], &mut draw).unwrap();
+    let swatch: &Widget = role(&capture, Role::Swatch).unwrap();
+    assert_eq!((swatch.m_rect.w, swatch.m_rect.right(), swatch.m_enabled), (30.0, 500.0, true));
+
+    let capture: Capture = drive(&["click:Tint", "wait:120"], &mut draw).unwrap();
+    assert!(role(&capture, Role::Swatch).is_none());
+}
+
+#[test]
+fn aShownPasswordStaysOutOfTheTree() {
+    let mut secret: String = String::new();
+    let typed: String = format!("type:{PASSWORD}");
+    let capture: Capture = drive(&["click:Password", &typed, "click:Show"], |ui| {
+        ui.passwordRow("Password", &mut secret);
+    })
+    .unwrap();
+
+    assert_eq!(secret, PASSWORD);
+
+    assert!(capture.m_tree.find("Hide", 0).is_some());
+    assert!(!format!("{:?}{}", capture.m_tree, capture.m_tree.text()).contains(PASSWORD));
+}
+
+#[test]
+fn fieldButtonsReportWhichWasClicked() {
+    let mut seed: String = "amber".to_string();
+    let mut rolled: Vec<Rolled> = Vec::new();
+    let mut applied: usize = 0;
+    drive(&["click:Roll", "click:Apply#0", "click:Export"], |ui| {
+        rolled.extend(ui.rollRow("Seed", &mut seed));
+
+        applied += usize::from(ui.actionRow("Name", &mut seed, "Export").clicked());
+    })
+    .unwrap();
+
+    assert_eq!((rolled, applied), (vec![Rolled::Roll, Rolled::Apply], 1));
+}
+
+#[test]
+fn aSelectListTellsItsBoxFromItsRow() {
+    let mut picked: Vec<Picked> = Vec::new();
+    let mut draw = |ui: &mut Ui<'_>| {
+        let style: SelectStyle<'_> = SelectStyle::default();
+        picked.extend(ui.selectList(3, None, &style, |index| SelectItem {
+            m_title: format!("Entry {index}"),
+            ..SelectItem::default()
+        }));
+    };
+    let capture: Capture = drive(&["wait:1"], &mut draw).unwrap();
+    let row: &Widget = capture.m_tree.find("Entry 1", 1).unwrap();
+    let side: String = format!("at:{},{}", row.m_rect.x + 12.0, row.m_rect.center().y);
+    drive(&[&side, "click:Entry 2#1"], &mut draw).unwrap();
+
+    assert_eq!(picked, [Picked::Toggle(1), Picked::Select(2)]);
+}
+
+#[test]
+fn disabledActionsIgnoreClicks() {
+    let mut clicked: Vec<usize> = Vec::new();
+    drive(&["click:Load", "click:Save"], |ui| {
+        clicked.extend(ui.buttonRow(&[Action::new("Save"), Action::new("Load").withEnabled(false)]));
+    })
+    .unwrap();
+
+    assert_eq!(clicked, [0]);
+}
+
+#[test]
+fn turningOffARowTurnsOffAllOfIt() {
+    let mut chosen: [bool; 3] = [false; 3];
+    let mut chord: KeyChord = KeyChord::default();
+    let mut text: String = "kept".to_string();
+    let capture: Capture = drive(&["wait:1"], |ui| {
+        ui.enabled(false).multiSelect("Shown", &mut chosen, &Choices::new(&OPTIONS));
+        ui.enabled(false).buttonRow(&[Action::new("Save"), Action::new("Load")]);
+        ui.enabled(false).buttonKey(&Action::new("Jump"), &mut chord);
+        ui.enabled(false).rollRow("Seed", &mut text);
+        ui.enabled(false).chipFlow(&["north", "south"], Color::WHITE, None);
+        ui.enabled(false).passwordRow("Password", &mut text);
+        ui.applyRow("Name", &mut text);
+    })
+    .unwrap();
+    let live: Vec<&str> = capture
+        .m_tree
+        .m_widgets
+        .iter()
+        .filter(|widget| widget.m_enabled)
+        .map(|widget| widget.m_label.as_str())
+        .collect();
+    assert_eq!(live, ["Show", "Name", "Apply"]);
+}
+
+#[test]
+fn enterInAFieldRowSubmitsIt() {
+    let mut text: String = String::new();
+    let mut submits: usize = 0;
+    drive(&["click:Name", "type:ok", "key:enter"], |ui| {
+        submits += usize::from(ui.applyRow("Name", &mut text).submitted());
+    })
+    .unwrap();
+
+    assert_eq!((text.as_str(), submits), ("ok", 1));
+}
