@@ -1,5 +1,6 @@
 mod geometry;
 mod notice;
+mod overlay;
 mod page;
 mod plan;
 mod presets;
