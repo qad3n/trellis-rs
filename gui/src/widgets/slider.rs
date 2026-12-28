@@ -71,7 +71,7 @@ impl<'f> Ui<'f> {
         }
 
         if state.m_doubleClicked {
-            number::startEdit(self, id, &bounds.format(current));
+            number::startEdit(self, id, &value.text());
         }
 
         if next != current {

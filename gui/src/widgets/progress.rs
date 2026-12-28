@@ -35,9 +35,9 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, amount: Option<f32>) {
     };
 
     let painter: &mut Painter = ui.painter();
-    super::frame(painter, &theme, rect, theme.blockFill(), theme.palette.get(Slot::ContainerBorder));
+    super::block(painter, &theme, rect);
 
     if filled.w >= LEAST {
-        painter.roundRect(filled, theme.rounding.widget, theme.palette.get(Slot::Accent));
+        painter.roundRect(filled, theme.rounding.panel, theme.palette.get(Slot::Accent));
     }
 }

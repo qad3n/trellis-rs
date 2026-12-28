@@ -65,20 +65,16 @@ fn content(ui: &mut Ui<'_>, text: &str, icon: bool) -> f32 {
 }
 
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, icon: Option<&Sprite>) {
-    const PRESS_TINT: f32 = 0.25;
     let theme: Theme = *ui.theme();
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
     let held: bool = super::held(state);
     let body: Paint = super::chrome(ui, state, item.m_tone.control());
-    let pressed: f32 = ui.light(state.m_id.with(super::lights::PRESS), held);
     let (style, ink): (TextStyle, Color) = match item.m_tone {
         Tone::Normal => (TextStyle::Body, theme.palette.get(Slot::Text)),
         Tone::Primary => (TextStyle::Strong, theme.onAccent()),
         Tone::Danger => (TextStyle::Strong, theme.palette.get(Slot::Text)),
     };
-
-    let radius: f32 = theme.rounding.widget;
 
     super::frame(ui.painter(), &theme, rect, body.m_fill, body.m_border);
 
@@ -88,13 +84,13 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, icon: Option<&Spri
     match icon {
         Some(sprite) => paintIcon(ui, label, text, sprite, style, ink),
         None => {
-            let side: f32 = theme.spacing.xs;
+            let side: f32 = theme.spacing.sm;
             let room: Rect = Rect::new(label.x + side, label.y, label.w - side * 2.0, label.h);
             ui.caption(room, text, style, Align::Center, ink);
         }
     }
 
-    ui.painter().roundRect(rect, radius, Color::BLACK.withAlpha(PRESS_TINT * pressed));
+    super::pressTint(ui, rect, state.m_id, held);
 
     super::focusRing(ui, state);
 }

@@ -38,8 +38,7 @@ impl<'f> Ui<'f> {
         let height: f32 = self.available().h;
         let rect: Rect = self.place(Vec2::new(theme.sizes.sidebar, height));
         let painter: &mut Painter = self.painter();
-        painter.rect(rect, theme.sidebarFill());
-        painter.vline(rect.right(), rect.y, rect.bottom(), theme.sizes.border, theme.palette.get(Slot::Border));
+        painter.roundRect(rect, theme.rounding.panel, theme.sidebarFill());
 
         let stack: Stack = Stack::vertical().withPadding(Space::Xs);
         self.stackAt("nav", rect, stack, |ui| {
@@ -107,7 +106,8 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, nav: &Nav) {
     super::frame(ui.painter(), &theme, rect, body.m_fill, body.m_border);
 
     let gap: f32 = theme.spacing.sm;
-    let shift: f32 = if super::held(state) { 1.0 } else { 0.0 };
+    let held: bool = super::held(state);
+    let shift: f32 = if held { 1.0 } else { 0.0 };
     let icon: Rect = glyph::slot(rect, rect.x + TAB_PAD, theme.sizes.icon);
     if let Some(sprite) = &nav.m_icon {
         ui.painter().sprite(sprite, icon, Color::WHITE);
@@ -129,6 +129,9 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, nav: &Nav) {
 
     let end: Rect = Rect::new(rect.x, rect.y, rect.w - gap, rect.h);
     ui.caption(end, &nav.m_badge, TextStyle::Small, Align::End, theme.palette.get(Slot::MutedText));
+
+    super::pressTint(ui, rect, state.m_id, held);
+
     if nav.m_active {
         let bar: Rect = Rect::new(rect.x, rect.y + ACCENT_INSET, ACCENT_WIDTH, rect.h - ACCENT_INSET * 2.0);
         ui.accent(nav.m_group.with("accent"), nav.m_anchor, bar, false);

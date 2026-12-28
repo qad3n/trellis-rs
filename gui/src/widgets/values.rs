@@ -146,7 +146,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, segments: &Segments) {
     let theme: Theme = *ui.theme();
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
-    let radius: f32 = theme.rounding.widget;
+    let (radius, pad): (f32, f32) = (theme.rounding.widget, theme.spacing.md);
     let parts: Vec<Rect> = segments.parts(rect);
     for (i, (part, option)) in parts.iter().zip(&segments.m_options).enumerate() {
         let chosen: bool = i == segments.m_chosen;
@@ -166,7 +166,11 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, segments: &Segments) {
         } else {
             (TextStyle::Compact, Slot::MutedText)
         };
-        ui.caption(*part, &option.to_uppercase(), style, Align::Center, theme.palette.get(slot));
+        let shift: f32 = if held { 1.0 } else { 0.0 };
+        let label: Rect = Rect::new(part.x + pad, part.y + shift, (part.w - pad * 2.0).max(0.0), part.h);
+        ui.caption(label, &option.to_uppercase(), style, Align::Center, theme.palette.get(slot));
+
+        super::pressTint(ui, *part, state.m_id.with(i), held);
     }
 
     if let Some(chosen) = parts.get(segments.m_chosen) {

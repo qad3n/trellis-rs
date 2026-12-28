@@ -26,6 +26,7 @@ use trellis_render::{Gpu, PixelCanvas, Sprite};
 const ROOT_KEY: &str = "root";
 const TIP_KEY: &str = "tooltip";
 const TIP_PAD: (f32, f32) = (10.0, 6.0);
+const TIP_SLACK: f32 = 2.0;
 // room between a tip and the screen edge or pointer
 const TIP_MARGIN: f32 = 4.0;
 
@@ -592,7 +593,7 @@ impl<'f> Ui<'f> {
 
         let mut y: f32 = panel.y + pad;
         for (line, size) in lines.iter().zip(&sizes) {
-            painter.text(Vec2::new(panel.x + pad, y), Face::Sans, theme.fonts.small, line, ink);
+            painter.text(Vec2::new(panel.x + pad, y - widgets::LIFT), Face::Sans, theme.fonts.small, line, ink);
 
             y += size.y;
         }
@@ -647,7 +648,8 @@ impl<'f> Ui<'f> {
         let size: f32 = style.size(&theme.fonts);
         let wrap: f32 = theme.sizes.tip_width;
         let measured: Vec2 = self.m_gui.m_fonts.borrow_mut().measureWrapped(style.face(), size, &text, wrap);
-        let bounds: Vec2 = measured + pad * 2.0;
+        let content: Vec2 = Vec2::new((measured.x + TIP_SLACK).min(wrap), measured.y + TIP_SLACK);
+        let bounds: Vec2 = content + pad * 2.0;
         let rect: Rect = tipRect(anchor, self.m_gui.m_input.pointer(), bounds, self.m_gui.m_screen, theme.spacing.lg);
 
         let previous: Layer = self.m_gui.m_painter.setLayer(layer);
@@ -657,7 +659,7 @@ impl<'f> Ui<'f> {
                 let painter: &mut Painter = &mut ui.m_gui.m_painter;
                 widgets::tipBox(painter, &theme, rect);
 
-                let origin: Vec2 = rect.pos() + pad;
+                let origin: Vec2 = rect.pos() + pad - Vec2::new(0.0, widgets::LIFT);
                 painter.textWrapped(origin, style.face(), size, wrap, &text, theme.palette.get(Slot::Text));
             });
         });

@@ -2,7 +2,7 @@ use super::Look;
 use crate::context::{Exit, Id, Ui};
 use crate::input::{Key, Shortcut};
 use crate::layout::{Align, Stack};
-use crate::paint::{Layer, Painter};
+use crate::paint::Layer;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
 use crate::theme::{Slot, Space, Theme};
@@ -14,6 +14,12 @@ const CANCEL: &str = "Cancel";
 const CANCEL_TIP: &str = "Close without changes, same as Escape";
 const CLOSE: &str = "Close";
 const CLOSE_TIP: &str = "Close, same as Enter or Escape";
+
+mod buttons {
+    pub const WIDTH: f32 = 90.0;
+    pub const HEIGHT: f32 = 32.0;
+    pub const GAP: f32 = 10.0;
+}
 
 // the height a dialog measured last frame
 #[derive(Clone, Copy, Debug, Default)]
@@ -122,23 +128,42 @@ impl<'f> Ui<'f> {
         let stack: Stack = Stack::vertical().withPadding(Space::Md).withGap(Space::Md);
         self.stackAt("dialog", body, stack, |ui| {
             add(ui);
-            ui.row(|ui| {
-                ui.spacer();
-                if primary.is_empty() {
-                    answer.m_cancelled = crossed | ui.button(CLOSE).primary().tip(CLOSE_TIP).clicked();
-                    return;
-                }
 
-                answer.m_cancelled = crossed | ui.button(CANCEL).tip(CANCEL_TIP).clicked();
-                let tip: &str = if ready {
-                    "Confirm, same as Enter"
-                } else {
-                    "Fix what the form says first"
-                };
-                answer.m_confirmed = ui.enabled(ready).button(primary).primary().tip(tip).clicked();
-            });
+            if primary.is_empty() {
+                let [middle, _]: [Rect; 2] = ui.answers(&[CLOSE]);
+                answer.m_cancelled = crossed | ui.answer(CLOSE, middle).primary().tip(CLOSE_TIP).clicked();
+                return;
+            }
+
+            let tip: &str = if ready {
+                "Confirm, same as Enter"
+            } else {
+                "Fix what the form says first"
+            };
+            let [first, second]: [Rect; 2] = ui.answers(&[primary, CANCEL]);
+            answer.m_confirmed = ui.enabled(ready).answer(primary, first).primary().tip(tip).clicked();
+            answer.m_cancelled = crossed | ui.answer(CANCEL, second).tip(CANCEL_TIP).clicked();
         })
         .1
+    }
+
+    // a centred line of equal buttons
+    fn answers(&mut self, texts: &[&str]) -> [Rect; 2] {
+        let pad: f32 = self.theme().spacing.sm;
+        let widest: f32 = texts.iter().map(|text| self.measure(TextStyle::Body, text).x).fold(0.0, f32::max);
+        let width: f32 = (widest + pad * 2.0).max(buttons::WIDTH);
+        let count: f32 = texts.len() as f32;
+        let whole: f32 = width * count + buttons::GAP * (count - 1.0);
+        let room: f32 = self.available().w;
+        let line: Rect = self.place(Vec2::new(whole.max(room), buttons::HEIGHT));
+        let left: f32 = line.center().x - whole * 0.5;
+        [0.0, width + buttons::GAP].map(|offset| Rect::new(left + offset, line.y, width, line.h))
+    }
+
+    fn answer(&mut self, text: &str, rect: Rect) -> Response<'_, 'f> {
+        let id: Id = self.makeId(("button", text));
+        let state: ItemState = self.interact(id, rect, Sense::click().focusable());
+        self.add(state, Look::Button { text: text.to_string(), icon: None })
     }
 
     // the cross at the end of the title band, it cancels like every window's cross closes it
@@ -159,17 +184,9 @@ impl<'f> Ui<'f> {
     fn dialogFrame(&mut self, rect: Rect, title: &str) {
         let theme: Theme = *self.theme();
         let band: Rect = Rect::new(rect.x, rect.y, rect.w, theme.sizes.title_band);
-        let (radius, pad): (f32, f32) = (theme.rounding.popup, theme.spacing.md);
-        let window: Color = theme.palette.get(Slot::Window);
-        let edge: Color = theme.palette.get(Slot::PopupBorder);
-        let painter: &mut Painter = self.painter();
-        painter.roundRect(rect, radius, window);
+        let pad: f32 = theme.spacing.md;
 
-        super::titleBand(painter, &theme, band, edge);
-
-        painter.border(rect, radius, theme.sizes.border, edge);
-
-        super::footShade(painter, &theme, rect, window);
+        super::dialogBox(self.painter(), &theme, rect);
 
         let room: Rect = Rect::new(band.x + pad, band.y, (super::closeRect(band).x - band.x - pad).max(0.0), band.h);
         self.caption(room, title, TextStyle::Heading, Align::Start, theme.palette.get(Slot::Text));

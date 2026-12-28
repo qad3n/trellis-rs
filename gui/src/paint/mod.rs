@@ -7,6 +7,7 @@ use trellis_core::math::{Color, Rect, arcPoints};
 use trellis_core::{FxHashMap, Vec2};
 use trellis_render::{DrawList, Gpu, Sprite};
 
+mod boxes;
 pub mod grid;
 mod metrics;
 mod tape;

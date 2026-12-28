@@ -77,7 +77,7 @@ pub(crate) fn show<'f>(
     }
 
     let theme: Theme = *ui.theme();
-    let pad: f32 = theme.sizes.border;
+    let pad: Vec2 = Vec2::new(theme.sizes.border, theme.sizes.border.max(theme.rounding.popup));
     let height: f32 = if saved.m_size.y > 0.0 {
         saved.m_size.y
     } else {
@@ -105,8 +105,9 @@ pub(crate) fn show<'f>(
 
                 painter.pushClip(rect);
 
+                let body: Rect = Rect::fromPosSize(rect.pos() + pad, (rect.size() - pad * 2.0).max(Vec2::ZERO));
                 let rows: Stack = Stack::vertical().withGap(Space::None);
-                let (_, content): ((), Vec2) = ui.stackAt("popup", rect.inset(pad), rows, add);
+                let (_, content): ((), Vec2) = ui.stackAt("popup", body, rows, add);
 
                 ui.painter().popClip();
                 content
@@ -133,8 +134,8 @@ pub(crate) fn show<'f>(
     });
     let close: bool = escape || (pressed && !inside) || ui.m_popups.m_close;
 
-    let grown: Vec2 = Vec2::new(size.x, content.y + pad * 2.0);
-    let want: f32 = wanted + pad * 2.0;
+    let grown: Vec2 = Vec2::new(size.x, content.y + pad.y * 2.0);
+    let want: f32 = wanted + pad.x * 2.0;
     let state: &mut PopupState = ui.state::<PopupState>(id);
     let moved: bool = state.m_size != grown || state.m_want != want;
 

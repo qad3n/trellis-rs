@@ -13,7 +13,11 @@ use trellis_core::math::Rect;
 // lists longer than this get a search field at the top of the popup
 const SEARCH_FROM: usize = 10;
 const CARET: &str = "  v";
-const PAD: f32 = 10.0;
+
+mod pad {
+    pub const LEFT: f32 = 10.0;
+    pub const RIGHT: f32 = 20.0;
+}
 
 // the search text of an open dropdown
 #[derive(Clone, Debug, Default)]
@@ -103,11 +107,13 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, open: bool) {
     let body: Paint = super::chrome(ui, state, control);
     super::frame(ui.painter(), &theme, rect, body.m_fill, body.m_border);
 
-    let shift: f32 = if super::held(state) { 1.0 } else { 0.0 };
-    let left: f32 = rect.x + PAD;
-    let label: Rect = Rect::new(left, rect.y + shift, (rect.right() - left).max(0.0), rect.h);
+    let held: bool = super::held(state);
+    let shift: f32 = if held { 1.0 } else { 0.0 };
+    let room: f32 = (rect.w - pad::LEFT - pad::RIGHT).max(0.0);
+    let label: Rect = Rect::new(rect.x + pad::LEFT, rect.y + shift, room, rect.h);
     ui.caption(label, &format!("{text}{CARET}"), TextStyle::Compact, Align::Start, theme.palette.get(Slot::Text));
 
+    super::pressTint(ui, rect, state.m_id, held);
     super::focusRing(ui, state);
 }
 

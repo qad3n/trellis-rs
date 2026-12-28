@@ -4,7 +4,7 @@ use crate::context::{Exit, Id, Ui};
 use crate::headless::Role;
 use crate::host::Cursor;
 use crate::layout::Align;
-use crate::paint::Painter;
+use crate::paint::{BoxMetrics, Painter};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
 use crate::theme::{Slot, Theme};
@@ -132,17 +132,19 @@ impl<'f> Ui<'f> {
         let corner: f32 = theme.sizes.grip * 2.0;
         let mark: Vec2 = Vec2::new(rect.right(), rect.bottom()) - Vec2::splat(theme.sizes.grip * 0.5);
         let painter: &mut Painter = self.painter();
-        painter.roundRect(rect, radius, theme.palette.get(Slot::Window));
-        painter.roundRect(rect, radius, theme.panelFill());
+        let border: f32 = theme.sizes.border;
+        let metrics: BoxMetrics = painter.metrics(rect, radius, border);
 
-        super::titleBand(painter, &theme, band, theme.glow());
+        painter.framed(rect, radius, border, theme.palette.get(Slot::Window), theme.palette.get(Slot::Border));
+
+        super::bandIn(painter, &theme, &metrics, band.h, theme.glow());
 
         closeMark(painter, &theme, band, danger);
 
-        painter.line(mark - Vec2::new(corner, 0.0), mark - Vec2::new(0.0, corner), theme.sizes.border, ink);
-        painter.border(rect, radius, theme.sizes.border, theme.palette.get(Slot::Border));
-
-        super::footShade(painter, &theme, rect, theme.panelFill());
+        let body: Rect = Rect::new(rect.x, band.bottom(), rect.w, rect.h - band.h);
+        painter.part(&metrics, body, theme.panelFill());
+        painter.footShade(&metrics, theme.panelFill());
+        painter.line(mark - Vec2::new(corner, 0.0), mark - Vec2::new(0.0, corner), border, ink);
 
         self.caption(room, title, TextStyle::Heading, Align::Start, ink);
     }

@@ -1,7 +1,7 @@
-use crate::context::Ui;
+use crate::context::{Id, Ui};
 use crate::headless::Role;
 use crate::layout::{Align, aligned};
-use crate::paint::Painter;
+use crate::paint::{BoxMetrics, Painter};
 use crate::response::ItemState;
 use crate::text::{Face, Fitted, TextStyle};
 use crate::theme::{Chrome, Control, Paint, Slot, Theme};
@@ -25,7 +25,7 @@ pub use table::{Cell, Column, Sort, Table};
 pub(crate) use tabs::{Shift, crossRect, keyedTip};
 pub use tabs::{Tab, TabBar};
 pub use toast::Level;
-pub(crate) use toast::{Toast, drawToasts};
+pub(crate) use toast::{Toasts, drawToasts};
 pub use tree::{Place, Reorder, Tree};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
@@ -211,7 +211,7 @@ pub(crate) mod lights {
 }
 
 // caps sit low in the line box so labels rise a pixel
-const LIFT: f32 = 1.0;
+pub(crate) const LIFT: f32 = 1.0;
 
 pub(crate) fn held(state: &ItemState) -> bool { state.m_enabled && state.m_pressed && state.m_hovered }
 
@@ -285,48 +285,68 @@ pub(crate) fn ring(ui: &mut Ui<'_>, state: &ItemState) -> f32 {
     ui.light(state.m_id.with(lights::FOCUS), shown)
 }
 
-// a widget box with the theme rounding and border
-pub(crate) fn frame(painter: &mut Painter, theme: &Theme, rect: Rect, fill: Color, edge: Color) {
-    let radius: f32 = theme.rounding.widget;
-    painter.roundRect(rect, radius, fill);
-    painter.border(rect, radius, theme.sizes.border, edge);
+// the dark film over a held control
+pub(crate) fn pressTint(ui: &mut Ui<'_>, rect: Rect, id: Id, held: bool) {
+    const PRESS: f32 = 0.25;
+    let lit: f32 = ui.light(id.with(lights::PRESS), held);
+    let radius: f32 = ui.theme().rounding.widget;
+    ui.painter().tint(rect, radius, Color::BLACK.withAlpha(PRESS * lit));
 }
 
-// a one pixel shade at the foot of a floating box
-pub(crate) fn footShade(painter: &mut Painter, theme: &Theme, rect: Rect, surface: Color) {
-    const SHADE: f32 = 0.7;
-    let line: f32 = theme.sizes.border;
-    let y: f32 = rect.bottom() - line * 2.0;
-    painter.stroke(Rect::new(rect.x + line, y, rect.w - line * 2.0, line), surface.scaled(SHADE));
+// a control box with the theme rounding and border
+pub(crate) fn frame(painter: &mut Painter, theme: &Theme, rect: Rect, fill: Color, edge: Color) {
+    painter.framed(rect, theme.rounding.widget, theme.sizes.border, fill, edge);
+}
+
+// a container box with the theme rounding and border
+pub(crate) fn block(painter: &mut Painter, theme: &Theme, rect: Rect) {
+    let edge: Color = theme.palette.get(Slot::ContainerBorder);
+    painter.framed(rect, theme.rounding.panel, theme.sizes.border, theme.blockFill(), edge);
+}
+
+fn floating(painter: &mut Painter, theme: &Theme, rect: Rect, fill: Color, edge: Color) {
+    let (radius, border): (f32, f32) = (theme.rounding.popup, theme.sizes.border);
+    let metrics: BoxMetrics = painter.metrics(rect, radius, border);
+
+    painter.framed(rect, radius, border, fill, edge);
+    painter.footShade(&metrics, fill);
 }
 
 // the sheet behind menus and dropdowns
 pub(crate) fn sheet(painter: &mut Painter, theme: &Theme, rect: Rect) {
-    let window: Color = theme.palette.get(Slot::Window);
-    painter.roundRect(rect, theme.rounding.popup, window);
-    painter.border(rect, theme.rounding.popup, theme.sizes.border, theme.palette.get(Slot::Border));
-
-    footShade(painter, theme, rect, window);
+    floating(painter, theme, rect, theme.palette.get(Slot::Window), theme.palette.get(Slot::Border));
 }
 
 // the box behind tooltips
 pub(crate) fn tipBox(painter: &mut Painter, theme: &Theme, rect: Rect) {
-    let fill: Color = theme.palette.get(Slot::Widget);
-    painter.roundRect(rect, theme.rounding.popup, fill);
-    painter.border(rect, theme.rounding.popup, theme.sizes.border, theme.palette.get(Slot::WidgetPressed));
-
-    footShade(painter, theme, rect, fill);
+    floating(painter, theme, rect, theme.palette.get(Slot::Widget), theme.palette.get(Slot::WidgetPressed));
 }
 
-// a title band with its accent rule and the shade under it
-pub(crate) fn titleBand(painter: &mut Painter, theme: &Theme, band: Rect, rule: Color) {
-    let fill: Color = theme.sidebarFill();
-    let (border, bar): (f32, f32) = (theme.sizes.border, theme.sizes.bar);
-    let under: Rect = Rect::new(band.x, band.bottom() - bar, band.w, bar);
+// the box and title band of a dialog
+pub(crate) fn dialogBox(painter: &mut Painter, theme: &Theme, rect: Rect) {
+    let edge: Color = theme.palette.get(Slot::PopupBorder);
 
-    painter.rect(band, fill);
-    painter.stroke(under, rule);
-    painter.stroke(Rect::new(band.x, band.bottom(), band.w, border), fill.scaled(0.7));
+    floating(painter, theme, rect, theme.palette.get(Slot::Window), edge);
+
+    let metrics: BoxMetrics = painter.metrics(rect, theme.rounding.popup, theme.sizes.border);
+    let foot: f32 = painter.band(&metrics, theme.sizes.title_band, theme.palette.get(Slot::TitleBar));
+    painter.bandRule(&metrics, foot, theme.sizes.bar, edge);
+}
+
+// a title band in a square window
+pub(crate) fn titleBand(painter: &mut Painter, theme: &Theme, band: Rect, rule: Color) {
+    let below: Rect = Rect::new(band.x, band.y, band.w, band.h * 2.0);
+    let metrics: BoxMetrics = painter.metrics(below, 0.0, 0.0);
+    bandIn(painter, theme, &metrics, band.h, rule);
+}
+
+// a title band with its rules and the shade below
+pub(crate) fn bandIn(painter: &mut Painter, theme: &Theme, metrics: &BoxMetrics, height: f32, rule: Color) {
+    let fill: Color = theme.sidebarFill();
+    let foot: f32 = painter.band(metrics, height, fill);
+    painter.bandRule(metrics, foot, theme.sizes.border, theme.palette.get(Slot::Border));
+    painter.bandRule(metrics, foot, theme.sizes.bar, rule);
+    painter.shade(metrics, foot, fill);
 }
 
 // the item's rect with text padding taken off both sides
