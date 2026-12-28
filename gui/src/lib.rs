@@ -29,9 +29,10 @@ pub use paint::{BoxMetrics, Layer, Mark, Painter, Plane};
 pub use pictures::{Cut, Picture, Source};
 pub use response::{ItemState, Response, Sense};
 pub use text::{CharFilter, EditResult, Face, Faces, Fitted, FontSet, Markup, Move, TextEdit, TextStyle};
+pub use theme::shape::{CheckMark, HeaderShape, TabMark, ThumbShape};
 pub use theme::{
-    Chrome, Control, Dwell, Fonts, Load, Look, Paint, Palette, Rounding, Shade, Sizes, Slot, Solver, Space, Spacing,
-    Style, Theme, Tokens, shade,
+    Chrome, Control, Dwell, Fonts, Load, Look, Paint, Palette, Preset, Rounding, Shade, Sizes, Slot, Solver, Space,
+    Spacing, Style, Theme, Tokens, shade, style,
 };
 pub use trellis_render::{PixelCanvas, Sprite};
 pub use widgets::{

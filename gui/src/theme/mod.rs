@@ -3,6 +3,7 @@ pub use chrome::{Chrome, Control, Paint};
 pub use look::Look;
 pub use motion::{Dwell, Load, Solver, Tokens};
 pub use palette::{Palette, Shade, Slot, shade};
+pub use preset::Preset;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 pub use style::Style;
@@ -11,6 +12,7 @@ mod chrome;
 mod look;
 mod motion;
 mod palette;
+mod preset;
 pub mod shape;
 pub mod style;
 
@@ -249,7 +251,8 @@ impl Default for Theme {
 
 impl Theme {
     pub fn parse(text: &str) -> Result<Self, GuiError> {
-        let mut theme: Self = toml::from_str(text).map_err(|error| GuiError::Theme(error.to_string()))?;
+        let table: toml::Table = preset::resolved(text)?;
+        let mut theme: Self = table.try_into().map_err(|error: toml::de::Error| GuiError::Theme(error.to_string()))?;
         theme.palette.retune(&theme.look);
 
         theme.validate()?;

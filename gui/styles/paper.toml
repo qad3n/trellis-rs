@@ -1,0 +1,61 @@
+# light surfaces with round corners and switches
+
+[look]
+panel_opacity = 1.0
+block_opacity = 1.0
+
+[palette]
+accent = "#2f6fde"
+window = "#f4f4f2"
+title_bar = "#e8e8e5"
+panel = "#ececea"
+container = "#fbfbfa"
+widget = "#e0e0dd"
+widget_hover = "#d5d5d2"
+widget_pressed = "#c6c6c2"
+border = "#c9c9c5"
+widget_border = "#c4c4c0"
+container_border = "#d8d8d4"
+popup_border = "#b4b4b0"
+text = "#1e1e1c"
+muted_text = "#63635f"
+header_title = "#1e1e1c"
+hover_text = "#1b4fae"
+positive = "#2e8b45"
+warning = "#a87300"
+danger = "#cf3b3b"
+
+[rounding]
+widget = 6.0
+panel = 10.0
+popup = 10.0
+
+[spacing]
+snug = 6.0
+sm = 8.0
+md = 12.0
+
+[sizes]
+row = 30.0
+control = 30.0
+
+[style.accents]
+glow = 0.0
+
+[style.check]
+mark = "switch"
+
+[style.section]
+header = "plain"
+
+[style.slider]
+thumb = "square"
+
+[style.chip]
+shade = 0.9
+
+[style.touch]
+film = 0.12
+
+[style.shade]
+factor = 0.92

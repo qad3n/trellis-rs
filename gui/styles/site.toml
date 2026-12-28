@@ -1,0 +1,50 @@
+# warm greys with a pale accent and quiet headers
+
+disabled = 0.4
+
+[look]
+panel_opacity = 1.0
+block_opacity = 1.0
+
+[palette]
+accent = "#facade"
+window = "#151514"
+title_bar = "#252524"
+panel = "#1d1d1c"
+container = "#272726"
+widget = "#353534"
+widget_hover = "#3e3e3d"
+widget_pressed = "#444444"
+border = "#333333"
+widget_border = "#3e3e3d"
+container_border = "#333333"
+text = "#d4d4d3"
+muted_text = "#888888"
+header_title = "#eaeaea"
+warning = "#d29922"
+danger = "#ba2323"
+
+[rounding]
+widget = 2.0
+panel = 2.0
+popup = 2.0
+
+[fonts]
+body = 13.0
+compact = 12.0
+small = 11.0
+popup = 13.0
+heading = 15.0
+mono = 12.0
+
+[style.accents]
+glow = 0.25
+
+[style.check]
+mark = "tick"
+
+[style.section]
+header = "rule"
+
+[style.tabs]
+mark = "over"
