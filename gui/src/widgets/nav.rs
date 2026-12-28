@@ -110,7 +110,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, nav: &Nav) {
 
     let gap: f32 = theme.spacing.sm;
     let held: bool = super::held(state);
-    let shift: f32 = if held { 1.0 } else { 0.0 };
+    let shift: f32 = super::sink(held);
     let icon: Rect = glyph::slot(rect, rect.x + layout::PAD, theme.sizes.icon);
     if let Some(sprite) = &nav.m_icon {
         ui.painter().sprite(sprite, icon, Color::WHITE);

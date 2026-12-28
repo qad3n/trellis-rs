@@ -107,7 +107,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, on: bool, mark: Ch
     let over: bool = state.m_hovered && state.m_enabled;
     let ink: Color = theme.palette.get(if over { Slot::HoverText } else { Slot::Text });
     if wraps {
-        let at: Vec2 = Vec2::new(left, rect.y + layout::EDGE - super::LIFT);
+        let at: Vec2 = Vec2::new(left, rect.y + layout::EDGE - super::touch::LIFT);
         ui.painter().textWrapped(at, face, size, room, text, ink);
     } else {
         ui.caption(Rect::new(left, rect.y, room, rect.h), text, TextStyle::Strong, Align::Start, ink);

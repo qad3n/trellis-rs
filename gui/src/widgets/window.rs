@@ -38,7 +38,7 @@ pub(crate) fn closeMark(painter: &mut Painter, theme: &Theme, band: Rect, danger
     painter.rect(fill, red.withAlpha(red.m_a * danger));
 
     let cross: Color = theme.palette.get(Slot::MutedText).lerp(theme.palette.get(Slot::Text), danger);
-    glyph::cross(painter, close.center(), theme.sizes.icon, theme.sizes.border * 2.0, cross);
+    glyph::cross(painter, close.center(), theme.sizes.icon, theme.sizes.border * glyph::shape::STROKE, cross);
 }
 
 impl<'f> Ui<'f> {

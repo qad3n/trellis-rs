@@ -1,4 +1,4 @@
-use super::{Item, LIFT, Look};
+use super::{Item, Look, touch};
 use crate::context::{Id, Ui};
 use crate::paint::grid;
 use crate::response::{ItemState, Response, Sense};
@@ -122,7 +122,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, rich: &Rich) {
 
     let ink: Color = theme.palette.get(rich.m_slot);
     let scale: f32 = ui.painter().scale();
-    let mut top: f32 = rect.y + ((rect.h - rich.m_height) * 0.5).max(0.0) - LIFT;
+    let mut top: f32 = rect.y + ((rect.h - rich.m_height) * 0.5).max(0.0) - touch::LIFT;
     let lines: Vec<Range<usize>> = base.lines(&mut ui.fonts(), &markup, rich.m_wrap);
     for range in lines {
         let (height, ascent): (f32, f32) = base.line(&mut ui.fonts(), &markup, range.clone());

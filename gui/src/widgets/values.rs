@@ -167,7 +167,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, segments: &Segments) {
         } else {
             (TextStyle::Compact, Slot::MutedText)
         };
-        let shift: f32 = if held { 1.0 } else { 0.0 };
+        let shift: f32 = super::sink(held);
         let label: Rect = Rect::new(part.x + pad, part.y + shift, (part.w - pad * 2.0).max(0.0), part.h);
         ui.caption(label, &option.to_uppercase(), style, Align::Center, theme.palette.get(slot));
 

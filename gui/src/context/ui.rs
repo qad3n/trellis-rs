@@ -597,7 +597,7 @@ impl<'f> Ui<'f> {
 
         let mut y: f32 = panel.y + pad;
         for (line, size) in lines.iter().zip(&sizes) {
-            painter.text(Vec2::new(panel.x + pad, y - widgets::LIFT), Face::Sans, theme.fonts.small, line, ink);
+            painter.text(Vec2::new(panel.x + pad, y - widgets::touch::LIFT), Face::Sans, theme.fonts.small, line, ink);
 
             y += size.y;
         }
@@ -663,7 +663,7 @@ impl<'f> Ui<'f> {
                 let painter: &mut Painter = &mut ui.m_gui.m_painter;
                 widgets::tipBox(painter, &theme, rect);
 
-                let origin: Vec2 = rect.pos() + pad - Vec2::new(0.0, widgets::LIFT);
+                let origin: Vec2 = rect.pos() + pad - Vec2::new(0.0, widgets::touch::LIFT);
                 painter.textWrapped(origin, style.face(), size, wrap, &text, theme.palette.get(Slot::Text));
             });
         });

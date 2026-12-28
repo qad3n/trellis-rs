@@ -108,7 +108,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, open: bool) {
     super::frame(ui.painter(), &theme, rect, body.m_fill, body.m_border);
 
     let held: bool = super::held(state);
-    let shift: f32 = if held { 1.0 } else { 0.0 };
+    let shift: f32 = super::sink(held);
     let room: f32 = (rect.w - pad::LEFT - pad::RIGHT).max(0.0);
     let label: Rect = Rect::new(rect.x + pad::LEFT, rect.y + shift, room, rect.h);
     ui.caption(label, &format!("{text}{CARET}"), TextStyle::Compact, Align::Start, theme.palette.get(Slot::Text));

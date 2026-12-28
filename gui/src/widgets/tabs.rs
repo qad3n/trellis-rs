@@ -151,7 +151,14 @@ impl<'f> Ui<'f> {
         let painter: &mut Painter = self.painter();
         painter.rect(cell, hover.withAlpha(hover.m_a * lit));
 
-        glyph::chevron(painter, cell.center(), theme.sizes.icon, row.m_facing, theme.sizes.border * 2.0, ink);
+        glyph::chevron(
+            painter,
+            cell.center(),
+            theme.sizes.icon,
+            row.m_facing,
+            theme.sizes.border * glyph::shape::STROKE,
+            ink,
+        );
 
         let clicked: bool = state.m_clicked;
 
@@ -318,7 +325,13 @@ impl<'f> Ui<'f> {
         if let Some((sprite, slot)) = icon {
             painter.sprite(sprite, slot, Color::WHITE);
         }
-        painter.text(Vec2::new(left, cell.center().y - label.y * 0.5 - 1.0), style.face(), size, tab.m_label, ink);
+        painter.text(
+            Vec2::new(left, cell.center().y - label.y * 0.5 - super::touch::LIFT),
+            style.face(),
+            size,
+            tab.m_label,
+            ink,
+        );
         if tab.m_dirty {
             let center: Vec2 = Vec2::new(left + label.x + theme.spacing.sm + theme.sizes.dot * 0.5, cell.center().y);
             painter.disc(center, theme.sizes.dot * 0.5, ink);
@@ -334,7 +347,7 @@ impl<'f> Ui<'f> {
             painter,
             close.m_rect.center(),
             close.m_rect.w,
-            theme.sizes.border * 2.0,
+            theme.sizes.border * glyph::shape::STROKE,
             ink.withAlpha(ink.m_a * shown),
         );
     }

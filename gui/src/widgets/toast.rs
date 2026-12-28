@@ -305,7 +305,7 @@ fn paint(ui: &mut Ui<'_>, toast: &Toast, shown: &Card, glow: f32) {
     }
     painter.part(&metrics, Rect::new(inner.x, inner.y, card::BAR, inner.h), accent);
 
-    let at: Vec2 = Vec2::new(washed.x + card::PAD_X, rect.y + card::PAD_Y - super::LIFT);
+    let at: Vec2 = Vec2::new(washed.x + card::PAD_X, rect.y + card::PAD_Y - super::touch::LIFT);
     painter.textShadowed(at, Face::Bold, size, toast.m_level.tag(), ink, shadow);
 
     let line: Vec2 = Vec2::new(at.x, at.y + shown.m_header.y + card::HEADER_GAP);

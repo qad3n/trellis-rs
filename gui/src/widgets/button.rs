@@ -79,7 +79,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, icon: Option<&Spri
     super::frame(ui.painter(), &theme, rect, body.m_fill, body.m_border);
 
     // held text moves down a pixel
-    let shift: f32 = if held { 1.0 } else { 0.0 };
+    let shift: f32 = super::sink(held);
     let label: Rect = Rect::new(rect.x, rect.y + shift, rect.w, rect.h);
     match icon {
         Some(sprite) => paintIcon(ui, label, text, sprite, style, ink),

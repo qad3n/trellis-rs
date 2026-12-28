@@ -257,6 +257,13 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, row: &Row) {
     if row.m_kind == RowKind::Sub {
         let arrow: Rect = glyph::slot(rect, rect.right() - gap - theme.sizes.icon, theme.sizes.icon);
         let painter: &mut Painter = ui.painter();
-        glyph::chevron(painter, arrow.center(), theme.sizes.icon, Facing::Right, theme.sizes.border * 2.0, ink);
+        glyph::chevron(
+            painter,
+            arrow.center(),
+            theme.sizes.icon,
+            Facing::Right,
+            theme.sizes.border * glyph::shape::STROKE,
+            ink,
+        );
     }
 }

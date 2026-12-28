@@ -115,7 +115,7 @@ pub(crate) fn paintLink(ui: &mut Ui<'_>, item: &Item, text: &str) {
     let thickness: f32 = ui.theme().sizes.border;
     let shown: String = ui.fit(Face::Sans, size, text, rect.w);
     let measured: Vec2 = ui.fonts().measure(Face::Sans, size, &shown);
-    let origin: Vec2 = Vec2::new(rect.x, rect.y + ((rect.h - measured.y) * 0.5).max(0.0) - super::LIFT);
+    let origin: Vec2 = Vec2::new(rect.x, rect.y + ((rect.h - measured.y) * 0.5).max(0.0) - super::touch::LIFT);
     ui.painter().text(origin, Face::Sans, size, &shown, ink);
 
     let under: f32 = origin.y + measured.y;
@@ -126,7 +126,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &Text) {
     let rect: Rect = item.m_state.m_rect;
     let size: f32 = text.m_style.size(&ui.theme().fonts);
     let color: Color = ui.color(text.m_slot);
-    let origin: Vec2 = Vec2::new(rect.x, rect.y + ((rect.h - text.m_height) * 0.5).max(0.0) - super::LIFT);
+    let origin: Vec2 = Vec2::new(rect.x, rect.y + ((rect.h - text.m_height) * 0.5).max(0.0) - super::touch::LIFT);
     let face: Face = text.m_style.face();
     if text.m_align == Align::Center {
         paintCentred(ui, text, Rect::new(rect.x, origin.y, rect.w, text.m_height), color);

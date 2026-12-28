@@ -218,8 +218,17 @@ pub(crate) mod lights {
     pub const ON: &str = "on";
 }
 
-// caps sit low in the line box so labels rise a pixel
-pub(crate) const LIFT: f32 = 1.0;
+pub(crate) mod touch {
+    // label rise inside line box
+    pub const LIFT: f32 = 1.0;
+    // label drop while held
+    pub const SINK: f32 = 1.0;
+    // black film over held control
+    pub const FILM: f32 = 0.25;
+}
+
+// label offset while held
+pub(crate) fn sink(held: bool) -> f32 { if held { touch::SINK } else { 0.0 } }
 
 pub(crate) fn held(state: &ItemState) -> bool { state.m_enabled && state.m_pressed && state.m_hovered }
 
@@ -245,7 +254,7 @@ impl Ui<'_> {
         }
 
         let left: f32 = rect.x + aligned(align, rect.w, fitted.m_measured.x);
-        let top: f32 = rect.y + (rect.h - fitted.m_measured.y) * 0.5 - LIFT;
+        let top: f32 = rect.y + (rect.h - fitted.m_measured.y) * 0.5 - touch::LIFT;
         let at: Vec2 = Vec2::new(left, top);
         match fitted.m_wrap {
             Some(width) => {
@@ -295,10 +304,9 @@ pub(crate) fn ring(ui: &mut Ui<'_>, state: &ItemState) -> f32 {
 
 // the dark film over a held control
 pub(crate) fn pressTint(ui: &mut Ui<'_>, rect: Rect, id: Id, held: bool) {
-    const PRESS: f32 = 0.25;
     let lit: f32 = ui.lightOf(Part::Press, id.with(lights::PRESS), held);
     let radius: f32 = ui.theme().rounding.widget;
-    ui.painter().tint(rect, radius, Color::BLACK.withAlpha(PRESS * lit));
+    ui.painter().tint(rect, radius, Color::BLACK.withAlpha(touch::FILM * lit));
 }
 
 // a control box with the theme rounding and border
