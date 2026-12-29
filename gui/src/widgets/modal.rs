@@ -64,7 +64,8 @@ impl<'f> Ui<'f> {
         let band: f32 = theme.sizes.title_band;
         let height: f32 = self.state::<Measured>(id).0.max(band);
         let rect: Rect =
-            Rect::centered(screen.center(), Vec2::new(theme.sizes.window_width, height)).keptInside(&screen);
+            Rect::centered(screen.center(), Vec2::new(theme.sizes.window_width, height).min(screen.size()))
+                .keptInside(&screen);
         let mut answer: Answer = Answer::default();
         let content: Vec2 = self.layer(Layer::Modals, |ui| {
             ui.block(screen);
