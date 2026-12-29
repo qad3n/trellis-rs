@@ -72,6 +72,10 @@ pub struct FilePicker {
     m_error: Option<String>,
     m_list: List,
     m_folder: Option<String>,
+    // new folder field waits for the keyboard
+    m_naming: bool,
+    // an existing file the user was asked about
+    m_taken: Option<PathBuf>,
     m_chosen: Option<PathBuf>,
     m_cancelled: bool,
 }
@@ -92,6 +96,8 @@ impl FilePicker {
             m_error: None,
             m_list: List::new(),
             m_folder: None,
+            m_naming: false,
+            m_taken: None,
             m_chosen: None,
             m_cancelled: false,
         }
@@ -129,6 +135,11 @@ impl FilePicker {
     pub fn setDir(&mut self, dir: &Path) {
         self.m_dir = dir.to_path_buf();
         self.m_listed = None;
+        self.m_taken = None;
+
+        if self.m_mode != PickMode::Save {
+            self.m_name.clear();
+        }
 
         self.m_list.m_selection.clear();
     }
@@ -322,14 +333,20 @@ impl<'f> Ui<'f> {
             ui.spacer();
             if ui.button("New folder").tip("Make a folder here").clicked() {
                 picker.m_folder = Some(String::new());
+                picker.m_naming = true;
             }
         });
 
         if let Some(mut name) = picker.m_folder.take() {
             let mut keep: bool = true;
             self.row(|ui| {
-                ui.input(&mut name, "Folder name").tip("Name of the new folder");
-                if ui.button("Create").primary().tip("Make the folder").clicked() {
+                let field: Response<'_, '_> = ui.input(&mut name, "Folder name").tip("Name of the new folder");
+                let (field, submitted): (Id, bool) = (field.id(), field.submitted());
+                if std::mem::take(&mut picker.m_naming) {
+                    ui.setFocus(Some(field));
+                }
+
+                if ui.button("Create").primary().tip("Make the folder").clicked() || submitted {
                     picker.makeFolder(name.trim());
 
                     keep = picker.m_error.is_some();
@@ -337,6 +354,8 @@ impl<'f> Ui<'f> {
 
                 if ui.button("Cancel").tip("Do not make a folder").clicked() {
                     keep = false;
+
+                    picker.m_listed = None;
                 }
             });
             if keep {
@@ -348,28 +367,35 @@ impl<'f> Ui<'f> {
         let entries: Vec<Entry> = picker.m_entries.clone();
         let label = |index: usize| -> String {
             let entry: &Entry = &entries[index];
+            // a line break would draw over the next row
+            let name: String = entry.m_name.replace(char::is_control, " ");
             if entry.m_folder {
-                format!("{}{}", entry.m_name, std::path::MAIN_SEPARATOR)
+                format!("{name}{}", std::path::MAIN_SEPARATOR)
             } else {
-                entry.m_name.clone()
+                name
             }
         };
         let decor = |index: usize| -> Decor {
             let entry: &Entry = &entries[index];
             Decor { m_dim: !entry.m_pickable, m_tag: entry.m_tag.clone(), ..Decor::default() }
         };
+        if entries.is_empty() && picker.m_error.is_none() {
+            self.muted("This folder is empty");
+        }
+
         // opening another folder fades the one left out below the new listing
         let folder: Id = self.makeId("folder");
         let changed: bool = self.page(folder, picker.m_dir.as_path(), |ui| {
             ui.fill().listDecorated(&mut picker.m_list, entries.len(), label, decor).changed()
         });
-        if entries.is_empty() && picker.m_error.is_none() {
-            self.muted("This folder is empty");
-        }
-
         let picked: Option<&Entry> = picker.m_list.m_selection.cursor().and_then(|index| entries.get(index));
-        if let Some(entry) = picked.filter(|entry| changed && entry.m_pickable && (folders || !entry.m_folder)) {
-            picker.m_name = entry.m_name.clone();
+        let picked: Option<Entry> = picked.cloned();
+        if let Some(entry) = picked.as_ref().filter(|entry| changed && entry.m_pickable) {
+            if folders || !entry.m_folder {
+                picker.m_name = entry.m_name.clone();
+            } else if picker.m_mode == PickMode::Open {
+                picker.m_name.clear();
+            }
         }
 
         let mut confirmed: bool = false;
@@ -379,9 +405,6 @@ impl<'f> Ui<'f> {
             if entry.m_folder && !whole {
                 let next: PathBuf = picker.m_dir.join(&entry.m_name);
                 picker.setDir(&next);
-                if folders {
-                    picker.m_name.clear();
-                }
             } else {
                 picker.m_name = entry.m_name.clone();
                 confirmed = true;
@@ -397,7 +420,24 @@ impl<'f> Ui<'f> {
         });
 
         if let Some(error) = &picker.m_error {
-            self.text(error, TextStyle::Small, Slot::Danger);
+            self.text(error, TextStyle::Small, Slot::DangerText);
+        }
+
+        // typing another name takes the question back
+        let named: Option<PathBuf> = picker.confirm().ok();
+        picker.m_taken.take_if(|taken| named.as_ref() != Some(taken));
+
+        let taken: Option<String> =
+            picker.m_taken.as_ref().and_then(|path| path.file_name()).map(|name| name.to_string_lossy().into_owned());
+        let mut replace: bool = false;
+        if let Some(name) = taken {
+            self.row(|ui| {
+                ui.text(&format!("{name} already exists"), TextStyle::Small, Slot::Warning);
+                ui.spacer();
+
+                replace = ui.button("Replace").danger().tip("Write over the file").clicked();
+            });
+            confirmed |= replace;
         }
 
         let mode: &Words = words(picker.m_mode);
@@ -419,7 +459,21 @@ impl<'f> Ui<'f> {
             return false;
         }
 
+        // open goes into a chosen folder
+        let inside: Option<Entry> = picked.filter(|entry| entry.m_folder);
+        if let Some(entry) = inside.filter(|_| picker.m_mode == PickMode::Open && picker.m_name.is_empty()) {
+            let next: PathBuf = picker.m_dir.join(&entry.m_name);
+            picker.setDir(&next);
+            return false;
+        }
+
         match picker.confirm() {
+            Ok(path) if picker.m_mode == PickMode::Save && path.exists() && !replace => {
+                picker.m_error = None;
+                picker.m_taken = Some(path);
+                false
+            }
+
             Ok(path) => {
                 picker.m_error = None;
                 picker.m_chosen = Some(path);
