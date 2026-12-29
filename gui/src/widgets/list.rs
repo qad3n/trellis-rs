@@ -305,6 +305,9 @@ impl<'f> Ui<'f> {
 
         let mut state: ItemState = self.interact(id, view.m_rect, Sense::hover().focusable());
         state.m_changed = list.m_selection != before;
+        if list.m_selection.cursor().is_none() {
+            super::focusRing(self, &state);
+        }
         self.add(state, Look::None)
     }
 
