@@ -6,7 +6,7 @@ pub use metrics::BoxMetrics;
 pub(crate) use tape::{Snapshot, Tape, Touch};
 use trellis_core::math::{Color, Rect, arcPoints};
 use trellis_core::{FxHashMap, Vec2};
-use trellis_render::{DrawList, Gpu, Sprite};
+use trellis_render::{DrawList, Sprite, Textures};
 
 mod boxes;
 pub mod grid;
@@ -495,7 +495,7 @@ impl Painter {
     }
 
     // turns recorded picture files into sprites, a picture that fails to load draws nothing
-    pub(crate) fn resolve(&mut self, pictures: &mut Pictures, gpu: &mut Gpu) {
+    pub(crate) fn resolve(&mut self, pictures: &mut Pictures, gpu: &mut dyn Textures) {
         for command in self.m_commands.iter_mut().flatten() {
             let Shape::Picture { picture, rect, tint } = &command.m_shape else {
                 continue;

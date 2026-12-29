@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime};
 use trellis_core::math::Rect;
 use trellis_core::{FxHashMap, Vec2};
-use trellis_render::{Gpu, PixelCanvas, Sprite, TextureId};
+use trellis_render::{PixelCanvas, Sprite, TextureId, Textures};
 
 mod limits {
     use std::time::Duration;
@@ -149,7 +149,7 @@ impl Pictures {
     }
 
     // the sprite to draw this frame, never kept across frames since idle textures are freed
-    pub fn sprite(&mut self, gpu: &mut Gpu, picture: &Picture) -> Option<Sprite> {
+    pub fn sprite(&mut self, gpu: &mut dyn Textures, picture: &Picture) -> Option<Sprite> {
         let whole: Sprite = self.whole(gpu, &picture.m_path)?;
         let region: Rect = cut(whole.m_size, picture.m_cut)?;
         let part: Sprite = whole.sub(region);
@@ -164,7 +164,7 @@ impl Pictures {
     // the texture of pixels the caller makes, made again only when the stamp changes
     pub(crate) fn made(
         &mut self,
-        gpu: &mut Gpu,
+        gpu: &mut dyn Textures,
         id: Id,
         stamp: u64,
         make: impl FnOnce() -> PixelCanvas,
@@ -186,12 +186,12 @@ impl Pictures {
     }
 
     // frees the textures of pictures no window drew for a while
-    pub(crate) fn sweep(&mut self, gpu: &mut Gpu) {
+    pub(crate) fn sweep(&mut self, gpu: &mut dyn Textures) {
         let now: Instant = Instant::now();
         let mut keep = |used: Instant, sprite: Option<Sprite>| {
             let idle: bool = now.duration_since(used) >= limits::IDLE;
             if idle && let Some(sprite) = sprite {
-                gpu.freeTexture(sprite.m_texture);
+                gpu.free(sprite.m_texture);
             }
             !idle
         };
@@ -201,7 +201,7 @@ impl Pictures {
     }
 
     // a hit borrows the asked path and allocates nothing, only a new or due entry resolves and stats its file
-    fn whole(&mut self, gpu: &mut Gpu, path: &Path) -> Option<Sprite> {
+    fn whole(&mut self, gpu: &mut dyn Textures, path: &Path) -> Option<Sprite> {
         let now: Instant = Instant::now();
         if !self.m_entries.contains_key(path) {
             let entry: Entry =
@@ -243,14 +243,14 @@ impl Pictures {
 fn modifiedAt(path: &Path) -> Option<SystemTime> { std::fs::metadata(path).and_then(|meta| meta.modified()).ok() }
 
 // loads the file into the previous texture when there is one, a failed load frees it
-fn upload(gpu: &mut Gpu, path: &Path, previous: Option<Sprite>) -> Option<Sprite> {
+fn upload(gpu: &mut dyn Textures, path: &Path, previous: Option<Sprite>) -> Option<Sprite> {
     let canvas: PixelCanvas = match PixelCanvas::loadPng(path) {
         Ok(canvas) => canvas,
         Err(error) => {
             tracing::warn!(%error, "picture failed to load");
 
             if let Some(sprite) = previous {
-                gpu.freeTexture(sprite.m_texture);
+                gpu.free(sprite.m_texture);
             }
             return None;
         }
@@ -260,26 +260,26 @@ fn upload(gpu: &mut Gpu, path: &Path, previous: Option<Sprite>) -> Option<Sprite
 }
 
 // puts the pixels into the previous texture when it takes them, else into a new one, none for an empty canvas
-fn place(gpu: &mut Gpu, canvas: &PixelCanvas, previous: Option<Sprite>) -> Option<Sprite> {
+fn place(gpu: &mut dyn Textures, canvas: &PixelCanvas, previous: Option<Sprite>) -> Option<Sprite> {
     let empty: bool = canvas.width() == 0 || canvas.height() == 0;
     if empty {
         if let Some(sprite) = previous {
-            gpu.freeTexture(sprite.m_texture);
+            gpu.free(sprite.m_texture);
         }
         return None;
     }
 
     let texture: TextureId = match previous {
-        Some(sprite) => match gpu.updateTexture(sprite.m_texture, canvas) {
+        Some(sprite) => match gpu.replace(sprite.m_texture, canvas) {
             Ok(()) => sprite.m_texture,
             Err(error) => {
                 tracing::warn!(%error, "texture refill failed, uploading anew");
 
-                gpu.freeTexture(sprite.m_texture);
-                gpu.createTexture(canvas)
+                gpu.free(sprite.m_texture);
+                gpu.create(canvas)
             }
         },
-        None => gpu.createTexture(canvas),
+        None => gpu.create(canvas),
     };
     let size: Vec2 = Vec2::new(canvas.width() as f32, canvas.height() as f32);
     Some(Sprite { m_texture: texture, m_uv: Rect::new(0.0, 0.0, 1.0, 1.0), m_size: size })

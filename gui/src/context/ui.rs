@@ -21,7 +21,7 @@ use std::rc::Rc;
 use std::time::Duration;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
-use trellis_render::{Gpu, PixelCanvas, Sprite};
+use trellis_render::{PixelCanvas, Sprite, Textures};
 
 const ROOT_KEY: &str = "root";
 const TIP_KEY: &str = "tooltip";
@@ -41,7 +41,7 @@ pub struct Ui<'f> {
     pub(crate) m_gui: &'f mut Gui,
     m_commands: &'f mut Commands,
     pub(crate) m_clipboard: &'f mut Clipboard,
-    pub(crate) m_gpu: &'f mut Gpu,
+    pub(crate) m_gpu: &'f mut dyn Textures,
     m_window: WindowKey,
     pub(crate) m_root: Region,
     pub(crate) m_regions: Vec<Region>,
@@ -81,7 +81,7 @@ impl<'f> Ui<'f> {
         window: WindowKey,
         commands: &'f mut Commands,
         clipboard: &'f mut Clipboard,
-        gpu: &'f mut Gpu,
+        gpu: &'f mut dyn Textures,
     ) -> Self {
         let screen: Rect = gui.m_screen;
         let id: Id = Id::new(ROOT_KEY);

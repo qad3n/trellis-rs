@@ -24,8 +24,8 @@ thiserror = "2"
 toml = "1"
 tracing = "0.1"
 trellis_core = { path = "core" }
-trellis_gui = { path = "gui" }
-trellis_render = { path = "render" }
+trellis_gui = { path = "gui", default-features = false }
+trellis_render = { path = "render", default-features = false }
 wgpu = "30"
 winit = "0.30"
 

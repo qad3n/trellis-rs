@@ -18,7 +18,7 @@ use std::rc::Rc;
 use std::time::Instant;
 use trellis_core::math::Rect;
 use trellis_core::{FxHashMap, FxHashSet, Vec2};
-use trellis_render::Gpu;
+use trellis_render::Textures;
 
 mod limits {
     // frames a widget's stored state survives without being drawn
@@ -105,7 +105,7 @@ pub struct Gui {
 }
 
 impl Gui {
-    pub fn new(gpu: &mut Gpu, theme: Theme) -> Result<Self, GuiError> {
+    pub fn new(gpu: &mut dyn Textures, theme: Theme) -> Result<Self, GuiError> {
         Self::withFonts(Rc::new(RefCell::new(FontSet::load(gpu)?)), theme)
     }
 

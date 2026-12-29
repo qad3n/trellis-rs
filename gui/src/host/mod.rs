@@ -1,22 +1,29 @@
+#[cfg(feature = "desktop")]
 use crate::error::GuiError;
 use crate::headless::WidgetTree;
-pub use clipboard::Clipboard;
+pub use clipboard::{Clipboard, Pasteboard};
 pub use commands::{Commands, Cursor, WindowIcon, WindowKey, WindowSpec};
+#[cfg(feature = "desktop")]
 pub use headless::Headless;
 pub use input::{ButtonInput, KeyInput, Modifiers, PointerButton, RawInput};
+#[cfg(feature = "desktop")]
 pub use runner::run;
 use trellis_core::math::Color;
-use trellis_render::{DrawList, Gpu};
+#[cfg(feature = "desktop")]
+use trellis_render::Gpu;
+use trellis_render::{DrawList, Textures};
 
 mod clipboard;
 mod commands;
+#[cfg(feature = "desktop")]
 mod headless;
 mod input;
+#[cfg(feature = "desktop")]
 mod runner;
 
 // everything one window frame may read or draw into, sizes are physical pixels
 pub struct Frame<'a> {
-    pub m_gpu: &'a mut Gpu,
+    pub m_gpu: &'a mut dyn Textures,
     pub m_draw: &'a mut DrawList,
     pub m_input: &'a RawInput,
     pub m_width: u32,
@@ -31,6 +38,7 @@ pub struct Frame<'a> {
     pub m_snap: bool,
 }
 
+#[cfg(feature = "desktop")]
 pub trait App {
     // runs once before any window exists so the app can open its first ones
     fn start(&mut self, commands: &mut Commands);

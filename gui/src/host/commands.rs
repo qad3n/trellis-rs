@@ -127,6 +127,7 @@ impl Commands {
 }
 
 // keeps the earlier of a pending wake and a new one
+#[cfg(feature = "desktop")]
 pub(crate) fn earliest(current: Option<Instant>, next: Instant) -> Instant {
     match current {
         Some(current) => current.min(next),
@@ -151,6 +152,7 @@ mod tests {
         assert_eq!(commands.m_open.len(), 2);
     }
 
+    #[cfg(feature = "desktop")]
     #[test]
     fn theSoonerWakeWins() {
         let now: Instant = Instant::now();

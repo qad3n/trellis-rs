@@ -11,7 +11,7 @@ use std::path::Path;
 use trellis_core::Vec2;
 use trellis_core::math::Color;
 use trellis_core::math::easing::floorTo;
-use trellis_render::{DrawList, Font, Gpu};
+use trellis_render::{DrawList, Font, Textures};
 
 mod edit;
 mod faces;
@@ -92,9 +92,9 @@ pub struct FontSet {
 }
 
 impl FontSet {
-    pub fn load(gpu: &mut Gpu) -> Result<Self, GuiError> { Self::loadWith(&Faces::system(), gpu) }
+    pub fn load(gpu: &mut dyn Textures) -> Result<Self, GuiError> { Self::loadWith(&Faces::system(), gpu) }
 
-    pub fn loadWith(faces: &Faces, gpu: &mut Gpu) -> Result<Self, GuiError> {
+    pub fn loadWith(faces: &Faces, gpu: &mut dyn Textures) -> Result<Self, GuiError> {
         Ok(Self {
             m_sans: Font::load(&faces.m_sans, gpu)?,
             m_bold: Font::load(&faces.m_bold, gpu)?,
@@ -106,7 +106,7 @@ impl FontSet {
     }
 
     // adds a ttf or otf under a name, a name already added keeps its first face
-    pub fn add(&mut self, name: &str, bytes: &[u8], gpu: &mut Gpu) -> Result<Face, GuiError> {
+    pub fn add(&mut self, name: &str, bytes: &[u8], gpu: &mut dyn Textures) -> Result<Face, GuiError> {
         if let Some(face) = self.named(name) {
             return Ok(face);
         }
@@ -123,7 +123,7 @@ impl FontSet {
     }
 
     // the font file as a face named by its path, read once and logged once when it fails
-    pub fn file(&mut self, path: &Path, gpu: &mut Gpu) -> Option<Face> {
+    pub fn file(&mut self, path: &Path, gpu: &mut dyn Textures) -> Option<Face> {
         let name: String = path.display().to_string();
         if let Some(face) = self.named(&name) {
             return Some(face);
@@ -303,7 +303,7 @@ impl FontSet {
         }
     }
 
-    pub(crate) fn flush(&mut self, gpu: &mut Gpu) -> Result<(), GuiError> {
+    pub(crate) fn flush(&mut self, gpu: &mut dyn Textures) -> Result<(), GuiError> {
         self.m_sans.flush(gpu)?;
 
         self.m_bold.flush(gpu)?;
