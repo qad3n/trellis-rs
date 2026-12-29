@@ -1,5 +1,7 @@
 # Trellis
 
+Archived. New work goes into the Rust version in the root of this repo.
+
 IMGUI menu framework for Unity IL2CPP mods on BepInEx 6. It draws a themed window with tabs, widgets, popups and notifications.
 
 `sample/` is a complete plugin to copy from.
