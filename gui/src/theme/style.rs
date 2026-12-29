@@ -299,7 +299,7 @@ sections! {
     }
     inline: InlineStyle {
         gap: f32 = 10.0,
-        swatch: f32 = 30.0,
+        swatch: f32 = 22.0,
         text: TextStyle = TextStyle::Strong,
         pad: f32 = 4.0,
         // row height in place of the usual one

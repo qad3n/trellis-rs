@@ -136,7 +136,7 @@ fn inlineControlsLeaveWithTheirToggle() {
     };
     let capture: Capture = drive(&["wait:5"], &mut draw).unwrap();
     let swatch: &Widget = role(&capture, Role::Swatch).unwrap();
-    assert_eq!((swatch.m_rect.w, swatch.m_rect.right(), swatch.m_enabled), (22.0, 492.0, true));
+    assert_eq!((swatch.m_rect.w, swatch.m_rect.right(), swatch.m_enabled), (22.0, 500.0, true));
 
     let capture: Capture = drive(&["click:Tint", "wait:120"], &mut draw).unwrap();
     assert!(role(&capture, Role::Swatch).is_none());
