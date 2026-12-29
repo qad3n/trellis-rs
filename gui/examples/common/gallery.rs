@@ -72,7 +72,7 @@ mod views {
     pub const CONSOLE: &str = "console";
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum Page {
     Input,
     Rows,
@@ -511,20 +511,25 @@ impl Demo {
     }
 
     fn page(&mut self, ui: &mut Ui<'_>) {
-        ui.fill().scroll(Scroll::Vertical, |ui| {
-            let stack: Stack = Stack::vertical().withPadding(Space::Lg).withGap(Space::Md);
-            ui.stack(stack, |ui| match self.m_page {
-                Page::Input => self.inputs(ui),
-                Page::Containers => self.containers(ui),
-                Page::Data => self.data(ui),
-                Page::Menus => self.overlayPage(ui),
-                Page::Display => self.display(ui),
-                Page::Files => self.files(ui),
-                Page::Theme => self.theme(ui),
-                Page::Motion => self.m_motion.draw(ui),
-                Page::Rows => self.m_rows.draw(ui),
-                Page::More => self.m_more.draw(ui),
-            });
+        // a scroll place of its own for every page
+        ui.id(self.m_page, |ui| {
+            ui.fill().scroll(Scroll::Vertical, |ui| self.pageBody(ui));
+        });
+    }
+
+    fn pageBody(&mut self, ui: &mut Ui<'_>) {
+        let stack: Stack = Stack::vertical().withPadding(Space::Lg).withGap(Space::Md);
+        ui.stack(stack, |ui| match self.m_page {
+            Page::Input => self.inputs(ui),
+            Page::Containers => self.containers(ui),
+            Page::Data => self.data(ui),
+            Page::Menus => self.overlayPage(ui),
+            Page::Display => self.display(ui),
+            Page::Files => self.files(ui),
+            Page::Theme => self.theme(ui),
+            Page::Motion => self.m_motion.draw(ui),
+            Page::Rows => self.m_rows.draw(ui),
+            Page::More => self.m_more.draw(ui),
         });
     }
 
