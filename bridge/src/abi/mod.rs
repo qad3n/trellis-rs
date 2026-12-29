@@ -1,13 +1,17 @@
 mod input;
 mod menu;
+mod parts;
 mod rows;
+mod scopes;
 mod session;
 
 use crate::guard::guard;
 use crate::session::Session;
 pub use input::*;
 pub use menu::*;
+pub use parts::*;
 pub use rows::*;
+pub use scopes::*;
 pub use session::*;
 
 // runs with the session behind a host pointer
