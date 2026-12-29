@@ -76,7 +76,7 @@ cargo run --example menu
 cargo run --example panel
 ```
 
-`gallery` shows every widget and edits the live theme, `menu` is the tabbed menu window and `panel` is a small window with its own title band and footer. All three take `--style site`, `--style paper` or `--style my-theme.toml`. `shot`, `menu` and `panel` draw to a file without a window when given `--out picture.png`.
+`gallery` shows every widget and edits the live theme, `menu` is the tabbed menu window and `panel` is a small window with its own title band and footer. All three take `--style <name>` or `--style my-theme.toml`. `shot`, `menu` and `panel` draw to a file without a window when given `--out picture.png`.
 
 ## Theme
 
@@ -106,8 +106,39 @@ mark = "over"
 | `rounding` | Corners, all square by default |
 | `motion` | Animation profile and length |
 | `style.<widget>` | Measurements and shapes of one widget |
+| `controls.<control>` | Edge, text colour and top to bottom fill of one control per state |
 
-Styles that ship: `trellis` (default, same as C#), `site` and `paper` (light, rounded). Unknown keys and values out of range are errors. The Theme page of the gallery lists and saves every value.
+Styles that ship, by `Preset` or `base` name:
+
+| Name | Look |
+|---|---|
+| `trellis` | Default, same as C# |
+| `site` | Warm greys, titled boxes, blue links |
+| `paper` | Light, rounded |
+| `skoot` | Near black, woven background, striped frame, gradient controls |
+
+A style can change more than sizes and colours. All of these are off by default:
+
+| Section | Sets |
+|---|---|
+| `style.texture` | Small pattern repeated over the window background |
+| `style.frame`, `style.crown` | Lines around a window, strip along its top |
+| `style.card`, `style.blocks` | Box titles above, in the border or in a bar, inner line, columns that fill the page |
+| `style.side`, `style.menu` | Tab rail that joins the open page, room around the page, hidden title |
+| `style.rows`, `style.check`, `style.slider`, `style.dropdown`, `style.item`, `style.popup`, `style.swatch` | Label place, value on the slider fill, list mark, chosen row, swatch shape |
+| `style.table`, `style.link` | Head, rule, row and link colours |
+| `style.relief` | Shadow or outline colour behind text that asks for one |
+
+A colour is `"#rrggbb"`, `"#rrggbbaa"`, a palette name or one with a strength such as `"accent 50%"`:
+
+```toml
+[controls.button]
+edge = "#0a0a0a"
+normal = { top = "#242424", bottom = "#1f1f1f" }
+hover = { top = "accent", bottom = "accent 50%" }
+```
+
+Unknown keys and values out of range are errors. The Theme page of the gallery lists and saves every value.
 
 For a project with its own brand, keep one theme file in the project and pass it to `Gui::new`. Nothing about a brand belongs in this repository.
 
