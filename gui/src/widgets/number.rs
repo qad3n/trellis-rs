@@ -80,6 +80,15 @@ impl Bounds {
 
     pub(crate) fn snap(&self, value: f64) -> f64 { snapValue(value, self.m_min, self.m_max, self.m_step) }
 
+    // a value nothing moved keeps digits finer than the step
+    pub(crate) fn stepped(&self, value: f64, by: f64) -> f64 {
+        if by == 0.0 {
+            return value;
+        }
+
+        self.snap(value + by)
+    }
+
     // the value as text with as many decimals as the step uses
     pub(crate) fn format(&self, value: f64) -> String {
         if !self.m_decimal {
@@ -108,7 +117,16 @@ fn snapValue(value: f64, min: f64, max: f64, step: f64) -> f64 {
         return value.clamp(min, max);
     }
 
-    ((value / step).round_ties_even() * step).clamp(min, max)
+    let steps: f64 = (value / step).round_ties_even();
+    let scale: f64 = TEN.powi(decimals(step) as i32);
+    let whole: f64 = (step * scale).round();
+    // product of steps leaves stray digits
+    let snapped: f64 = if (step * scale - whole).abs() < WHOLE_SLACK {
+        steps * whole / scale
+    } else {
+        steps * step
+    };
+    snapped.clamp(min, max)
 }
 
 // decimals a step needs so every step shows apart
@@ -157,11 +175,11 @@ impl<'f> Ui<'f> {
 
             let steps: f64 = scrub.m_carry.trunc();
             scrub.m_carry -= steps;
-            next = bounds.snap(next + steps * unit);
+            next = bounds.stepped(next, steps * unit);
         }
 
         if state.m_focused {
-            next = bounds.snap(next + self.keySteps(Key::Up, Key::Down) * unit);
+            next = bounds.stepped(next, self.keySteps(Key::Up, Key::Down) * unit);
         }
 
         if state.m_clicked {
@@ -272,6 +290,7 @@ mod tests {
         assert_eq!(snapValue(0.5, 1.0, 10.0, 2.0), 1.0);
         assert_eq!(snapValue(-3.0, 0.0, 10.0, 0.0), 0.0);
         assert_eq!(snapValue(0.26, 0.0, 1.0, 0.25), 0.25);
+        assert_eq!(snapValue(0.82, 0.0, 1.0, 0.01), 0.82);
     }
 
     #[test]

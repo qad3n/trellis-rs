@@ -98,7 +98,7 @@ impl<'f> Ui<'f> {
             } else {
                 (bounds.m_max - bounds.m_min) * nudge
             };
-            next = bounds.snap(next + self.keySteps(Key::Right, Key::Left) * unit);
+            next = bounds.stepped(next, self.keySteps(Key::Right, Key::Left) * unit);
         }
 
         // the first press of a double click moved the value

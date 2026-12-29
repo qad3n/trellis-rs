@@ -35,6 +35,16 @@ fn enterCommitsATypedNumber() {
     assert_eq!(count, 55);
 }
 
+#[test]
+fn aFocusedFieldKeepsDigitsFinerThanItsStep() {
+    let (mut level, mut count): (f64, f64) = (0.123, 0.456);
+    drive(&["key:tab", "wait:2", "key:tab", "wait:2"], |ui| {
+        ui.slider(&mut level, 0.0..=1.0, 0.01);
+        ui.number(&mut count, 0.0..=1.0, 0.01);
+    });
+    assert_eq!((level, count), (0.123, 0.456));
+}
+
 // a page button and a dialog with a check, true when the page button ran
 fn dialog(keys: &[&str], check: &mut bool) -> (bool, bool, bool) {
     let mut open: bool = false;
