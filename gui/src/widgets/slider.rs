@@ -1,6 +1,7 @@
 use super::number::{self, Bounds, Number, Scrub};
 use super::{Item, Look};
 use crate::context::{Id, Ui};
+use crate::host::PointerButton;
 use crate::input::Key;
 use crate::layout::Align;
 use crate::motion::Part;
@@ -20,6 +21,10 @@ pub(crate) struct Slide {
     pub(crate) m_text: String,
     m_width: f32,
 }
+
+// value before the last press
+#[derive(Clone, Copy, Debug, Default)]
+struct Before(f64);
 
 // the track part of a slider rect once the value text took its room on the right
 fn track(theme: &Theme, rect: Rect, width: f32) -> Rect {
@@ -54,9 +59,15 @@ impl<'f> Ui<'f> {
 
         let mut state: ItemState = self.interact(id, rect, Sense::drag().focusable());
         let bar: Rect = track(&theme, rect, widest);
+        let pressed: bool = self.events().button(PointerButton::Primary).m_pressed && state.m_pressed;
+        if pressed && !state.m_doubleClicked {
+            self.state::<Before>(id).0 = current;
+        }
+
         let mut next: f64 = current;
         if let Some(pointer) = self.events().pointer()
             && state.m_pressed
+            && !state.m_doubleClicked
         {
             let ratio: f32 = ratioAt(bar, theme.sizes.thumb, pointer.x);
             next = bounds.snap(bounds.m_min + (bounds.m_max - bounds.m_min) * f64::from(ratio));
@@ -72,13 +83,18 @@ impl<'f> Ui<'f> {
             next = bounds.snap(next + self.keySteps(Key::Right, Key::Left) * unit);
         }
 
+        // the first press of a double click moved the value
         if state.m_doubleClicked {
-            number::startEdit(self, id, &value.text());
+            next = self.state::<Before>(id).0;
         }
 
         if next != current {
             *value = T::fromF64(next);
             state.m_changed = true;
+        }
+
+        if state.m_doubleClicked {
+            number::startEdit(self, id, &value.text());
         }
 
         let shown: f64 = value.toF64();
