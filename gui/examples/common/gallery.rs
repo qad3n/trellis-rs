@@ -194,6 +194,7 @@ struct Demo {
     m_basket: Vec<String>,
     // window showing the pages
     m_host: Option<WindowKey>,
+    m_refused: Option<String>,
 }
 
 // the widget gallery in a dock, one interface per system window sharing one font atlas
@@ -384,6 +385,7 @@ impl Demo {
             m_mode: 0,
             m_basket: Vec::new(),
             m_host: None,
+            m_refused: None,
         }
     }
 
@@ -901,8 +903,9 @@ impl Demo {
 
         ui.section("Spacing", false, |ui| {
             ui.form(|ui| {
-                let steps: [(&str, &mut f32); 6] = [
+                let steps: [(&str, &mut f32); 7] = [
                     ("xs", &mut theme.spacing.xs),
+                    ("snug", &mut theme.spacing.snug),
                     ("sm", &mut theme.spacing.sm),
                     ("md", &mut theme.spacing.md),
                     ("lg", &mut theme.spacing.lg),
@@ -920,9 +923,11 @@ impl Demo {
 
         ui.section("Fonts and corners", false, |ui| {
             ui.form(|ui| {
-                let fonts: [(&str, &mut f32); 4] = [
+                let fonts: [(&str, &mut f32); 6] = [
                     ("Body", &mut theme.fonts.body),
+                    ("Compact", &mut theme.fonts.compact),
                     ("Small", &mut theme.fonts.small),
+                    ("Popup", &mut theme.fonts.popup),
                     ("Heading", &mut theme.fonts.heading),
                     ("Mono", &mut theme.fonts.mono),
                 ];
@@ -954,9 +959,12 @@ impl Demo {
             return;
         }
 
-        if let Err(error) = ui.setTheme(theme) {
-            ui.toast(Level::Error, &error.to_string());
+        // a held slider asks for the same refused value every frame
+        let refused: Option<String> = ui.setTheme(theme).err().map(|error| error.to_string());
+        if let Some(error) = refused.as_ref().filter(|_| refused != self.m_refused) {
+            ui.toast(Level::Error, error);
         }
+        self.m_refused = refused;
     }
 
     fn saveTheme(&mut self, ui: &mut Ui<'_>) {
