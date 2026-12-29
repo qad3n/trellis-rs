@@ -264,8 +264,8 @@ sections! {
     }
     entry: EntryStyle {
         gap: f32 = 4.0,
-        reveal: f32 = 46.0,
-        apply: f32 = 60.0,
+        reveal: f32 = 60.0,
+        apply: f32 = 72.0,
         roll: f32 = 44.0,
     }
     field: FieldStyle {

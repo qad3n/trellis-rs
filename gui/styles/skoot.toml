@@ -164,6 +164,10 @@ mark_right = 4.0
 mark_ink = "#a2a2a2"
 mark_shade = "#0a0a0a"
 
+[style.entry]
+reveal = 46.0
+apply = 60.0
+
 [style.item]
 left = 0.0
 height = 14.0

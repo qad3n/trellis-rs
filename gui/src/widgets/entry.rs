@@ -133,9 +133,9 @@ mod tests {
         let row: Rect = Rect::new(10.0, 5.0, 400.0, 24.0);
         let (field, [roll, apply]): (Rect, [Rect; 2]) =
             parts(row, [Style::default().entry.roll, Style::default().entry.apply], &Style::default());
-        assert_eq!(field, Rect::new(135.0, 5.0, 163.0, 24.0));
-        assert_eq!(roll, Rect::new(302.0, 5.0, 44.0, 24.0));
-        assert_eq!(apply, Rect::new(350.0, 5.0, 60.0, 24.0));
+        assert_eq!(field, Rect::new(135.0, 5.0, 151.0, 24.0));
+        assert_eq!(roll, Rect::new(290.0, 5.0, 44.0, 24.0));
+        assert_eq!(apply, Rect::new(338.0, 5.0, 72.0, 24.0));
     }
 
     #[test]
