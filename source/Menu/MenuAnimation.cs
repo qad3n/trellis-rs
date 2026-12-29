@@ -227,6 +227,7 @@ namespace Trellis
 		internal static void beginOverlay()
 		{
 			Theme.init();
+
 			MenuAnimation.beginFrame();
 		}
 
@@ -331,16 +332,25 @@ namespace Trellis
 			Vector2 savedOffset = style.contentOffset;
 			try
 			{
-				if (pressed)
+				if (pressed && !Theme.skin.m_graded)
 					style.contentOffset = VectorMath.add(savedOffset, VectorMath.v2(0f, 1f));
 				UiText.fittedLabel(rect, text, style, style.alignment);
+				if (chrome?.m_lit != null && hoverT > 0f)
+				{
+					Color prev = Gui.color;
+					Gui.color = ColorMath.fade(prev, hoverT);
+
+					UiText.fittedLabel(rect, text, chrome.m_lit, style.alignment);
+
+					Gui.color = prev;
+				}
 			}
 			finally
 			{
 				style.contentOffset = savedOffset;
 			}
 
-			if (pressT > 0f)
+			if (pressT > 0f && !Theme.skin.m_graded)
 				Theme.drawTint(rect, ColorMath.rgba(0f, 0f, 0f, MenuAnimation.kPressAlpha * pressT * Gui.color.a));
 			return clicked;
 		}
@@ -406,7 +416,9 @@ namespace Trellis
 				return;
 
 			entry.m_targetOpen = false;
+
 			entry.m_light.snap(0f);
+
 			entry.m_payout.snap(0f);
 		}
 
@@ -446,6 +458,7 @@ namespace Trellis
 		internal static bool sheetShown(string id, bool open, out bool interactive)
 		{
 			interactive = false;
+
 			if (MenuAnimation.consumeClosed(id))
 				return false;
 
@@ -502,6 +515,7 @@ namespace Trellis
 			float paid = FastMath.clamp01(entry.m_payout.sample());
 
 			Gui.color = ColorMath.fade(prev, entry.m_light.sampleLight());
+
 			if (paid >= 1f || !entry.m_targetOpen)
 				return new SheetScope(prev, false);
 
@@ -542,6 +556,7 @@ namespace Trellis
 
 			MotionProfile profile = MotionProfile.light(true);
 			entry.m_incoming.reel(1f, profile);
+
 			entry.m_outgoing.vent(0f, profile);
 
 			entry.m_prev = from;
@@ -847,6 +862,7 @@ namespace Trellis
 		{
 			ref MarkerEntry entry = ref CollectionsMarshal.GetValueRefOrAddDefault(MenuAnimation.kMarkers, key, out bool exists);
 			entry.m_lastTouched = Gui.unscaledTime;
+
 			bool jump = !exists || snap || !MenuAnimation.enabled;
 			if (jump)
 			{
@@ -865,12 +881,16 @@ namespace Trellis
 			{
 				entry.m_leaving = MenuAnimation.markerRect(ref entry, horizontal);
 				entry.m_leavingLight = MotionValue.at(1f);
+
 				entry.m_leavingLight.vent(0f, MotionProfile.light(true));
+
 				entry.m_target = target;
 				entry.m_origin = MenuAnimation.collapsedAt(target, origin, horizontal);
 
 				float length = horizontal ? RectMath.w(target) : RectMath.h(target);
+
 				entry.m_payout = MotionValue.at(0f);
+
 				entry.m_payout.reel(1f, MotionProfile.payout(MotionMath.extent(RectMath.w(target), RectMath.h(target)), length, true));
 			}
 
@@ -887,6 +907,7 @@ namespace Trellis
 		{
 			ref ValueEntry entry = ref CollectionsMarshal.GetValueRefOrAddDefault(MenuAnimation.kDisplayedValues, key, out bool exists);
 			entry.m_lastTouched = Gui.unscaledTime;
+
 			bool jump = !exists || instant || !MenuAnimation.enabled;
 			if (jump)
 			{
@@ -924,13 +945,16 @@ namespace Trellis
 			if (rested)
 			{
 				float slack = MotionTokens.kCable.m_stretch * AnimationConfig.MotionAmount;
+
 				state.m_light = MotionValue.at(0f);
 				state.m_offsetX = MotionValue.at(towardX * slack);
 				state.m_offsetY = MotionValue.at(towardY * slack);
 			}
 
 			state.m_light.reelAfter(1f, MotionProfile.light(true), delay);
+
 			state.m_offsetX.reelAfter(0f, body, delay);
+
 			state.m_offsetY.reelAfter(0f, body, delay);
 		}
 
@@ -1009,7 +1033,9 @@ namespace Trellis
 			entry.m_lastTouched = Gui.unscaledTime;
 
 			bool animate = MenuAnimation.kindEnabled(kind);
+
 			entry.m_light.reel(1f, MenuAnimation.sheetLight(ref entry));
+
 			if (kind == OpenKind.Popup)
 				entry.m_payout.reel(1f, MotionProfile.payout(MotionTokens.kAnchorLoad.m_extentPx, 1f, animate));
 			return ref entry;
@@ -1027,6 +1053,7 @@ namespace Trellis
 				return;
 
 			entry.m_extent = extentPx;
+
 			entry.m_light.retune(MenuAnimation.sheetLight(ref entry));
 		}
 
@@ -1170,7 +1197,9 @@ namespace Trellis
 
 			long slot = ((long)MenuHost.m_block << FastMath.kIntBits) | (uint)textHash;
 			MenuAnimation.kButtonCounts.TryGetValue(slot, out int occurrence);
+
 			MenuAnimation.kButtonCounts[slot] = occurrence + 1;
+
 			unchecked
 			{
 				int hash = MenuHost.m_block;
@@ -1227,6 +1256,7 @@ namespace Trellis
 			int block = MenuHost.m_block;
 
 			(int, string) cacheKey = (block, key);
+
 			if (!MenuAnimation.kSectionIds.TryGetValue(cacheKey, out string animId))
 			{
 				animId = $"sec:{block}:{key}";
@@ -1241,6 +1271,7 @@ namespace Trellis
 				return false;
 
 			MenuAnimation.kFullHeights.TryGetValue(hash, out float fullHeight);
+
 			ContentClip.push(y, FastMath.max(MenuAnimation.kMinReveal, fullHeight * layoutProgress));
 			return true;
 		}
@@ -1256,9 +1287,13 @@ namespace Trellis
 				return;
 
 			MotionProfile glide = MotionProfile.glide(extentPx, AnimationConfig.shuffleEnabled);
+
 			entry.m_offsetX.offsetBy(jumpX);
+
 			entry.m_offsetY.offsetBy(jumpY);
+
 			entry.m_offsetX.reel(0f, glide);
+
 			entry.m_offsetY.reel(0f, glide);
 
 			if (entry.m_markHop && FastMath.abs(jumpX) >= MenuAnimation.restPx)

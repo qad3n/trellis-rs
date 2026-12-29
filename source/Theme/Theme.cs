@@ -1223,7 +1223,7 @@ namespace Trellis
 			if (Theme.cornerR <= 0f)
 				return 0f;
 
-			float nested = LayoutMath.nestedRadius(Theme.cornerR, MenuHost.kContentPad, MenuHost.kContentPad, Theme.cornerR);
+			float nested = LayoutMath.nestedRadius(Theme.cornerR, MenuHost.contentPad, MenuHost.contentPad, Theme.cornerR);
 			return FastMath.max(nested, ControlArc.kFloor);
 		}
 

@@ -14,14 +14,10 @@ namespace Trellis
 			internal const int kY = 50;
 		}
 
-		private const float kTitleH = 32f;
 		private const float kAccentThickness = 2f;
 		private const float kEdgeSize = WindowChrome.kEdgeSize;
 		private const float kMinTitle = 80f;
 		private const float kTabW = 88f;
-		private const float kTabH = 32f;
-		private const float kTabGap = 2f;
-		private const float kTabsTop = 4f;
 		private const float kAccentY = 4f;
 		private const float kAccentW = 3f;
 		private const float kMinW = 850f;
@@ -32,9 +28,8 @@ namespace Trellis
 		private const float kScrollReserve = MenuHost.kScrollThickness + MenuHost.kContentMargin;
 		private const float kFadeHeight = 32f;
 		internal const float kScrollSpeed = 40f;
-		private const float kDimFactor = 0.72f;
 		internal const float kBaseWidth = Gui.kDesignWidth;
-		internal const float kSwatchW = 30f;
+		internal const float kSwatchW = 22f;
 		internal const float kLabelW = 125f;
 		internal const float kDropdownW = 120f;
 		internal const float kItemH = 24f;
@@ -77,6 +72,7 @@ namespace Trellis
 		internal static bool windowShown => MenuHost.m_visible || !Fade.dark(MenuHost.m_windowLight);
 		internal static float designW => MenuHost.kBaseWidth / FastMath.max(MenuHost.dpiScale, MenuHost.kMinDpi);
 		internal static float designH => Gui.screenHeight / Gui.designScale();
+		private static float titleH => Theme.skin.m_sizes.m_titleH;
 		internal static float baseHeight => Gui.screenHeight / Gui.baseScale();
 
 		internal static Vector2 mousePosition { get; set; }
@@ -155,7 +151,7 @@ namespace Trellis
 
 			Vector2 mouse = MenuHost.scaledMouse();
 
-			Rect titleHit = RectMath.create(MenuHost.m_winX + MenuHost.kEdgeSize, MenuHost.m_winY, MenuHost.winW - MenuHost.kEdgeSize * 2f, MenuHost.kTitleH);
+			Rect titleHit = RectMath.create(MenuHost.m_winX + MenuHost.kEdgeSize, MenuHost.m_winY, MenuHost.winW - MenuHost.kEdgeSize * 2f, MenuHost.titleH);
 			MenuHost.m_drag.update(mouse, MenuHost.windowRect, titleHit, ColorPicker.popupContains(mouse));
 
 			if (MenuHost.m_drag.m_dragging)
@@ -290,6 +286,7 @@ namespace Trellis
 			MenuAnimation.noteSwitch(MenuHost.kSwitchKey, MenuHost.m_activeTab, index);
 
 			MenuHost.m_activeTab = index;
+
 			MenuHost.closePopups();
 		}
 
@@ -356,8 +353,13 @@ namespace Trellis
 			bool repaint = Gui.repainting;
 
 			Rect winRect = MenuHost.windowRect;
-			Theme.drawBackdrop(winRect);
-			Theme.drawTitle(winRect, MenuHost.kTitleH, MenuHost.kAccentThickness, Theme.dragTint(MenuAnimation.hoverProgress(MenuHost.kTintKey, MenuHost.m_drag.m_dragging)));
+			StyleSpec skin = Theme.skin;
+			bool joined = skin.m_joined;
+			float frame = Theme.frameWidth;
+			float rim = FastMath.max(0f, frame - Theme.borderWidth);
+
+			Theme.drawMenu(winRect);
+			Theme.drawTitle(RectMath.inset(winRect, rim), MenuHost.titleH - rim, MenuHost.kAccentThickness, Theme.dragTint(MenuAnimation.hoverProgress(MenuHost.kTintKey, MenuHost.m_drag.m_dragging)));
 
 			MenuHost.m_frameTooltip = default;
 
@@ -367,10 +369,13 @@ namespace Trellis
 				MenuHost.drawEdges(highlightEdges);
 			}
 
-			const float kTitleTop = 6f;
-			Gui.label(RectMath.create(MenuHost.m_winX + MenuHost.kPad + 2f, MenuHost.m_winY + kTitleTop, MenuHost.winW - MenuHost.kPad * 2f, MenuHost.kTitleH), MenuHost.m_title, Theme.title);
+			float bandTop = frame + skin.m_crown;
+			float bandH = MenuHost.titleH - bandTop - MenuHost.kAccentThickness;
+			float titlePad = joined ? frame + Theme.tabInset : MenuHost.kPad + 2f;
+			Rect titleRect = RectMath.create(MenuHost.m_winX + titlePad, MenuHost.m_winY + bandTop, MenuHost.winW - titlePad * 2f, bandH);
+			UiText.fittedLabel(titleRect, MenuHost.m_title, Theme.title, TextAnchor.MiddleLeft);
 
-			UiText.fittedLabel(RectMath.create(MenuHost.m_winX + MenuHost.kPad, MenuHost.m_winY, MenuHost.winW - MenuHost.kPad * 2f - 2f, MenuHost.kTitleH - MenuHost.kAccentThickness), MenuHost.m_meta, Theme.label, TextAnchor.MiddleRight);
+			UiText.fittedLabel(titleRect, MenuHost.m_meta, Theme.label, TextAnchor.MiddleRight);
 
 			if (MenuHost.m_tabs.Length == 0)
 			{
@@ -379,33 +384,24 @@ namespace Trellis
 				return;
 			}
 
-			float tabTop = MenuHost.m_winY + MenuHost.kTitleH + MenuHost.kPad;
-
 			const float kRowPads = 1.5f;
-			float contentH = MenuHost.winH - MenuHost.kTitleH - MenuHost.kPad * kRowPads;
+			const float kSidePads = 2f;
 
-			float contentLeft = MenuHost.m_winX + MenuHost.kTabW + MenuHost.kPad * 2f;
-
-			const float kColumnPads = 3f;
-			float contentW = MenuHost.winW - MenuHost.kTabW - MenuHost.kPad * kColumnPads;
-
-			float panelLeft = contentLeft - MenuHost.kPad / 2f;
-
-			float panelWidth = contentW + MenuHost.kPad;
-
+			float tabTop = MenuHost.m_winY + MenuHost.titleH + (joined ? 0f : MenuHost.kPad);
+			float contentH = MenuHost.winH - MenuHost.titleH - (joined ? frame : MenuHost.kPad * kRowPads);
+			float panelLeft = MenuHost.m_winX + MenuHost.kTabW + (joined ? frame : MenuHost.kPad * kRowPads);
+			float panelWidth = MenuHost.winW - MenuHost.kTabW - (joined ? frame : MenuHost.kPad) * kSidePads;
 			float panelBottom = tabTop + contentH;
 
-			float gridLeft = panelLeft + MenuHost.kContentMargin;
+			float gridLeft = panelLeft + skin.m_page.x;
+			float gridWidth = panelWidth - skin.m_page.x - skin.m_page.z;
+			float gridFoot = panelBottom - skin.m_page.w;
 
-			float gridWidth = panelWidth - MenuHost.kContentMargin * 2f;
-
-			float headerY = tabTop + MenuHost.kContentMargin;
-
-			float headerW = gridWidth;
-
+			float headerY = tabTop + skin.m_page.y;
+			float headerW = gridWidth - skin.m_reserve;
 			float headerH = MenuHost.headerHeight(MenuHost.m_activeTab);
 
-			Rect viewRect = RectMath.create(gridLeft, headerY + headerH, gridWidth, panelBottom - MenuHost.kContentMargin - (headerY + headerH));
+			Rect viewRect = RectMath.create(gridLeft, headerY + headerH, gridWidth, gridFoot - (headerY + headerH));
 
 			int tabIndex = MenuHost.m_activeTab;
 			ColorPicker.readPopup(viewRect, MenuHost.m_tabScroll[tabIndex].m_position);
@@ -431,7 +427,7 @@ namespace Trellis
 
 			Color undimmed = Gui.color;
 
-			float dimFactor = FastMath.lerp(1f, MenuHost.kDimFactor, dimAlpha);
+			float dimFactor = FastMath.lerp(1f, skin.m_dim, dimAlpha);
 			Gui.color = ColorMath.shade(undimmed, dimFactor);
 
 			Rect panelRect = RectMath.create(panelLeft, tabTop, panelWidth, contentH);
@@ -446,7 +442,7 @@ namespace Trellis
 			using (MenuAnimation.beginSwitch(MenuHost.kSwitchKey))
 				MenuHost.drawHeader(tabIndex, gridLeft, headerY, headerW);
 
-			float itemW = MenuHost.itemWidth(tabIndex, gridWidth);
+			float itemW = MenuHost.itemWidth(tabIndex, gridWidth, RectMath.h(viewRect));
 
 			float virtualH = MenuHost.virtualHeight(tabIndex, RectMath.h(viewRect));
 
@@ -469,7 +465,7 @@ namespace Trellis
 			bool pressed = !popupOpen && maxScroll > 0f && MenuHost.rawDown0;
 			if (pressed)
 			{
-				Rect scrollHit = RectMath.create(RectMath.xMax(viewRect) - MenuHost.kScrollReserve, RectMath.y(viewRect), MenuHost.kScrollReserve, RectMath.h(viewRect));
+				Rect scrollHit = RectMath.create(RectMath.xMax(viewRect) - MenuHost.scrollReserve(true), RectMath.y(viewRect), MenuHost.scrollReserve(true), RectMath.h(viewRect));
 				if (RectMath.contains(scrollHit, MenuHost.mousePosition))
 					MenuHost.consumeDown0();
 			}
@@ -478,7 +474,7 @@ namespace Trellis
 			{
 				float outgoingH = MenuHost.headerHeight(outgoingTab);
 
-				Rect outgoingRect = RectMath.create(gridLeft, headerY + outgoingH, gridWidth, panelBottom - MenuHost.kContentMargin - (headerY + outgoingH));
+				Rect outgoingRect = RectMath.create(gridLeft, headerY + outgoingH, gridWidth, gridFoot - (headerY + outgoingH));
 				MenuHost.oldContent(outgoingRect, outgoingTab);
 			}
 
@@ -505,9 +501,10 @@ namespace Trellis
 			if (!popupOpen)
 				Widgets.applyWheel(viewRect, ref MenuHost.m_tabScroll[tabIndex], maxScroll, MenuHost.kScrollSpeed, MenuHost.mousePosition);
 
-			float scrollX = RectMath.xMax(viewRect) - MenuHost.kScrollThickness;
+			float scrollW = skin.m_sizes.m_scrollbar;
+			float scrollX = RectMath.xMax(viewRect) - scrollW;
 			if (Widgets.scrollbarVisible(ref MenuHost.m_tabScroll[tabIndex], maxScroll))
-				Widgets.scrollbarAt(scrollX, RectMath.y(viewRect), MenuHost.kScrollThickness, RectMath.h(viewRect), maxScroll, ref MenuHost.m_tabScroll[tabIndex], MenuHost.mousePosition, MenuHost.rawDown0 && !popupOpen);
+				Widgets.scrollbarAt(scrollX, RectMath.y(viewRect), scrollW, RectMath.h(viewRect), maxScroll, ref MenuHost.m_tabScroll[tabIndex], MenuHost.mousePosition, MenuHost.rawDown0 && !popupOpen);
 
 			scrollPosition = MenuHost.m_tabScroll[tabIndex].m_position;
 			MenuHost.drawFades(viewRect, itemW, scrollPosition.y, maxScroll);
@@ -582,7 +579,7 @@ namespace Trellis
 			GuiState saved = Gui.capture();
 			try
 			{
-				float itemW = MenuHost.itemWidth(outIndex, RectMath.w(viewRect));
+				float itemW = MenuHost.itemWidth(outIndex, RectMath.w(viewRect), RectMath.h(viewRect));
 
 				float virtualH = MenuHost.virtualHeight(outIndex, RectMath.h(viewRect));
 
@@ -619,12 +616,20 @@ namespace Trellis
 			return owns != null && owns();
 		}
 
-		private static float itemWidth(int tab, float contentW)
+		private static float itemWidth(int tab, float contentW, float viewH)
 		{
 			if (MenuHost.ownsScroll(tab))
 				return contentW;
 
-			return contentW - MenuHost.kScrollReserve;
+			return contentW - MenuHost.scrollReserve(MenuHost.m_contentHeights[tab] > viewH);
+		}
+
+		private static float scrollReserve(bool scrolls)
+		{
+			if (Theme.skin.m_reserve > 0f)
+				return Theme.skin.m_reserve;
+
+			return scrolls ? MenuHost.kScrollReserve : 0f;
 		}
 
 		private static float virtualHeight(int tab, float viewH)
@@ -670,10 +675,15 @@ namespace Trellis
 
 		private static void drawTabs(float top, float availableH)
 		{
-			Rect sidebarRect = RectMath.create(MenuHost.m_winX + MenuHost.kPad / 2f, top, MenuHost.kTabW + MenuHost.kPad, availableH);
-			Theme.drawSidebar(sidebarRect);
+			StyleSpec.Sizes sizes = Theme.skin.m_sizes;
+			float tabStep = sizes.m_tabH + sizes.m_tabGap;
+			bool joined = Theme.skin.m_joined;
+			float groupX = MenuHost.m_winX + (joined ? Theme.frameWidth : MenuHost.kPad);
 
-			float groupX = MenuHost.m_winX + MenuHost.kPad;
+			if (joined)
+				MenuHost.joinRail(groupX, top, availableH, top + sizes.m_tabsTop + MenuHost.m_activeTab * tabStep, sizes.m_tabH);
+			else
+				Theme.drawSidebar(RectMath.create(MenuHost.m_winX + MenuHost.kPad / 2f, top, MenuHost.kTabW + MenuHost.kPad, availableH));
 
 			float groupY = top;
 
@@ -681,32 +691,40 @@ namespace Trellis
 
 			Gui.beginGroup(RectMath.create(groupX, groupY, MenuHost.kTabW, availableH));
 
-			float accentY = MenuHost.kTabsTop;
+			float accentY = sizes.m_tabsTop;
 
-			float y = MenuHost.kTabsTop;
+			float y = sizes.m_tabsTop;
 			for (int i = 0; i < MenuHost.m_tabs.Length; i++)
 			{
 				GUIStyle style = MenuHost.m_activeTab == i ? Theme.activeTab : Theme.tab;
-				if (Widgets.scaledButton(RectMath.create(0, y, MenuHost.kTabW, MenuHost.kTabH), MenuHost.m_tabs[i].m_label, style, groupMouse))
+				if (Widgets.scaledButton(RectMath.create(0, y, MenuHost.kTabW, sizes.m_tabH), MenuHost.m_tabs[i].m_label, style, groupMouse))
 				{
 					MenuAnimation.noteSwitch(MenuHost.kSwitchKey, MenuHost.m_activeTab, i);
 
 					MenuHost.m_activeTab = i;
+
 					MenuHost.closePopups();
 				}
 
 				if (MenuHost.m_activeTab == i)
 					accentY = y;
 
-				y += MenuHost.kTabH + MenuHost.kTabGap;
+				y += tabStep;
 			}
 
-			Rect accentTarget = RectMath.create(0f, accentY + MenuHost.kAccentY, MenuHost.kAccentW, MenuHost.kTabH - MenuHost.kAccentY * 2f);
+			Rect accentTarget = RectMath.create(0f, accentY + MenuHost.kAccentY, MenuHost.kAccentW, sizes.m_tabH - MenuHost.kAccentY * 2f);
 
 			MarkerFrame accent = MenuAnimation.displayedMarker(MenuHost.kIndicatorKey, accentTarget, groupMouse.y, false);
-			Widgets.drawMarker(accent, Theme.accentBar);
-
+			if (!joined)
+				Widgets.drawMarker(accent, Theme.accentBar);
 			Gui.endGroup();
+		}
+
+		// rail open where active tab meets page
+		private static void joinRail(float x, float top, float railH, float tabTop, float tabH)
+		{
+			Theme.drawRail(RectMath.create(x, top, MenuHost.kTabW, tabTop - top), false, true);
+			Theme.drawRail(RectMath.create(x, tabTop + tabH, MenuHost.kTabW, top + railH - tabTop - tabH), true, false);
 		}
 	}
 }

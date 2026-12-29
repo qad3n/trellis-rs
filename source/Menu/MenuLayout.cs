@@ -34,7 +34,6 @@ namespace Trellis
 
 		private static class Layout
 		{
-			internal const float kBlockPad = ThemeConstants.Space.kWide;
 			internal const float kBlockGap = ThemeConstants.Space.kWide;
 			internal const float kBlockW = 340f;
 			internal const float kBlockMax = 520f;
@@ -148,7 +147,7 @@ namespace Trellis
 
 		private const int kMinSplit = 2;
 		private const int kMinCandidate = 2;
-		internal const float kContentPad = Layout.kBlockPad;
+		internal static float contentPad => Theme.skin.m_block.m_padX;
 		private const float kNoteGap = 4f;
 		private const int kPageBase = 1 << 20;
 
@@ -175,6 +174,8 @@ namespace Trellis
 		internal static float m_contentW;
 		internal static int m_block;
 		internal static bool m_inBlock;
+		private static Rect m_titleBox;
+		private static bool m_titleFree;
 
 		internal static int addBlock(BlockDraw draw)
 		{
@@ -216,8 +217,11 @@ namespace Trellis
 		internal static void drawBanner(ref float y, float w, string title, string detail, Color accent)
 		{
 			RowFlow.Scope row = Widgets.beginRow(ref y, Widgets.RowPrefix.kBanner, null);
+
 			Widgets.statusBanner(MenuHost.m_blockOffset.x, MenuHost.m_blockOffset.y + y, w, title, detail, accent, out float height);
+
 			y += height + Widgets.kFieldGap;
+
 			Widgets.endRow(ref y, ref row);
 		}
 
@@ -228,8 +232,11 @@ namespace Trellis
 		internal static void drawWrapped(ref float y, float w, string text, GUIStyle baseStyle = null, float gap = Widgets.kFieldGap)
 		{
 			RowFlow.Scope row = Widgets.beginRow(ref y, Widgets.RowPrefix.kLabel, null);
+
 			UiText.wrappedLabel(MenuHost.m_blockOffset.x, MenuHost.m_blockOffset.y + y, w, text, baseStyle ?? Theme.label, out float height);
+
 			y += height + gap;
+
 			Widgets.endRow(ref y, ref row);
 		}
 
@@ -248,7 +255,7 @@ namespace Trellis
 				for (int i = 0; i < blocks.Length; i++)
 				{
 					int blockIndex = indices[i];
-					MenuHost.drawBlock(colYs, colAssignments[blockIndex], colW, baseY, w, blocks[blockIndex], measuring);
+					MenuHost.drawBlock(colYs, colAssignments[blockIndex], colW, baseY, w, blocks[blockIndex], measuring, baseY + MenuHost.columnFoot(blocks, colAssignments, indices, i, cols));
 				}
 			}
 			return baseY + MenuHost.trimGap(MenuHost.bottomY(colYs));
@@ -381,7 +388,7 @@ namespace Trellis
 			using (MenuHost.beginMeasure(measuring, w))
 			{
 				for (int i = 0; i < blocks.Length; i++)
-					MenuHost.drawBlock(colYs, colAssignments[i], colW, baseY, w, blocks[i], measuring);
+					MenuHost.drawBlock(colYs, colAssignments[i], colW, baseY, w, blocks[i], measuring, baseY + MenuHost.columnFoot(blocks, colAssignments, null, i, cols));
 			}
 
 			if (measuring)
@@ -728,6 +735,7 @@ namespace Trellis
 
 			int maxCols = FastMath.min(widthCap, n);
 			cols = MenuHost.pickColumns(maxCols, heights);
+
 			MenuHost.partition(heights, cols, out colAssignments, out float maxHeight);
 		}
 
@@ -983,8 +991,11 @@ namespace Trellis
 			return true;
 		}
 
-		private static void drawBlock(Span<float> colYs, int col, float colW, float baseY, float availableW, int id, bool measuring)
+		private static void drawBlock(Span<float> colYs, int col, float colW, float baseY, float availableW, int id, bool measuring, float foot)
 		{
+			StyleSpec.Block pads = Theme.skin.m_block;
+			float lift = ThemeConfig.TacticalHeaders ? 0f : pads.m_lift;
+
 			float predictedH = MenuHost.liveHeight(id);
 
 			float blockX = col * (colW + Layout.kBlockGap);
@@ -998,9 +1009,9 @@ namespace Trellis
 			displayed.z = FastMath.min(target.z, availableW);
 			displayed.x = FastMath.clamp(displayed.x, 0f, FastMath.max(0f, availableW - displayed.z));
 
-			float innerW = displayed.z - Layout.kBlockPad * 2f;
+			float innerW = displayed.z - pads.m_padX * 2f;
 
-			float chromeH = FastMath.max(displayed.w, MenuHost.chromeHeight(id));
+			float chromeH = FastMath.max(FastMath.max(displayed.w, MenuHost.chromeHeight(id)), foot - displayed.y);
 			if (!measuring && MenuHost.blockCullable(id, displayed.y, chromeH))
 			{
 				colYs[col] += predictedH + Layout.kBlockGap;
@@ -1008,16 +1019,17 @@ namespace Trellis
 			}
 
 			Rect blockRect = RectMath.create(displayed.x, displayed.y, displayed.z, chromeH);
+			Rect boxRect = RectMath.create(displayed.x, displayed.y + lift, displayed.z, chromeH - lift);
 			using (MenuAnimation.EntryScope entry = measuring ? default : MenuAnimation.beginEntry(id, blockRect))
 			{
 				if (!measuring)
 					MenuHost.noteHovered(id, blockRect);
 
-				Theme.drawBlock(blockRect);
+				Theme.drawBlock(boxRect);
 
 				float hopGlow = MenuAnimation.hopGlow(id);
 				if (hopGlow > 0f)
-					Theme.drawOutline(blockRect, Theme.hopTint(hopGlow));
+					Theme.drawOutline(boxRect, Theme.hopTint(hopGlow));
 
 				Vector2 prevOffset = MenuHost.m_blockOffset;
 
@@ -1025,7 +1037,7 @@ namespace Trellis
 
 				int prevBlock = MenuHost.m_block;
 
-				MenuHost.m_blockOffset = VectorMath.v2(displayed.x + Layout.kBlockPad, displayed.y + Layout.kBlockPad);
+				MenuHost.m_blockOffset = VectorMath.v2(displayed.x + pads.m_padX, displayed.y + lift + pads.m_padTop);
 				MenuHost.m_contentW = innerW;
 				MenuHost.m_block = id;
 
@@ -1038,6 +1050,8 @@ namespace Trellis
 				RowFlow.beginBlock(id);
 
 				MenuHost.m_inBlock = true;
+				MenuHost.m_titleBox = boxRect;
+				MenuHost.m_titleFree = lift > 0f;
 
 				float contentH = 0f;
 
@@ -1059,6 +1073,7 @@ namespace Trellis
 				finally
 				{
 					MenuHost.m_inBlock = false;
+					MenuHost.m_titleFree = false;
 				}
 
 				contentH = RowFlow.endBlock(contentH, drewCleanly);
@@ -1070,7 +1085,7 @@ namespace Trellis
 				float settledAdjust = MenuAnimation.consumeAdjust();
 				if (drewCleanly)
 				{
-					float height = contentH + Layout.kBlockPad * 2f;
+					float height = contentH + lift + pads.m_padTop + pads.m_padFoot;
 					MenuHost.kBlockMeasures[id] = new BlockMeasure
 					{
 						m_liveHeight = height,
@@ -1093,6 +1108,36 @@ namespace Trellis
 					colYs[col] += predictedH + Layout.kBlockGap;
 				}
 			}
+		}
+
+		// first header of block stand on its top line
+		internal static bool takeTitle(float y, out Rect box)
+		{
+			box = MenuHost.m_titleBox;
+
+			bool free = MenuHost.m_titleFree && y <= 0f;
+
+			MenuHost.m_titleFree = false;
+			return free;
+		}
+
+		// zero unless last of its column
+		private static float columnFoot(int[] blocks, int[] colAssignments, int[] order, int position, int cols)
+		{
+			if (!Theme.skin.m_block.m_filled)
+				return 0f;
+
+			int col = colAssignments[order == null ? position : order[position]];
+			for (int i = position + 1; i < blocks.Length; i++)
+			{
+				if (colAssignments[order == null ? i : order[i]] == col)
+					return 0f;
+			}
+
+			Span<float> feet = stackalloc float[cols];
+			for (int i = 0; i < blocks.Length; i++)
+				feet[colAssignments[i]] += MenuHost.liveHeight(blocks[i]) + Layout.kBlockGap;
+			return MenuHost.trimGap(MenuHost.bottomY(feet));
 		}
 
 		private static float fillBlock(int id, float w)

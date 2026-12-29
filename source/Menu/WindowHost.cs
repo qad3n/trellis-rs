@@ -63,6 +63,7 @@ namespace Trellis
 				draw();
 
 				Gui.color = prevColor;
+
 				UiAt.dropdownPopup(WindowHost.kScreenView, Vector2.zero);
 			}
 			catch (Exception ex)
@@ -84,6 +85,7 @@ namespace Trellis
 
 				Gui.enabled = prevEnabled;
 				Gui.color = prevColor;
+
 				Gui.restore(prevMatrix);
 			}
 		}
@@ -114,10 +116,10 @@ namespace Trellis
 			Theme.drawTitle(window, Layout.kTitleH, Layout.kAccentH);
 
 			if (title != null)
-				UiText.alignedLabel(RectMath.create(RectMath.x(window), RectMath.y(window), RectMath.w(window), Layout.kTitleH), title, Theme.title, TextAnchor.MiddleCenter);
+				UiText.alignedLabel(Theme.titleBand(window, Layout.kTitleH, 0f), title, Theme.title, TextAnchor.MiddleCenter);
 
 			content = Theme.windowBody(window, Layout.kTitleH);
-			Theme.drawRegion(window, content, Theme.panelFill);
+			Theme.drawPage(window, content);
 			Theme.drawShadow(window, Theme.panelFill);
 			return sheet;
 		}

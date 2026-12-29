@@ -20,7 +20,7 @@ namespace Trellis
 		{
 			Vector2 offset = MenuHost.m_blockOffset;
 
-			Rect clip = RectMath.create(offset.x - MenuHost.kContentPad, offset.y + y, MenuHost.m_contentW + MenuHost.kContentPad * 2f, revealH);
+			Rect clip = RectMath.create(offset.x - MenuHost.contentPad, offset.y + y, MenuHost.m_contentW + MenuHost.contentPad * 2f, revealH);
 			ContentClip.kStack.Add(new Frame
 			{
 				m_depth = Gui.clipDepth,

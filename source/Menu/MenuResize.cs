@@ -71,7 +71,7 @@ namespace Trellis
 
 			float maxX = wide ? 0f : designW - MenuHost.kMinTitle - MenuHost.kEdgeSize;
 
-			float maxY = MenuHost.winH >= designH ? 0f : designH - MenuHost.kTitleH;
+			float maxY = MenuHost.winH >= designH ? 0f : designH - MenuHost.titleH;
 
 			bool held = MenuHost.m_drag.active;
 			MenuHost.m_keptX.fit(ref MenuHost.m_winX, minX, maxX, held);
