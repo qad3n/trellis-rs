@@ -98,7 +98,10 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, icon: Option<&Spri
 
     super::pressTint(ui, rect, state.m_id, held);
 
-    super::focusRing(ui, state);
+    match item.m_tone {
+        Tone::Normal => super::focusRing(ui, state),
+        Tone::Primary | Tone::Danger => super::outerRing(ui, state),
+    }
 }
 
 // icon and text centre together

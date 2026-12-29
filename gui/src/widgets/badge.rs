@@ -81,5 +81,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, status: Status, pr
     let fill: Color = lifted.scaled(skin.chip.shade);
     super::frame(ui.painter(), &theme, rect, fill.faded(alpha), edge);
 
-    ui.caption(rect, text, TextStyle::SmallStrong, Align::Center, theme.inkOn(fill));
+    ui.caption(rect, text, TextStyle::SmallStrong, Align::Center, theme.clearInk(fill));
+
+    super::outerRing(ui, &item.m_state);
 }

@@ -331,6 +331,15 @@ pub(crate) fn focusRing(ui: &mut Ui<'_>, state: &ItemState) {
     ui.m_gui.m_painter.border(state.m_rect, theme.rounding.widget, theme.sizes.border, accent);
 }
 
+// the same ring just outside a control filled with colour
+pub(crate) fn outerRing(ui: &mut Ui<'_>, state: &ItemState) {
+    let lit: f32 = ring(ui, state);
+    let theme: Theme = *ui.theme();
+    let accent: Color = theme.palette.get(Slot::Accent).faded(lit);
+    let around: Rect = state.m_rect.inset(-theme.sizes.bar);
+    ui.painter().border(around, theme.rounding.widget, theme.sizes.border, accent);
+}
+
 // the focus ring's light, on while the keyboard put focus here
 pub(crate) fn ring(ui: &mut Ui<'_>, state: &ItemState) -> f32 {
     let shown: bool = state.m_focused && ui.m_gui.m_focus.m_visible;
