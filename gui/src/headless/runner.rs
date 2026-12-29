@@ -1,16 +1,12 @@
+use super::{Chord, Script, Step, Target, Widget, WidgetTree};
 use crate::context::{Gui, Ui};
 use crate::error::GuiError;
 use crate::host::{App, Commands, Frame, Headless, KeyInput, Modifiers, PointerButton, RawInput, WindowKey};
 use crate::theme::Theme;
-pub use script::{Chord, Script, Step, Target};
 use std::path::Path;
-pub use tree::{Role, Widget, WidgetTree};
 use trellis_core::Vec2;
 use trellis_render::{Gpu, PixelCanvas};
 use winit::keyboard::{NativeKeyCode, PhysicalKey};
-
-mod script;
-mod tree;
 
 mod pace {
     // frames drawn after every step so layouts settle and popups open
