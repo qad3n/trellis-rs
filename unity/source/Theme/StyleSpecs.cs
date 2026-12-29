@@ -11,25 +11,25 @@ namespace Trellis
 		{
 			m_palette = new StyleSpec.Palette
 			{
-				m_window = "151515",
-				m_titleBar = "353535",
-				m_panel = "151515",
-				m_container = "272727",
-				m_widget = "383838",
-				m_widgetHover = "444444",
-				m_widgetPressed = "303030",
-				m_border = "0A0A0A",
-				m_widgetBorder = "0A0A0A",
-				m_text = "D4D4D4",
-				m_muted = "999999",
-				m_containerBorder = "0A0A0A",
-				m_popupBorder = "606060",
-				m_headerTitle = "D4D4D4",
-				m_hoverText = "D4D4D4",
-				m_scrollThumb = "606060",
+				m_window = "111111",
+				m_titleBar = "0C0C0C",
+				m_panel = "171717",
+				m_container = "171717",
+				m_widget = "222222",
+				m_widgetHover = "272727",
+				m_widgetPressed = "1E1E1E",
+				m_border = "0C0C0C",
+				m_widgetBorder = "323232",
+				m_text = "CDCDCD",
+				m_muted = "989898",
+				m_containerBorder = "0C0C0C",
+				m_popupBorder = "3C3C3C",
+				m_headerTitle = "CDCDCD",
+				m_hoverText = "CDCDCD",
+				m_scrollThumb = "414141",
 				m_sliderTrack = "444444",
-				m_sunk = "212121",
-				m_divider = "444444"
+				m_sunk = "171717",
+				m_divider = "282828"
 			},
 			m_sizes = new StyleSpec.Sizes
 			{
