@@ -188,7 +188,8 @@ pub(crate) fn edit(ui: &mut Ui<'_>, id: Id, rect: Rect, text: &mut String, spec:
     let line: f32 = ui.fonts().lineHeight(shape.m_face, shape.m_size);
     let start: Vec2 = origin(&theme, rect, line, spec);
     let primary: Button = *ui.events().button(PointerButton::Primary);
-    let cleared: bool = state.m_hovered && ui.events().button(PointerButton::Secondary).m_pressed && !text.is_empty();
+    let secondary: bool = ui.events().button(PointerButton::Secondary).m_pressed;
+    let cleared: bool = state.m_hovered && secondary && !spec.multiline() && !text.is_empty();
     let shift: bool = ui.events().mods().m_shift;
     let pointer: Option<Vec2> = ui.events().pointer().filter(|_| state.m_pressed);
 
@@ -200,7 +201,7 @@ pub(crate) fn edit(ui: &mut Ui<'_>, id: Id, rect: Rect, text: &mut String, spec:
     field.m_edit.setSecret(spec.m_secret);
     field.m_edit.clamp(text);
 
-    // a right click empties the field
+    // right click empties a single line
     if cleared {
         field.m_edit.selectAll(text);
         field.m_edit.erase(text, false, false);

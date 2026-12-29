@@ -2,7 +2,7 @@
 
 use std::cell::Cell;
 use trellis_core::math::Rect;
-use trellis_gui::headless::{Capture, Script, Shot, runUi};
+use trellis_gui::headless::{Capture, Script, Shot, Step, Target, runUi};
 use trellis_gui::{Choices, Response, Scroll, Ui};
 
 const LONG: [&str; 14] = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "Zulu"];
@@ -213,4 +213,21 @@ fn aTallDialogScrollsAndKeepsItsButtons() {
         let rect: Rect = capture.m_tree.find(label, 0).unwrap().m_rect;
         assert!(rect.bottom() <= screen.bottom() && rect.y > 200.0, "{label} {rect:?}");
     }
+}
+
+#[test]
+fn aRightClickKeepsTheTextOfAnArea() {
+    let mut name: String = "short".to_owned();
+    let mut notes: String = "long".to_owned();
+    let mut reached: bool = false;
+    let mut script: Script = Script::parse(["wait:2", "rclick:Name", "wait:2"]).unwrap();
+    // an area has no label
+    script.m_steps.push(Step::RightClick(Target { m_label: String::new(), m_nth: 0 }));
+    runUi(Shot::new(400, 300), &script, |ui| {
+        ui.input(&mut name, "Name");
+        reached |= ui.textArea(&mut notes, 3).hovered();
+    })
+    .unwrap();
+    assert!(reached);
+    assert_eq!((name.as_str(), notes.as_str()), ("", "long"));
 }
