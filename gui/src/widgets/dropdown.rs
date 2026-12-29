@@ -17,6 +17,11 @@ use trellis_core::math::{Color, Rect};
 const SEARCH_FROM: usize = 10;
 pub(crate) const CARET: &str = "  v";
 
+mod layout {
+    // lift of dark copy above list triangle
+    pub const SHADE: f32 = 1.0;
+}
+
 // search text and keyboard row of an open dropdown
 #[derive(Clone, Debug, Default)]
 struct Query {
@@ -145,11 +150,17 @@ impl<'f> Ui<'f> {
 fn paintMark(painter: &mut Painter, theme: &Theme, rect: Rect) {
     let look: DropdownStyle = theme.style.dropdown;
     let right: f32 = rect.right() - look.mark_right;
-    let top: f32 = rect.y + (rect.h - look.mark_height) * 0.5;
+    // shade line counts as part of triangle
+    let above: f32 = if look.mark_shade.is_some() {
+        layout::SHADE
+    } else {
+        0.0
+    };
+    let top: f32 = rect.y + (rect.h - look.mark_height + above) * 0.5;
     let area: Rect = painter.snap(Rect::new(right - look.mark_width, top, look.mark_width, look.mark_height));
     let ink: Color = theme.tinted(look.mark_ink, Slot::MutedText);
     if let Some(shade) = look.mark_shade {
-        glyph::wedge(painter, Rect::new(area.x, area.y - 1.0, area.w, area.h), shade.color(&theme.palette));
+        glyph::wedge(painter, Rect::new(area.x, area.y - layout::SHADE, area.w, area.h), shade.color(&theme.palette));
     }
 
     glyph::wedge(painter, area, ink);
