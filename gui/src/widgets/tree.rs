@@ -2,6 +2,7 @@ use super::{Look, glyph};
 use crate::context::{Id, Ui};
 use crate::headless::Role;
 use crate::host::{Cursor, PointerButton};
+use crate::input::{Key, Shortcut};
 use crate::layout::Stack;
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
@@ -33,6 +34,15 @@ pub struct Reorder {
 #[derive(Clone, Copy, Debug, Default)]
 struct Expanded(bool);
 
+// a row the keyboard can walk to
+#[derive(Clone, Copy, Debug)]
+struct Shown {
+    m_key: u64,
+    m_depth: u32,
+    m_leaf: bool,
+    m_open: bool,
+}
+
 // selection and drag state of one tree, owned by its screen
 #[derive(Clone, Debug, Default)]
 pub struct Tree {
@@ -42,6 +52,13 @@ pub struct Tree {
     m_target: Option<(u64, Place)>,
     m_drops: Vec<Reorder>,
     m_depth: u32,
+    // the running rows sit under the dragged node
+    m_under: bool,
+    // rows of this frame in order, for the keyboard
+    m_rows: Vec<Shown>,
+    m_flip: Option<u64>,
+    m_reveal: Option<u64>,
+    m_id: Option<Id>,
     // a drop landed so the next frame's rows hop to their new places
     m_moved: bool,
 }
@@ -53,6 +70,13 @@ impl Tree {
     pub fn withReorder(mut self) -> Self {
         self.m_reorder = true;
         self
+    }
+
+    fn place(&self, key: u64) -> Option<usize> { self.m_rows.iter().position(|row| row.m_key == key) }
+
+    fn walk(&mut self, index: usize) {
+        self.m_selected = self.m_rows.get(index).map(|row| row.m_key).or(self.m_selected);
+        self.m_reveal = self.m_selected;
     }
 
     // drags finished since the last call
@@ -83,9 +107,17 @@ impl<'f> Ui<'f> {
     // a tree of nodes and leaves built by the closure, with selection and optional drag reorder
     pub fn tree(&mut self, tree: &mut Tree, add: impl FnOnce(&mut Self, &mut Tree)) -> Response<'_, 'f> {
         let id: Id = self.makeId("tree");
+        let before: Option<u64> = tree.m_selected;
+
+        if self.focused() == Some(id) {
+            self.treeKeys(tree);
+        }
 
         tree.m_target = None;
         tree.m_depth = 0;
+        tree.m_id = Some(id);
+
+        tree.m_rows.clear();
 
         let stack: Stack = Stack::vertical().withGap(Space::None);
         let ((), rect): ((), Rect) = self.scope(stack, None, |ui| {
@@ -96,6 +128,10 @@ impl<'f> Ui<'f> {
                 add(ui, tree);
             });
         });
+
+        if tree.m_drag.is_some() && self.eventsMut().take(Shortcut::plain(Key::Escape)) {
+            tree.m_drag = None;
+        }
 
         let released: bool = self.events().button(PointerButton::Primary).m_released;
         if let Some(from) = tree.m_drag {
@@ -115,8 +151,48 @@ impl<'f> Ui<'f> {
             }
         }
 
-        let state: ItemState = self.interact(id, rect, Sense::hover());
+        let mut state: ItemState = self.interact(id, rect, Sense::hover().focusable());
+        state.m_changed = tree.m_selected != before;
+        if tree.m_selected.is_none_or(|key| tree.place(key).is_none()) {
+            super::focusRing(self, &state);
+        }
         self.add(state, Look::None)
+    }
+
+    // up and down walk the rows, right and left open, close and step between levels
+    fn treeKeys(&mut self, tree: &mut Tree) {
+        let last: usize = tree.m_rows.len().saturating_sub(1);
+        let steps: f64 = self.keySteps(Key::Down, Key::Up);
+        let turn: f64 = self.keySteps(Key::Right, Key::Left);
+        let at: Option<usize> = tree.m_selected.and_then(|key| tree.place(key));
+        let Some(index) = at else {
+            if steps != 0.0 || turn != 0.0 {
+                tree.walk(0);
+            }
+            return;
+        };
+
+        if steps != 0.0 {
+            tree.walk((index as f64 + steps).clamp(0.0, last as f64) as usize);
+            return;
+        }
+
+        let row: Shown = tree.m_rows[index];
+        let entered: bool = self.eventsMut().take(Shortcut::plain(Key::Enter));
+        let flips: bool = entered || (turn > 0.0 && !row.m_open) || (turn < 0.0 && row.m_open);
+        if !row.m_leaf && flips {
+            tree.m_flip = Some(row.m_key);
+            return;
+        }
+
+        if turn > 0.0 && !row.m_leaf {
+            tree.walk((index + 1).min(last));
+        }
+
+        let above: Option<usize> = tree.m_rows[..index].iter().rposition(|other| other.m_depth < row.m_depth);
+        if let Some(parent) = above.filter(|_| turn < 0.0) {
+            tree.walk(parent);
+        }
     }
 
     // a node with an arrow that shows its children while open
@@ -129,12 +205,16 @@ impl<'f> Ui<'f> {
     ) -> Response<'_, 'f> {
         let (state, open): (ItemState, bool) = self.present(key, |ui| ui.treeRow(tree, key, label, false));
 
+        let under: bool = tree.m_under;
+
+        tree.m_under |= tree.m_drag == Some(key);
         tree.m_depth += 1;
 
         let stack: Stack = Stack::vertical().withGap(Space::None);
         self.id(key, |ui| ui.revealStack(open, stack, |ui| ui.flow("rows", |ui| add(ui, tree))));
 
         tree.m_depth -= 1;
+        tree.m_under = under;
         self.add(state, Look::None)
     }
 
@@ -166,9 +246,19 @@ impl<'f> Ui<'f> {
         let state: ItemState = self.interact(id, rect, sense);
         if state.m_clicked {
             tree.m_selected = Some(key);
+
+            self.m_gui.m_focus.set(tree.m_id, false);
         }
 
-        open ^= state.m_doubleClicked && !leaf;
+        if tree.m_reveal.take_if(|asked| *asked == key).is_some() {
+            self.m_gui.m_reveal = Some(rect);
+        }
+
+        let flipped: bool = tree.m_flip.take_if(|asked| *asked == key).is_some();
+        open ^= (state.m_doubleClicked || flipped) && !leaf;
+
+        tree.m_rows.push(Shown { m_key: key, m_depth: tree.m_depth, m_leaf: leaf, m_open: open });
+
         self.kept::<Expanded>(id).0 = open;
 
         if state.m_dragStarted && tree.m_reorder {
@@ -178,11 +268,15 @@ impl<'f> Ui<'f> {
         let pointer: Option<Vec2> = self.events().pointer();
         let over: Option<Vec2> = pointer.filter(|point| rect.contains(*point));
         let target: Option<Place> = match (tree.m_drag, over) {
-            (Some(from), Some(point)) if from != key => Some(placeAt(rect.y, rect.h, point.y, leaf)),
+            (Some(from), Some(point)) if from != key && !tree.m_under => Some(placeAt(rect.y, rect.h, point.y, leaf)),
             _ => None,
         };
         if let Some(place) = target {
             tree.m_target = Some((key, place));
+        }
+
+        if let Some(at) = pointer.filter(|_| tree.m_drag == Some(key)) {
+            self.readout(at, &[label.to_string()]);
         }
 
         let selected: bool = tree.m_selected == Some(key);
@@ -190,6 +284,9 @@ impl<'f> Ui<'f> {
 
         let turn: Option<f32> = (!leaf).then(|| self.glide(id.with("arrow"), open, theme.sizes.icon));
         self.paintNode(&state, arrow, label, selected, turn, target);
+
+        let ringed: bool = selected && self.focused() == tree.m_id;
+        super::focusRing(self, &ItemState { m_focused: ringed, ..state });
         (state, open)
     }
 
