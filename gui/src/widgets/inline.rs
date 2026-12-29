@@ -183,7 +183,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, flag: &Flag) {
     let face: Face = skin.inline.text.face();
     let ink: Color = theme.palette.get(if over { Slot::HoverText } else { Slot::Text });
     let left: f32 = square.right() + skin.check.room(theme.spacing.sm);
-    let at: Vec2 = Vec2::new(left, rect.y + skin.inline.pad * 0.5);
+    let at: Vec2 = Vec2::new(left, rect.y + skin.inline.pad * 0.5 - skin.check.lift);
     ui.painter().textWrapped(at, face, skin.inline.text.size(&theme.fonts), rect.right() - left, &flag.m_text, ink);
 
     let lit: f32 = super::ring(ui, state);

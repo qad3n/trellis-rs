@@ -56,7 +56,7 @@ impl<'f> Ui<'f> {
         let (top, height): (f32, f32) = if bar {
             (frame.y, look.height)
         } else {
-            (frame.y - look.lift, look.lift * 2.0)
+            (frame.y + theme.sizes.border * 0.5 - look.lift, look.lift * 2.0)
         };
         let width: f32 = self.available().w;
         let taken: Rect = self.place(Vec2::new(width, if bar { height } else { 0.0 }));
@@ -80,7 +80,8 @@ pub(crate) fn paintTitle(ui: &mut Ui<'_>, item: &Item, text: &str, trailing: &st
 
     // text taller than its rect shrinks
     let tall: f32 = rect.h.max(theme.sizes.header);
-    let top: f32 = rect.center().y - tall * 0.5;
+    let top: f32 = rect.center().y - tall * 0.5 + look.drop;
+    let line: f32 = rect.center().y - theme.sizes.border * 0.5;
     let room: Rect = Rect::new(rect.x + look.left, top, (rect.w - look.left * 2.0).max(0.0), tall);
     for (text, align, ink) in [
         (text, Align::Start, theme.tinted(look.ink, Slot::HeaderTitle)),
@@ -97,7 +98,7 @@ pub(crate) fn paintTitle(ui: &mut Ui<'_>, item: &Item, text: &str, trailing: &st
             } else {
                 room.right() - wide
             };
-            cut(ui.painter(), &theme, Rect::new(x - look.gap, rect.center().y, wide + look.gap * 2.0, 0.0));
+            cut(ui.painter(), &theme, Rect::new(x - look.gap, line, wide + look.gap * 2.0, 0.0));
         }
 
         ui.captionEdged(room, text, look.text, align, ink, look.relief);

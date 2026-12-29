@@ -141,10 +141,10 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, on: bool, mark: Ch
 
     let ink: Color = theme.palette.get(if over { Slot::HoverText } else { Slot::Text });
     if wraps {
-        let at: Vec2 = Vec2::new(left, rect.y + skin.check.edge - skin.touch.lift);
+        let at: Vec2 = Vec2::new(left, rect.y + skin.check.edge - skin.touch.lift - skin.check.lift);
         ui.painter().textWrapped(at, face, size, room, text, ink);
     } else {
-        ui.caption(Rect::new(left, rect.y, room, rect.h), text, skin.check.text, Align::Start, ink);
+        ui.caption(Rect::new(left, rect.y - skin.check.lift, room, rect.h), text, skin.check.text, Align::Start, ink);
     }
 
     let lit: f32 = super::ring(ui, state);

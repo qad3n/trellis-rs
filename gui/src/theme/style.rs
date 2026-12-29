@@ -161,6 +161,8 @@ sections! {
         gap: f32 = 4.0,
         // room above box for border title
         lift: f32 = 7.0,
+        // how far title sits below middle
+        drop: f32 = 0.0,
         // title bar
         height: f32 = 24.0,
         bar: Option<Tint> = None,
@@ -185,6 +187,8 @@ sections! {
         text: TextStyle = TextStyle::Strong,
         // room between box and label in place of the usual one
         gap: Option<f32> = None,
+        // how far label sits above box middle
+        lift: f32 = 0.0,
     }
     chip: ChipStyle {
         height: f32 = 18.0,
@@ -703,7 +707,7 @@ mod tests {
     #[test]
     fn aBoxTakesItsTitleAndLines() {
         let theme: Theme = kept(
-            "[style.card]\ntitle = \"border\"\nrelief = \"shadow\"\nline = \"#303030\"\ncorners = \"top\"\npad_y = 6.0\n",
+            "[style.card]\ntitle = \"border\"\nrelief = \"shadow\"\nline = \"#303030\"\ncorners = \"top\"\ndrop = 1.0\npad_y = 6.0\n",
         );
         assert_eq!(theme.style.card.pad(12.0), Vec2::new(12.0, 6.0));
 
@@ -739,7 +743,7 @@ mod tests {
         kept("[style.dropdown]\nmark = \"triangle\"\nmark_ink = \"#a2a2a2\"\nmark_shade = \"#000000\"\n");
         kept("[style.item]\nchosen = \"ink\"\nheight = 14.0\n");
         kept("[style.swatch]\nheight = 8.0\nfade = 0.6\nedge = \"#0a0a0a\"\n");
-        kept("[style.check]\ntext = \"body\"\ngap = 12.0\n");
+        kept("[style.check]\ntext = \"body\"\ngap = 12.0\nlift = 1.0\n");
         kept("[style.popup]\npad = 1.5\nfill = \"#232323\"\nedge = \"border\"\n");
 
         refused("[style.slider]\nvalue = \"over\"\n", "over");
