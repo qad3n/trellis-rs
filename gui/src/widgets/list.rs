@@ -6,11 +6,12 @@ use crate::context::{Id, Ui};
 use crate::headless::Role;
 use crate::host::{Modifiers, PointerButton};
 use crate::input::{Key, Shortcut};
-use crate::layout::Size;
-use crate::paint::Painter;
+use crate::layout::{Size, Stack};
+use crate::paint::{Mark, Painter};
 use crate::pictures::Picture;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::Face;
+use crate::theme::style::ListStyle;
 use crate::theme::{Slot, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
@@ -170,7 +171,60 @@ fn findRow(count: usize, label: impl Fn(usize) -> String, start: usize, prefix: 
     (0..count).map(|step| (start + step) % count).find(|row| label(*row).to_lowercase().starts_with(&prefix))
 }
 
+// box behind the rows of a list held open while they draw
+#[derive(Debug)]
+#[must_use]
+pub(crate) struct OpenWell {
+    m_mark: Mark,
+    m_ground: Option<Color>,
+}
+
+impl Ui<'_> {
+    pub(crate) fn beginWell(&mut self) -> OpenWell {
+        let theme: Theme = *self.theme();
+        let fill: Option<Color> = theme.style.list.fill.map(|tint| tint.color(&theme.palette));
+        let mark: Mark = self.painter().reserve();
+        let ground: Option<Color> = fill.or(self.m_gui.m_ground);
+        OpenWell { m_mark: mark, m_ground: self.ground(ground) }
+    }
+
+    // edge goes over the rows
+    pub(crate) fn endWell(&mut self, open: OpenWell, rect: Rect) {
+        self.flushItem();
+
+        self.ground(open.m_ground);
+
+        let theme: Theme = *self.theme();
+        let look: ListStyle = theme.style.list;
+        let radius: f32 = theme.rounding.widget;
+        let painter: &mut Painter = self.painter();
+        if let Some(fill) = look.fill {
+            painter.fillMark(open.m_mark, |painter| painter.roundRect(rect, radius, fill.color(&theme.palette)));
+        }
+
+        if let Some(edge) = look.edge {
+            painter.border(rect, radius, theme.sizes.border, edge.color(&theme.palette));
+        }
+    }
+}
+
 impl<'f> Ui<'f> {
+    // the box a list stands in for rows a caller draws, a plain group where the style has none
+    pub fn listBox<R>(&mut self, add: impl FnOnce(&mut Self) -> R) -> R {
+        let theme: Theme = *self.theme();
+        if theme.style.list.fill.is_none() {
+            return self.group(add);
+        }
+
+        let room: Rect = self.available();
+        let rect: Rect = self.place(room.size());
+        let well: OpenWell = self.beginWell();
+        let (result, _): (R, Vec2) = self.stackAt("list box", rect.inset(theme.sizes.border), Stack::vertical(), add);
+
+        self.endWell(well, rect);
+        result
+    }
+
     // a virtual list of text rows with selection, keyboard moves, type to find and an optional row bar
     pub fn list(&mut self, list: &mut List, count: usize, label: impl Fn(usize) -> String) -> Response<'_, 'f> {
         self.listMarked(list, count, label, |_| Marks::default())
@@ -251,6 +305,7 @@ impl<'f> Ui<'f> {
         let reveal: Option<usize> = list.m_reveal.take();
         let mods: Modifiers = self.events().mods();
         let secondary: bool = self.events().button(PointerButton::Secondary).m_pressed;
+        let well: OpenWell = self.beginWell();
         let view: ItemState = self
             .rows(
                 count,
@@ -315,6 +370,8 @@ impl<'f> Ui<'f> {
                 },
             )
             .state();
+
+        self.endWell(well, view.m_rect);
 
         let mut state: ItemState = self.interact(id, view.m_rect, Sense::hover().focusable());
         state.m_changed = list.m_selection != before;
@@ -511,7 +568,9 @@ pub(crate) fn paintRow(
     let painter: &mut Painter = ui.painter();
     super::rowBack(painter, &theme, rect, lights);
 
-    if ring > 0.0 {
+    // flat plate already marks the picked row
+    let marked: bool = selected && theme.style.item.plate.is_some();
+    if ring > 0.0 && !marked {
         painter.border(rect, 0.0, theme.sizes.border, accent.withAlpha(accent.m_a * ring));
     }
     painter.text(Vec2::new(inner.x, rect.center().y - height * 0.5), face, size, &shown, ink);

@@ -1,5 +1,6 @@
 use super::Look;
 use super::glyph::{self, Facing};
+use super::list::OpenWell;
 use super::selection::Selection;
 use crate::context::{Id, Ui};
 use crate::headless::Role;
@@ -165,6 +166,7 @@ impl<'f> Ui<'f> {
         let width: f32 = self.available().w;
         let size: Size = std::mem::take(&mut self.region().m_next);
         let header: Rect = self.place(Vec2::new(width, theme.sizes.row));
+        let well: OpenWell = self.beginWell();
         let widths: Vec<f32> = self.headings(table, header);
 
         self.abut();
@@ -263,6 +265,9 @@ impl<'f> Ui<'f> {
         table.m_fresh = started;
 
         let whole: Rect = Rect::new(header.x, header.y, header.w, header.h + view.m_rect.h);
+
+        self.endWell(well, whole);
+
         let mut state: ItemState = self.interact(id, whole, Sense::hover().focusable());
         state.m_changed = (table.m_selection.clone(), table.m_sort) != before;
 
@@ -303,7 +308,9 @@ impl<'f> Ui<'f> {
         let face: Face = skin.table.text.face();
         let rule: f32 = skin.table.rule.unwrap_or(theme.sizes.border);
         let painter: &mut Painter = self.painter();
-        painter.rect(rect, theme.tinted(skin.table.head, Slot::TitleBar));
+        let head: Color = theme.tinted(skin.table.head, Slot::TitleBar);
+        let foot: Color = skin.table.head_foot.map_or(head, |tint| tint.color(&theme.palette));
+        painter.blended(rect, 0.0, 0.0, [head, foot], Color::CLEAR);
         painter.underline(rect, rule, theme.tinted(skin.table.rule_color, Slot::Border));
 
         let least: f32 = theme.sizes.column;
