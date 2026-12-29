@@ -70,6 +70,8 @@ struct Picking {
     m_hsv: (f32, f32, f32),
     m_seen: Option<[u8; 4]>,
     m_hex: String,
+    // colour the hex field was last written for
+    m_shown: Option<[u8; 4]>,
     // the pointer was inside since it opened
     m_entered: bool,
 }
@@ -273,7 +275,8 @@ impl<'f> Ui<'f> {
         let field: Id = id.with("hex");
         let focused: bool = self.focused() == Some(field);
         let mut text: String = std::mem::take(&mut self.state::<Picking>(id).m_hex);
-        if !focused {
+        let moved: bool = self.state::<Picking>(id).m_shown != Some(color.toRgba8());
+        if !focused || moved {
             text = color.toHex();
         }
 
@@ -288,7 +291,9 @@ impl<'f> Ui<'f> {
 
         let look: Look = Look::Field(Field::new(&text, "", spec));
 
-        self.state::<Picking>(id).m_hex = text;
+        let picking: &mut Picking = self.state::<Picking>(id);
+        picking.m_hex = text;
+        picking.m_shown = Some(color.toRgba8());
 
         self.add(state, look).tip("Hex colour in six or eight digits");
     }
