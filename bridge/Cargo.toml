@@ -1,0 +1,23 @@
+[package]
+name = "trellis_bridge"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "uicore"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# backgrounds may be jpg
+image = { workspace = true, features = ["jpeg"] }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+trellis_core = { workspace = true }
+trellis_gui = { workspace = true }
+trellis_render = { workspace = true }
+winit = { workspace = true }
+
+[lints]
+workspace = true

@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# builds the library for both systems into target/bridge
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+out="${1:-$root/target/bridge}"
+targets=(x86_64-unknown-linux-gnu x86_64-pc-windows-gnu)
+
+# build paths never reach the binary
+remaps="--remap-path-prefix=$root=ui --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=dep --remap-path-prefix=$(rustc --print sysroot)=std"
+
+cd "$root"
+arguments=()
+for target in "${targets[@]}"; do
+	arguments+=(--target "$target")
+done
+RUSTFLAGS="$remaps" CARGO_PROFILE_RELEASE_DEBUG=false CARGO_PROFILE_RELEASE_STRIP=symbols \
+	cargo build --quiet --release -p trellis_bridge --lib --target-dir "$root/target/bridge-build" "${arguments[@]}"
+
+mkdir -p "$out"
+install -m 644 "target/bridge-build/x86_64-unknown-linux-gnu/release/libuicore.so" "$out/libuicore.so"
+install -m 644 "target/bridge-build/x86_64-pc-windows-gnu/release/uicore.dll" "$out/uicore.dll"

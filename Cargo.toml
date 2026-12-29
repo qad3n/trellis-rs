@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
-members = ["core", "render", "gui", "trellis"]
+members = ["core", "render", "gui", "trellis", "bridge"]
+default-members = ["core", "render", "gui", "trellis"]
 
 [workspace.package]
 edition = "2024"
