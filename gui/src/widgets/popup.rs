@@ -1,4 +1,4 @@
-use crate::context::{Exit, Id, Ui};
+use crate::context::{Exit, Hold, Id, Ui};
 use crate::host::PointerButton;
 use crate::input::{Key, Shortcut};
 use crate::layout::Stack;
@@ -107,6 +107,8 @@ pub(crate) fn show<'f>(
         let depth: u32 = ui.m_gui.m_painter.depth() + 1;
         let previous: u32 = ui.m_gui.m_painter.setDepth(depth);
 
+        ui.holdFocus(id, Hold::Rows);
+
         // a submenu shows outside its parent
         ui.m_gui.m_painter.pushOpenClip(screen);
         let content: Vec2 = ui.surface(id, ui.exit(Part::Popups, Exit::Cut), |ui| {
@@ -136,7 +138,8 @@ pub(crate) fn show<'f>(
 
     let wanted: f32 = std::mem::replace(&mut ui.m_popups.m_want, outer);
 
-    let escape: bool = ui.eventsMut().take(Shortcut::plain(Key::Escape));
+    let back: bool = side == Side::Right && ui.eventsMut().take(Shortcut::plain(Key::Left));
+    let escape: bool = back || ui.eventsMut().take(Shortcut::plain(Key::Escape));
     let buttons: [PointerButton; 3] = [PointerButton::Primary, PointerButton::Secondary, PointerButton::Middle];
     let pressed: bool = buttons.into_iter().any(|button| ui.events().button(button).m_pressed);
     let pointer: Option<Vec2> = ui.events().pointer();

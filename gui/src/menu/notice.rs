@@ -1,5 +1,5 @@
 use super::press::press;
-use crate::context::{Id, Ui};
+use crate::context::{Hold, Id, Ui};
 use crate::input::{Input, Key, Shortcut};
 use crate::layout::Align;
 use crate::motion::{Clock, Fade, Motion, Part};
@@ -44,14 +44,15 @@ impl Notice {
         self.m_confirmed = self.m_key.take().filter(|_| confirmed);
     }
 
-    // quiet while field hold keyboard
     pub(crate) fn poll(&mut self, ui: &mut Ui<'_>) {
         if !self.m_open || !ui.interactive() || ui.typing() {
             return;
         }
 
+        // focused button reads enter first
+        let free: bool = ui.focused().is_none();
         let input: &mut Input = ui.eventsMut();
-        let confirmed: bool = input.take(Shortcut::plain(Key::Enter));
+        let confirmed: bool = free && input.take(Shortcut::plain(Key::Enter));
         if confirmed || input.take(Shortcut::plain(Key::Escape)) {
             self.close(confirmed);
         }
@@ -75,9 +76,11 @@ impl Notice {
 
         ui.m_gui.m_moving |= !self.m_light.rest();
 
+        let id: Id = ui.makeId("notice");
         ui.layer(Layer::Modals, |ui| {
             if self.m_open {
                 ui.block(window);
+                ui.holdFocus(id, Hold::Form);
             }
 
             let scrim: Color =

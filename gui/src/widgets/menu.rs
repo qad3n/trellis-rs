@@ -3,7 +3,7 @@ use super::popup::{self, PopupState, Side};
 use super::{Item, Look};
 use crate::context::{Id, Ui};
 use crate::host::PointerButton;
-use crate::input::Button;
+use crate::input::{Button, Key, Shortcut};
 use crate::layout::{Align, Stack};
 use crate::motion::Part;
 use crate::paint::Painter;
@@ -134,8 +134,9 @@ impl<'f> Ui<'f> {
     fn submenu(&mut self, id: Id, parent: Id, text: &str, add: impl FnOnce(&mut Self)) -> Response<'_, 'f> {
         let theme: Theme = *self.theme();
         let rect: Rect = self.rowRect(text, "", true);
-        let state: ItemState = self.interact(id, rect, Sense::click());
-        if state.m_hovered && state.m_enabled {
+        let state: ItemState = self.interact(id, rect, Sense::click().focusable());
+        let keyed: bool = state.m_focused && self.eventsMut().take(Shortcut::plain(Key::Right));
+        if (state.m_hovered || state.m_clicked || keyed) && state.m_enabled {
             self.state::<PopupState>(parent).m_child = Some(id);
         }
 
@@ -152,7 +153,7 @@ impl<'f> Ui<'f> {
     fn action(&mut self, text: &str, shortcut: &str, checkable: bool) -> ItemState {
         let id: Id = self.makeId(("item", text, checkable));
         let rect: Rect = self.rowRect(text, shortcut, false);
-        let state: ItemState = self.interact(id, rect, Sense::click());
+        let state: ItemState = self.interact(id, rect, Sense::click().focusable());
         if let Some(parent) = popup::current(self).filter(|_| state.m_hovered) {
             self.state::<PopupState>(parent).m_child = None;
         }
@@ -269,4 +270,6 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, row: &Row) {
             &skin,
         );
     }
+
+    super::focusRing(ui, state);
 }

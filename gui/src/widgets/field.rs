@@ -1,7 +1,7 @@
 use super::Item;
 use crate::context::{Id, Ui};
 use crate::host::{Cursor, PointerButton};
-use crate::input::Button;
+use crate::input::{Button, Key, Shortcut};
 use crate::motion::Part;
 use crate::paint::{BoxMetrics, Painter};
 use crate::response::{ItemState, Sense};
@@ -26,6 +26,8 @@ pub(crate) struct FieldState {
     m_since: f64,
     // held the keyboard last frame
     m_live: bool,
+    // a double click took it all until the button lets go
+    m_whole: bool,
 }
 
 // what text a field takes and how many lines it shows
@@ -35,17 +37,22 @@ pub(crate) struct Spec {
     pub(crate) m_filter: CharFilter,
     pub(crate) m_style: TextStyle,
     m_secret: bool,
+    // enter and escape also reach the dialog or popup around it
+    m_shared: bool,
 }
 
 impl Spec {
     pub(crate) const fn line(filter: CharFilter) -> Self {
-        Self { m_lines: 1, m_filter: filter, m_style: TextStyle::Compact, m_secret: false }
+        Self { m_lines: 1, m_filter: filter, m_style: TextStyle::Compact, m_secret: false, m_shared: true }
     }
+
+    // a field that opens in place and keeps its keys
+    pub(crate) const fn inner(filter: CharFilter) -> Self { Self { m_shared: false, ..Self::line(filter) } }
 
     pub(crate) const fn secret() -> Self { Self { m_secret: true, ..Self::line(CharFilter::Any) } }
 
     pub(crate) const fn area(lines: usize) -> Self {
-        Self { m_lines: lines, m_filter: CharFilter::Any, m_style: TextStyle::Compact, m_secret: false }
+        Self { m_lines: lines, m_filter: CharFilter::Any, m_style: TextStyle::Compact, m_secret: false, m_shared: true }
     }
 
     fn multiline(&self) -> bool { self.m_lines > 1 }
@@ -164,7 +171,7 @@ pub(crate) fn height(ui: &mut Ui<'_>, spec: Spec) -> f32 {
 pub(crate) fn edit(ui: &mut Ui<'_>, id: Id, rect: Rect, text: &mut String, spec: Spec) -> (ItemState, EditResult) {
     let skin: Style = ui.theme().style;
     let theme: Theme = *ui.theme();
-    let mut state: ItemState = ui.interact(id, rect, Sense::drag().focusable());
+    let mut state: ItemState = ui.interact(id, rect, Sense::typing());
 
     ui.m_gui.m_texts.insert(id);
 
@@ -215,7 +222,14 @@ pub(crate) fn edit(ui: &mut Ui<'_>, id: Id, rect: Rect, text: &mut String, spec:
         }
     }
 
-    if let Some(pointer) = pointer {
+    field.m_whole = state.m_doubleClicked || (field.m_whole && state.m_pressed);
+    if state.m_doubleClicked {
+        field.m_edit.selectAll(text);
+
+        field.m_since = gui.m_time;
+    }
+
+    if let Some(pointer) = pointer.filter(|_| !field.m_whole) {
         let view: Cow<'_, str> = spec.view(text);
         let layout: Layout = shape.layout(&mut fonts, &view);
         let local: Vec2 = pointer - start + field.m_scroll;
@@ -227,22 +241,32 @@ pub(crate) fn edit(ui: &mut Ui<'_>, id: Id, rect: Rect, text: &mut String, spec:
         if primary.m_pressed {
             field.m_since = gui.m_time;
         }
-
-        if state.m_doubleClicked {
-            field.m_edit.selectAll(text);
-        }
     }
 
     if !state.m_focused {
         return (state, result);
     }
 
+    let shared: bool = spec.m_shared && gui.m_focus.trapped();
+    let (enter, escape): (Shortcut, Shortcut) = (Shortcut::plain(Key::Enter), Shortcut::plain(Key::Escape));
+    let entered: bool = shared && !spec.multiline() && gui.m_input.take(enter);
+    let escaped: bool = shared && gui.m_input.take(escape);
     let waiting: usize = gui.m_input.keys().len();
     result = field.m_edit.handleWith(text, &mut gui.m_input, &mut *ui.m_clipboard, &mut |text, index, motion| {
         shape.resolve(&mut fonts, text, index, motion)
     });
     if result.m_changed || gui.m_input.keys().len() != waiting {
         field.m_since = gui.m_time;
+    }
+
+    if entered {
+        gui.m_input.give(enter);
+
+        result.m_submitted = true;
+    }
+
+    if escaped {
+        gui.m_input.give(escape);
     }
 
     let cursor: usize = spec.viewIndex(text, field.m_edit.cursor());

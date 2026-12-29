@@ -1,5 +1,5 @@
 use super::Look;
-use crate::context::{Exit, Id, Ui};
+use crate::context::{Exit, Hold, Id, Ui};
 use crate::input::{Key, Shortcut};
 use crate::layout::{Align, Stack};
 use crate::motion::Part;
@@ -68,6 +68,7 @@ impl<'f> Ui<'f> {
         let mut answer: Answer = Answer::default();
         let content: Vec2 = self.layer(Layer::Modals, |ui| {
             ui.block(screen);
+            ui.holdFocus(id, Hold::Form);
             ui.surface(id, ui.exit(Part::Popups, Exit::Cut), |ui| {
                 ui.scrim(id, rect);
                 ui.sheetScope(Part::Popups, id, rect, None, |ui| {

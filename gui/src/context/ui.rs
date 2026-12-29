@@ -1,4 +1,4 @@
-use super::focus::step;
+use super::focus::Hold;
 use super::gui::{Carried, Tip};
 use super::{Exit, Gui, Id};
 use crate::error::GuiError;
@@ -288,6 +288,12 @@ impl<'f> Ui<'f> {
         result
     }
 
+    // keeps the keyboard on the surface being drawn while it is open
+    pub(crate) fn holdFocus(&mut self, id: Id, hold: Hold) {
+        let plane: Plane = self.m_gui.m_painter.plane();
+        self.m_gui.m_focus.trap(id, plane, hold);
+    }
+
     pub(crate) fn region(&mut self) -> &mut Region { self.m_regions.last_mut().unwrap_or(&mut self.m_root) }
 
     // sets how much of the main axis the next item takes
@@ -362,7 +368,11 @@ impl<'f> Ui<'f> {
         }
 
         if sense.m_focus {
-            self.m_gui.m_focus.register(id);
+            let plane: Plane = self.m_gui.m_painter.plane();
+            self.m_gui.m_focus.register(id, plane);
+            if self.m_gui.m_focus.takeReveal(id) {
+                self.m_gui.m_reveal = Some(rect);
+            }
         }
 
         let primary: Button = *self.m_gui.m_input.button(PointerButton::Primary);
@@ -388,7 +398,7 @@ impl<'f> Ui<'f> {
 
         state.m_focused = self.m_gui.m_focus.m_id == Some(id);
 
-        let keyed: bool = state.m_focused && sense.m_click && self.takeActivate();
+        let keyed: bool = state.m_focused && sense.m_click && !sense.m_typing && self.takeActivate();
         state.m_clicked |= keyed;
         state
     }
@@ -717,11 +727,17 @@ impl<'f> Ui<'f> {
             self.repaint();
         }
 
-        let forward: bool = self.m_gui.m_input.take(Shortcut::plain(Key::Tab));
-        let backward: bool = self.m_gui.m_input.take(Shortcut::new(Key::Tab, Modifiers::SHIFT));
+        if self.m_gui.m_focus.settle(&self.m_gui.m_texts) {
+            self.repaint();
+        }
+
+        let rows: bool = self.m_gui.m_focus.rows();
+        let input: &mut Input = &mut self.m_gui.m_input;
+        let forward: bool = input.take(Shortcut::plain(Key::Tab)) || rows && input.take(Shortcut::plain(Key::Down));
+        let backward: bool =
+            input.take(Shortcut::new(Key::Tab, Modifiers::SHIFT)) || rows && input.take(Shortcut::plain(Key::Up));
         if forward || backward {
-            let next: Option<Id> = step(&self.m_gui.m_focus.m_order, self.m_gui.m_focus.m_id, backward);
-            self.m_gui.m_focus.set(next, true);
+            self.m_gui.m_focus.advance(backward);
 
             self.repaint();
         }

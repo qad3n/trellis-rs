@@ -1,4 +1,4 @@
-use super::field::{Field, FieldState, Spec};
+use super::field::{self, Field, FieldState, Spec};
 use super::number::Number;
 use super::unit::{Gauge, Unit};
 use super::{Item, Look, slider};
@@ -169,10 +169,10 @@ impl<'f> Ui<'f> {
 
         self.enabled(host.m_enabled);
 
-        let spec: Spec = Spec::line(CharFilter::Any);
+        let spec: Spec = Spec::inner(CharFilter::Any);
         let rect: Rect = Rect::new(name.right(), whole.y, whole.w - skin.rows.label, whole.h);
         let mut text: String = std::mem::take(&mut self.state::<Typing>(id).m_text);
-        let (state, result): (ItemState, EditResult) = self.typed(id.with("edit"), rect, &mut text, spec);
+        let (state, result): (ItemState, EditResult) = field::edit(self, id.with("edit"), rect, &mut text, spec);
         let current: f64 = value.toF64();
         let commit: bool = result.m_submitted || (!state.m_focused && !result.m_cancelled);
         let next: f64 = if commit {

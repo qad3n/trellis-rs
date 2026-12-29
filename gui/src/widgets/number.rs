@@ -216,7 +216,7 @@ pub(crate) fn editValue(ui: &mut Ui<'_>, id: Id, rect: Rect, value: &mut f64, bo
     } else {
         CharFilter::Integer
     };
-    let spec: Spec = Spec::line(filter);
+    let spec: Spec = Spec::inner(filter);
     let mut text: String = std::mem::take(&mut ui.state::<Scrub>(id).m_text);
     let (mut state, result): (ItemState, EditResult) = field::edit(ui, field, rect, &mut text, spec);
     let look: Look = Look::Field(Field::new(&text, "", spec));

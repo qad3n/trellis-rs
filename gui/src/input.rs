@@ -316,6 +316,11 @@ impl Input {
         true
     }
 
+    // puts a press back for whoever reads next
+    pub(crate) fn give(&mut self, shortcut: Shortcut) {
+        self.m_keys.push(KeyPress { m_key: shortcut.m_key, m_mods: shortcut.m_mods, m_repeat: false });
+    }
+
     pub fn retainKeys(&mut self, keep: impl FnMut(&KeyPress) -> bool) { self.m_keys.retain(keep); }
 
     pub fn takeText(&mut self) -> String { std::mem::take(&mut self.m_text) }

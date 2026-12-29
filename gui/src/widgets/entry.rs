@@ -1,7 +1,6 @@
 use super::Look;
 use super::field::{self, Field, Spec};
 use crate::context::{Id, Ui};
-use crate::input::{Key, Shortcut};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::{CharFilter, EditResult, mask};
 use crate::theme::Style;
@@ -63,7 +62,7 @@ impl<'f> Ui<'f> {
         } else {
             Spec::secret()
         };
-        let (state, _): (ItemState, EditResult) = self.typed(row.m_id.with("text"), field, text, spec);
+        let (state, _): (ItemState, EditResult) = field::edit(self, row.m_id.with("text"), field, text, spec);
         self.addRow(row, state, Look::Field(Field::new(text, "", spec)), label);
 
         // a recorded tree never holds the shown text
@@ -110,15 +109,6 @@ impl<'f> Ui<'f> {
         clicked
     }
 
-    // one line of text at a rect, enter is read before the field can take it as a click
-    pub(crate) fn typed(&mut self, id: Id, rect: Rect, text: &mut String, spec: Spec) -> (ItemState, EditResult) {
-        let entered: bool = self.focused() == Some(id) && self.eventsMut().take(Shortcut::plain(Key::Enter));
-        let (mut state, mut result): (ItemState, EditResult) = field::edit(self, id, rect, text, spec);
-        state.m_submitted |= entered && state.m_focused;
-        result.m_submitted = state.m_submitted;
-        (state, result)
-    }
-
     // the label and the field of an open row
     fn entryAt(&mut self, row: &ItemState, rect: Rect, label: &str, text: &mut String) -> ItemState {
         let skin: Style = self.theme().style;
@@ -128,7 +118,7 @@ impl<'f> Ui<'f> {
 
         let spec: Spec = Spec::line(CharFilter::Any);
         let id: Id = row.m_id.with("text");
-        let (state, _): (ItemState, EditResult) = self.typed(id, rect, text, spec);
+        let (state, _): (ItemState, EditResult) = field::edit(self, id, rect, text, spec);
         self.addRow(*row, state, Look::Field(Field::new(text, "", spec)), label);
         state
     }

@@ -11,14 +11,19 @@ pub struct Sense {
     pub m_click: bool,
     pub m_drag: bool,
     pub m_focus: bool,
+    // enter and space stay with the widget
+    pub m_typing: bool,
 }
 
 impl Sense {
-    pub const fn hover() -> Self { Self { m_click: false, m_drag: false, m_focus: false } }
+    pub const fn hover() -> Self { Self { m_click: false, m_drag: false, m_focus: false, m_typing: false } }
 
-    pub const fn click() -> Self { Self { m_click: true, m_drag: false, m_focus: false } }
+    pub const fn click() -> Self { Self { m_click: true, m_drag: false, m_focus: false, m_typing: false } }
 
-    pub const fn drag() -> Self { Self { m_click: true, m_drag: true, m_focus: false } }
+    pub const fn drag() -> Self { Self { m_click: true, m_drag: true, m_focus: false, m_typing: false } }
+
+    // a focusable field that reads its own keys
+    pub const fn typing() -> Self { Self { m_click: true, m_drag: true, m_focus: true, m_typing: true } }
 
     // takes keyboard focus on press and on tab
     pub const fn focusable(mut self) -> Self {

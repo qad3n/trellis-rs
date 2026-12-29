@@ -476,9 +476,13 @@ impl Ui<'_> {
         self.flushItem();
 
         let previous: Layer = self.m_gui.m_painter.setLayer(layer);
+        // items above the page never scroll it
+        let reveal: Option<Rect> = self.m_gui.m_reveal.take();
         let result: R = add(self);
 
         self.flushItem();
+
+        self.m_gui.m_reveal = reveal;
 
         self.m_gui.m_painter.setLayer(previous);
         result

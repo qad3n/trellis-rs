@@ -220,7 +220,7 @@ impl<'f> Ui<'f> {
 
         let rect: Rect = self.place(Vec2::new(width, skin.multi.height));
         let id: Id = self.makeId(("entry", index));
-        self.interact(id, rect, Sense::click())
+        self.interact(id, rect, Sense::click().focusable())
     }
 
     fn placeFit(&mut self, options: &[&str]) -> Rect {
@@ -282,6 +282,8 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, entry: &Entry) {
     ui.caption(Rect::new(left, rect.y, right - left, rect.h), &entry.m_text, style, Align::Start, ink);
 
     ui.painter().setAlpha(previous);
+
+    super::focusRing(ui, state);
 }
 
 #[cfg(test)]
