@@ -147,11 +147,6 @@ namespace Trellis
 
 			if (hoverT > DropdownLayout.kHoverEpsilon)
 				Theme.drawChrome(itemRect, Theme.kItemChrome, hoverT, false);
-
-			if (!selected)
-				return;
-
-			Gui.drawStroke(Gui.leftEdge(itemRect, ThemeConstants.Chrome.kAccentLine), Theme.accentBar);
 		}
 
 		internal static int drawDropdown(ref float y, float w, string label, string[] options, int selectedIndex, float reserveRight = 0f, string tooltip = null)

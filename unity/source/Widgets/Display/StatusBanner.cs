@@ -9,7 +9,6 @@ namespace Trellis
 			internal const float kPadX = 10f;
 			internal const float kPadY = 7f;
 			internal const float kTitleGap = 3f;
-			internal const float kTextInset = ThemeConstants.Chrome.kStatusStripe + BannerLayout.kPadX;
 			internal const int kFadeSalt = 0x0BA9;
 		}
 
@@ -27,7 +26,7 @@ namespace Trellis
 
 			GUIStyle detailStyle = UiText.wrapStyle(Theme.valueLabel);
 
-			float textW = FastMath.max(0f, width - BannerLayout.kTextInset - BannerLayout.kPadX);
+			float textW = FastMath.max(0f, width - BannerLayout.kPadX * 2f);
 
 			string titleText = Widgets.bannerTitle(title, accent);
 
@@ -39,7 +38,7 @@ namespace Trellis
 			height = BannerLayout.kPadY * 2f + titleH + gap + detailH;
 			Widgets.rowAccent(RectMath.create(x, y, width, height), accent);
 
-			float textX = x + BannerLayout.kTextInset;
+			float textX = x + BannerLayout.kPadX;
 			Gui.label(RectMath.create(textX, y + BannerLayout.kPadY, textW, titleH), titleText, titleStyle);
 
 			if (detailH > 0f)

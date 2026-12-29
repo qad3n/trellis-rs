@@ -90,7 +90,7 @@ namespace Trellis
 
 			float rowH = RectMath.h(rowRect);
 			if (index == Widgets.m_selectSelected)
-				Widgets.drawHighlight(rowRect, ThemeConstants.Chrome.kAccentLine);
+				Widgets.drawHighlight(rowRect);
 
 			Rect switchRect = RectMath.create(x + SelectLayout.kPadX, top + (rowH - Widgets.kToggleSize) * 0.5f, Widgets.kToggleSize, Widgets.kToggleSize);
 			MenuAnimation.drawCheckbox(switchRect, item.m_enabled, RectMath.contains(switchRect, Widgets.listMouse), item.m_animId);

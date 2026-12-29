@@ -124,10 +124,7 @@ namespace Trellis
 				return;
 
 			if (selected)
-			{
 				Gui.drawSnapped(rowRect, Theme.accentFaint);
-				Gui.drawStroke(Gui.leftEdge(rowRect, ThemeConstants.Chrome.kAccentLine), Theme.accentBar);
-			}
 
 			if (hoverT <= ListLayout.kHoverEpsilon)
 				return;

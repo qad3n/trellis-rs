@@ -57,7 +57,7 @@ namespace Trellis
 		internal static string password(Rect rect, string text, GUIStyle style, string controlName, char maskChar) => Widgets.fixedPassword(rect, text, style, controlName, maskChar);
 
 		internal static void box(Rect rect, Color fill, Color border) => Widgets.drawBox(rect, fill, border);
-		internal static void highlight(Rect rowRect, float accentWidth = 0f) => Widgets.drawHighlight(rowRect, accentWidth);
+		internal static void highlight(Rect rowRect) => Widgets.drawHighlight(rowRect);
 		internal static void rowAccent(Rect rowRect, Color accentColor) => Widgets.rowAccent(rowRect, accentColor);
 		internal static void rowAccent(Rect rowRect, Color accentColor, float tintAlpha) => Widgets.rowAccent(rowRect, accentColor, tintAlpha);
 		internal static void itemBg(Rect itemRect, int hoverKey, bool hovered, bool selected) => Widgets.drawItem(itemRect, hoverKey, hovered, selected);

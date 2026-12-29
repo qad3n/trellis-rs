@@ -20,7 +20,6 @@
 			internal const float kHoverLift = 0.3f;
 			internal const float kChipBorder = 0.55f;
 			internal const float kAccentLine = 2f;
-			internal const float kStatusStripe = 3f;
 			internal const float kShadowLine = 1f;
 		}
 

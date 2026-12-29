@@ -1778,7 +1778,7 @@ namespace Trellis
 			radius = FastMath.max(0f, box.m_radius - inset);
 		}
 
-		private static void drawFrame(Rect rect, Color color, float borderWidth, float radius) => Theme.drawShape(rect, color, VectorMath.v4(borderWidth, borderWidth, borderWidth, borderWidth), Theme.uniformRadii(radius));
+		internal static void drawFrame(Rect rect, Color color, float borderWidth, float radius) => Theme.drawShape(rect, color, VectorMath.v4(borderWidth, borderWidth, borderWidth, borderWidth), Theme.uniformRadii(radius));
 		// DrawTexture colour overload never read GUI.color
 		private static void drawShape(Rect rect, Color color, Vector4 borderWidths, Vector4 radii) => Gui.drawRounded(rect, ColorMath.modulate(color, Gui.color), borderWidths, radii);
 		private static Vector4 uniformRadii(float radius) => VectorMath.v4(radius, radius, radius, radius);

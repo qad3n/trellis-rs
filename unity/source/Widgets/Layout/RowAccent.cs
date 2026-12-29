@@ -6,7 +6,6 @@ namespace Trellis
 	{
 		private static class AccentLayout
 		{
-			internal const float kStripeInset = 2f;
 			internal const float kTintAlpha = ThemeConstants.kAlphaSubtle;
 		}
 
@@ -16,18 +15,9 @@ namespace Trellis
 		{
 			Gui.fillRect(rowRect, ColorMath.withAlpha(accentColor, tintAlpha));
 
-			Rect stripeSpan = RectMath.create(RectMath.x(rowRect), RectMath.y(rowRect) + AccentLayout.kStripeInset, RectMath.w(rowRect), RectMath.h(rowRect) - AccentLayout.kStripeInset * 2f);
-			Gui.drawStroke(Gui.leftEdge(stripeSpan, ThemeConstants.Chrome.kStatusStripe), accentColor);
+			Theme.drawFrame(rowRect, ColorMath.withAlpha(accentColor, ThemeConstants.kAlphaEdge), Theme.borderWidth, 0f);
 		}
 
-		internal static void drawHighlight(Rect rowRect, float accentWidth = 0f)
-		{
-			Gui.fillRect(rowRect, Theme.kSelectionTint);
-
-			if (!(accentWidth > 0f))
-				return;
-
-			Gui.drawStroke(Gui.leftEdge(rowRect, accentWidth), Theme.accentBar);
-		}
+		internal static void drawHighlight(Rect rowRect) => Gui.fillRect(rowRect, Theme.kSelectionTint);
 	}
 }
