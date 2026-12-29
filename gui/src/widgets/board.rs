@@ -2,7 +2,6 @@
 // button pans, fits and jumps glide to their place and a pan follows the hand
 use crate::context::{Id, Ui};
 use crate::host::PointerButton;
-use crate::input::Button;
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
 use crate::widgets::Look;
@@ -16,6 +15,8 @@ mod limits {
     pub const MAX_ZOOM: f32 = 8.0;
     pub const HALF: f32 = 0.5;
 }
+
+const PANS: [PointerButton; 2] = [PointerButton::Secondary, PointerButton::Middle];
 
 // where the view of a board stands, kept by the page that owns the board
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -33,6 +34,8 @@ pub struct Board {
     // the view still frames the last fit, so a canvas that changes size fits again
     m_fitted: bool,
     m_size: Vec2,
+    // a pan button went down over the canvas
+    m_held: bool,
 }
 
 impl Default for Board {
@@ -71,6 +74,7 @@ impl Board {
             m_known: false,
             m_fitted: false,
             m_size: Vec2::ZERO,
+            m_held: false,
         }
     }
 
@@ -128,7 +132,7 @@ impl<'f> Ui<'f> {
     ) -> Response<'_, 'f> {
         let id: Id = self.makeId("board");
         let rect: Rect = self.place(desired);
-        let state: ItemState = self.interact(id, rect, Sense::drag().focusable());
+        let state: ItemState = self.interact(id, rect, Sense::drag());
         let resized: bool = board.m_fitted && board.m_size != rect.size();
         if !board.m_known || resized {
             board.m_fit = board.m_fit.or(Some(extent));
@@ -154,12 +158,14 @@ impl<'f> Ui<'f> {
     // follows the hand
     fn pan(&mut self, board: &mut Board, state: &ItemState, rect: Rect) -> bool {
         let pointer: Option<Vec2> = self.m_gui.m_input.pointer();
-        let over: bool = pointer.is_some_and(|at| rect.contains(at));
-        let dragging = |button: PointerButton| -> bool {
-            let held: &Button = self.m_gui.m_input.button(button);
-            held.m_dragging && held.m_origin.is_some_and(|origin| rect.contains(origin))
-        };
-        let panning: bool = dragging(PointerButton::Secondary) || dragging(PointerButton::Middle);
+        let over: bool = pointer.is_some_and(|at| self.reaches(rect, at));
+        let pressed = |button: PointerButton| self.m_gui.m_input.button(button).m_pressed;
+        let down = |button: PointerButton| self.m_gui.m_input.button(button).m_down;
+        let (began, stays): (bool, bool) = (PANS.into_iter().any(pressed), PANS.into_iter().any(down));
+        board.m_held = stays && (board.m_held || (began && over));
+
+        let dragging = |button: PointerButton| self.m_gui.m_input.button(button).m_dragging;
+        let panning: bool = board.m_held && PANS.into_iter().any(dragging);
         if panning {
             board.m_origin -= self.m_gui.m_input.delta() / board.m_zoom;
             board.m_fitted = false;

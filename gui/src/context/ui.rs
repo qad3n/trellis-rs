@@ -333,7 +333,7 @@ impl<'f> Ui<'f> {
     pub fn canvas(&mut self, desired: Vec2, draw: impl FnOnce(&mut Painter, &ItemState)) -> Response<'_, 'f> {
         let id: Id = self.makeId("canvas");
         let rect: Rect = self.place(desired);
-        let state: ItemState = self.interact(id, rect, Sense::drag().focusable());
+        let state: ItemState = self.interact(id, rect, Sense::drag());
         let painter: &mut Painter = &mut self.m_gui.m_painter;
         painter.pushClip(rect);
 
@@ -628,6 +628,13 @@ impl<'f> Ui<'f> {
     pub(crate) fn carry(&mut self, id: Id, value: Rc<dyn Any>, label: &str) {
         let dragging: bool = self.m_gui.m_input.button(PointerButton::Primary).m_dragging;
         if self.m_gui.m_active != Some(id) || !dragging {
+            return;
+        }
+
+        // escape lets go of the item, not only of the value
+        if self.m_gui.m_input.take(Shortcut::plain(Key::Escape)) {
+            self.m_gui.m_active = None;
+            self.m_gui.m_carried = None;
             return;
         }
 
