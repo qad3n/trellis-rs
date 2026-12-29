@@ -31,6 +31,7 @@ namespace Trellis
 		internal static int drawSelect(ref float y, float w, ref ScrollState scroll, int count, int selected, Func<int, SelectItem> items, string[] chips, bool compact, out int toggled)
 		{
 			toggled = -1;
+
 			if (count == 0)
 				return -1;
 
@@ -42,6 +43,7 @@ namespace Trellis
 			int clicked = Widgets.drawPane(ref y, w, Widgets.paneMax(compact), ref scroll, count, compact ? Widgets.kCompactHeight : Widgets.kSelectHeight, Widgets.kSelectDraw, out int hovered);
 
 			Widgets.m_selectItems = null;
+
 			if (clicked < 0 || clicked >= count)
 				return -1;
 
@@ -104,10 +106,10 @@ namespace Trellis
 
 			float titleTop = Widgets.m_selectCompact ? top + (rowH - SelectLayout.kTitleH) * 0.5f : top + SelectLayout.kTopPad;
 
-			float chipsLeft = Widgets.m_selectChips == null ? rightX + SelectLayout.kChipGap : Widgets.rowChips(rightX, titleTop, Widgets.m_selectChips, item.m_chipMask, textX + SelectLayout.kTitleMin);
-			UiText.fittedLabel(RectMath.create(textX, titleTop, chipsLeft - SelectLayout.kChipGap - textX, SelectLayout.kTitleH), item.m_title, Theme.label, TextAnchor.MiddleLeft);
+			float textRight = Widgets.m_selectChips == null ? rightX : Widgets.rowChips(rightX, Badges.rowY(rowRect), Widgets.m_selectChips, item.m_chipMask, textX + SelectLayout.kTitleMin);
+			UiText.fittedLabel(RectMath.create(textX, titleTop, textRight - textX, SelectLayout.kTitleH), item.m_title, Theme.label, TextAnchor.MiddleLeft);
 			if (!Widgets.m_selectCompact)
-				UiText.fittedLabel(RectMath.create(textX, top + SelectLayout.kTopPad + SelectLayout.kTitleH, rightX - textX, SelectLayout.kDetailH), item.m_detail, Theme.valueLabel, TextAnchor.MiddleLeft);
+				UiText.fittedLabel(RectMath.create(textX, top + SelectLayout.kTopPad + SelectLayout.kTitleH, textRight - textX, SelectLayout.kDetailH), item.m_detail, Theme.valueLabel, TextAnchor.MiddleLeft);
 
 			Gui.color = prevColor;
 		}
@@ -124,7 +126,7 @@ namespace Trellis
 
 				x = Badges.draw(x, chipY, chips[i], Theme.m_accent, true);
 			}
-			return x;
+			return x < rightX ? x - SelectLayout.kChipGap : rightX;
 		}
 	}
 }
