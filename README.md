@@ -1,6 +1,6 @@
 # Trellis
 
-Immediate mode GUI framework for Rust desktop apps, drawn with wgpu. It has widgets, docking, menus, motion and themes in TOML. It started as a port of my C# [Trellis](https://github.com/qad3n/trellis-ui) menu framework.
+Immediate mode GUI framework for Rust desktop apps, drawn with wgpu. It has widgets, docking, menus, motion and themes in TOML. It started as a port of my C# Trellis menu framework, which now lives in [`unity/`](unity/README.md) for Unity IL2CPP mods.
 
 Runs on Linux (Wayland and X11). It builds for Windows but has not been tested there.
 
@@ -105,8 +105,8 @@ cargo test --workspace
 cargo clippy --workspace --all-targets
 ```
 
-`core` holds math and motion, `render` the wgpu drawing, `gui` everything else, and `trellis` re-exports all three. The tests compare the math against numbers printed by the C# code, stored in `golden/trellis.txt`.
+`core` holds math and motion, `render` the wgpu drawing, `gui` everything else, and `trellis` re-exports all three. `unity` is the C# version and cargo ignores it. The tests compare the math against numbers printed by the C# code, stored in `golden/trellis.txt`.
 
 ## License
 
-MIT or Apache-2.0. The fonts in `gui/fonts` keep their own licenses.
+MIT or Apache-2.0, except `unity/` which is LGPL-3.0. The fonts in `gui/fonts` keep their own licenses.

@@ -6,12 +6,12 @@ IMGUI menu framework for Unity IL2CPP mods on BepInEx 6. It draws a themed windo
 
 ## Setup
 
-Add the source to your plugin's `.csproj`:
+Add this repo as a submodule named `trellis` beside your plugin, then add the source to your plugin's `.csproj`:
 
 ```xml
 <ItemGroup>
   <Using Include="Trellis" />
-  <Compile Include="../trellis/source/**/*.cs" Link="trellis/%(RecursiveDir)%(Filename)%(Extension)" />
+  <Compile Include="../trellis/unity/source/**/*.cs" Link="trellis/%(RecursiveDir)%(Filename)%(Extension)" />
 </ItemGroup>
 ```
 
