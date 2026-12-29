@@ -1,10 +1,12 @@
 # Trellis
 
-IMGUI menu framework for Unity IL2CPP games modded with BepInEx 6 and Il2CppInterop. Themed window with tabs, widgets, popups, notifications and overlays.
+IMGUI menu framework for Unity IL2CPP mods on BepInEx 6. It draws a themed window with tabs, widgets, popups and notifications.
+
+`sample/` is a complete plugin to copy from.
 
 ## Setup
 
-Compile the source into your plugin:
+Add the source to your plugin's `.csproj`:
 
 ```xml
 <ItemGroup>
@@ -70,7 +72,7 @@ static void drawGeneral()
 
 Widgets take a field by `ref` and return true when it changes.
 
-## Showing rows conditionally
+Rows that only show sometimes slide in and out:
 
 ```csharp
 using (Ui.Reveal open = Ui.reveal(m_enabled))
@@ -80,11 +82,13 @@ using (Ui.Reveal open = Ui.reveal(m_enabled))
 }
 ```
 
-## Popups and notifications
+Popups and notifications:
 
 ```csharp
 MenuHost.showConfirm("Reset everything?", reset);
 Notifications.push(level: 0, tag: "INFO", message: "Saved");
 ```
 
-See `sample/` for a complete plugin.
+## License
+
+LGPL-3.0, see [COPYING.LESSER](COPYING.LESSER).
