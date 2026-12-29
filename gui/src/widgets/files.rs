@@ -1,4 +1,5 @@
 use super::Look;
+use super::button::buttonWidth;
 use super::list::{Decor, FileTag, List};
 use super::paths::{checkName, crumbs, matches, withExtension};
 use crate::context::{Id, Ui};
@@ -16,6 +17,10 @@ pub enum PickMode {
     Save,
     Folder,
 }
+
+const NEW_FOLDER: &str = "New folder";
+// stands for folders without room
+const HIDDEN: &str = "...";
 
 // most of a narrow window the places take
 const PLACES: f32 = 0.25;
@@ -74,6 +79,8 @@ pub struct FilePicker {
     m_folder: Option<String>,
     // new folder field waits for the keyboard
     m_naming: bool,
+    // name to save waits for the keyboard
+    m_fresh: bool,
     // an existing file the user was asked about
     m_taken: Option<PathBuf>,
     m_chosen: Option<PathBuf>,
@@ -97,6 +104,7 @@ impl FilePicker {
             m_list: List::new(),
             m_folder: None,
             m_naming: false,
+            m_fresh: mode == PickMode::Save,
             m_taken: None,
             m_chosen: None,
             m_cancelled: false,
@@ -322,16 +330,46 @@ impl<'f> Ui<'f> {
         }
     }
 
+    // last folders of the path that fit one line, the first stands for all before it
+    fn pathTrail(&mut self, dir: &Path) -> Vec<(String, PathBuf)> {
+        let gap: f32 = self.theme().spacing.md;
+        let mut trail: Vec<(String, PathBuf)> = crumbs(dir);
+        let widths: Vec<f32> = trail.iter().map(|(label, _)| buttonWidth(self, label, false) + gap).collect();
+        let room: f32 = self.available().w - buttonWidth(self, NEW_FOLDER, false) - gap;
+        if widths.iter().sum::<f32>() <= room {
+            return trail;
+        }
+
+        let room: f32 = room - buttonWidth(self, HIDDEN, false) - gap;
+        let mut taken: f32 = 0.0;
+        let fits: usize = widths
+            .iter()
+            .rev()
+            .take_while(|width| {
+                taken += **width;
+                taken <= room
+            })
+            .count()
+            .max(1);
+        let hidden: usize = trail.len() - fits;
+        trail.drain(..hidden.saturating_sub(1));
+        if let Some(first) = trail.first_mut().filter(|_| hidden > 0) {
+            first.0 = HIDDEN.to_string();
+        }
+        trail
+    }
+
     // the breadcrumb, list, name field and buttons, true once a path was confirmed
     fn browse(&mut self, picker: &mut FilePicker) -> bool {
+        let trail: Vec<(String, PathBuf)> = self.pathTrail(&picker.m_dir);
         self.row(|ui| {
-            for (label, path) in crumbs(&picker.m_dir) {
-                if ui.button(&label).tip("Open this folder").clicked() {
-                    picker.setDir(&path);
+            for (index, (label, path)) in trail.iter().enumerate() {
+                if ui.id(index, |ui| ui.button(label).tip(&path.display().to_string()).clicked()) {
+                    picker.setDir(path);
                 }
             }
             ui.spacer();
-            if ui.button("New folder").tip("Make a folder here").clicked() {
+            if ui.button(NEW_FOLDER).tip("Make a folder here").clicked() {
                 picker.m_folder = Some(String::new());
                 picker.m_naming = true;
             }
@@ -412,11 +450,14 @@ impl<'f> Ui<'f> {
         }
 
         self.field("Name", |ui| {
-            let submitted: bool = ui
-                .input(&mut picker.m_name, words(picker.m_mode).m_hint)
-                .tip("The name to use, enter confirms")
-                .submitted();
+            let field: Response<'_, '_> =
+                ui.input(&mut picker.m_name, words(picker.m_mode).m_hint).tip("The name to use, enter confirms");
+            let (field, submitted): (Id, bool) = (field.id(), field.submitted());
             confirmed |= submitted;
+
+            if std::mem::take(&mut picker.m_fresh) {
+                ui.setFocus(Some(field));
+            }
         });
 
         if let Some(error) = &picker.m_error {

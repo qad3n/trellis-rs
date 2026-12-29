@@ -34,7 +34,7 @@ struct Before(f64);
 
 // the track part of a slider rect once the value text took its room on the right
 fn track(theme: &Theme, rect: Rect, width: f32) -> Rect {
-    if theme.style.slider.value == ValuePlace::End {
+    if theme.style.slider.place == ValuePlace::End {
         return rect;
     }
 
@@ -64,7 +64,7 @@ impl<'f> Ui<'f> {
         let widest: f32 = [bounds.m_min, bounds.m_max]
             .map(|end| self.fonts().measure(Face::Sans, theme.fonts.compact, &bounds.format(end)).x)
             .into_iter()
-            .fold(0.0, f32::max);
+            .fold(theme.style.slider.value, f32::max);
         let size: Vec2 = Vec2::new(theme.sizes.field + widest + theme.spacing.sm, theme.sizes.entry);
         let rect: Rect = self.place(size);
         let mut current: f64 = value.toF64();
@@ -204,7 +204,7 @@ fn paintFilled(ui: &mut Ui<'_>, state: &ItemState, bar: Rect, [ratio, hover]: [f
 fn paintValue(ui: &mut Ui<'_>, at: Vec2, text: &str) {
     let theme: Theme = *ui.theme();
     let look: SliderStyle = theme.style.slider;
-    if look.value == ValuePlace::Beside {
+    if look.place == ValuePlace::Beside {
         return;
     }
 
@@ -221,7 +221,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, slide: &Slide) {
     let bar: Rect = track(&theme, rect, slide.m_width);
     paintTrack(ui, state, bar, slide.m_ratio, &slide.m_text);
 
-    if theme.style.slider.value == ValuePlace::End {
+    if theme.style.slider.place == ValuePlace::End {
         return;
     }
 

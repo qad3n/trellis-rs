@@ -51,4 +51,6 @@ pub(crate) fn paintInk(ui: &mut Ui<'_>, item: &Item, color: Color, chosen: bool)
     super::frame(painter, &theme, state.m_rect, body.m_fill, edge);
 
     painter.rect(inner, color);
+
+    super::outerRing(ui, state);
 }

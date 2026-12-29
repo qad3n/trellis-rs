@@ -70,7 +70,7 @@ impl Ui<'_> {
         self.backing(screen, 0.0);
 
         let painter: &mut Painter = self.painter();
-        super::titleBand(painter, &theme, band, theme.glow());
+        super::titleBand(painter, &theme, band, 0.0, theme.glow());
 
         if striped {
             painter.rect(Rect::new(room.x, room.y, room.w, skin.shell.stripe), theme.palette.get(Slot::Accent));

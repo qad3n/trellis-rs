@@ -42,8 +42,17 @@ pub(crate) fn least(screen: Vec2, skin: &Style) -> Vec2 { Vec2::new(skin.menu.wi
 pub(crate) fn clamped(rect: Rect, screen: Vec2, skin: &Style) -> Rect {
     let size: Vec2 = rect.size().max(least(screen, skin)).min(screen);
     let rim: f32 = skin.menu.grip + skin.menu.reach;
-    let x: f32 = rect.x.min(screen.x - rim).max(rim - size.x);
-    let y: f32 = rect.y.min(screen.y - skin.menu.band.max(skin.menu.handle)).max(0.0);
+    // a menu as large as the screen fills it
+    let x: f32 = if size.x >= screen.x {
+        0.0
+    } else {
+        rect.x.min(screen.x - rim).max(rim - size.x)
+    };
+    let y: f32 = if size.y >= screen.y {
+        0.0
+    } else {
+        rect.y.min(screen.y - skin.menu.band.max(skin.menu.handle)).max(0.0)
+    };
     Rect::new(x, y, size.x, size.y)
 }
 
@@ -81,7 +90,7 @@ mod tests {
     #[test]
     fn aSmallScreenShrinksTheWindow() {
         let small: Vec2 = Vec2::new(640.0, 480.0);
-        assert_eq!(clamped(RECT, small, &Style::default()).size(), small);
+        assert_eq!(clamped(RECT, small, &Style::default()), Rect::fromPosSize(Vec2::ZERO, small));
         assert_eq!(clamped(Rect::new(0.0, 0.0, 10.0, 10.0), SCREEN, &Style::default()).size(), Vec2::new(850.0, 750.0));
     }
 

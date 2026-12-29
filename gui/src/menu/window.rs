@@ -26,11 +26,15 @@ enum Grab {
 #[derive(Clone, Debug)]
 pub(crate) struct Frame {
     pub(crate) m_rect: Rect,
+    // place and size chosen by hand, back once the screen has room
+    m_asked: Rect,
     m_grab: Option<Grab>,
     m_edges: Edges,
     m_glow: Motion,
     m_tint: Motion,
-    m_scale: f32,
+    m_zoom: f32,
+    // screen changed the size
+    m_refit: bool,
     // resize ended this frame
     pub(crate) m_settle: bool,
 }
@@ -39,13 +43,20 @@ impl Frame {
     pub(crate) fn new() -> Self {
         Self {
             m_rect: Rect::default(),
+            m_asked: Rect::default(),
             m_grab: None,
             m_edges: Edges::default(),
             m_glow: Motion::default(),
             m_tint: Motion::default(),
-            m_scale: 0.0,
+            m_zoom: 0.0,
+            m_refit: false,
             m_settle: false,
         }
+    }
+
+    pub(crate) fn ask(&mut self, rect: Rect) {
+        self.m_asked = rect;
+        self.m_rect = rect;
     }
 
     pub(crate) fn resizing(&self) -> bool { matches!(self.m_grab, Some(Grab::Resize { .. })) }
@@ -59,16 +70,22 @@ impl Frame {
     pub(crate) fn fit(&mut self, ui: &mut Ui<'_>) {
         let skin: Style = ui.theme().style;
         let (screen, scale): (Vec2, f32) = (ui.screen().size(), ui.painter().scale());
-        if self.m_rect == Rect::default() {
+        if self.m_asked == Rect::default() {
             let menu: MenuStyle = skin.menu;
-            self.m_rect = Rect::new(menu.start, menu.start, menu.width, menu.height);
+            self.m_asked = Rect::new(menu.start, menu.start, menu.width, menu.height);
         }
 
-        if self.m_scale > 0.0 && self.m_scale != scale {
-            self.m_rect = rescaled(self.m_rect, self.m_scale / scale, screen, &skin);
+        // a monitor's scale leaves the logical screen as it was
+        let zoom: f32 = ui.m_gui.zoom();
+        if self.m_zoom > 0.0 && self.m_zoom != zoom {
+            self.m_asked = rescaled(self.m_asked, self.m_zoom / zoom, screen, &skin);
         }
-        self.m_scale = scale;
-        self.m_rect = snapped(clamped(self.m_rect, screen, &skin), screen, scale, &skin);
+        self.m_zoom = zoom;
+
+        let before: Vec2 = self.m_rect.size();
+
+        self.m_rect = snapped(clamped(self.m_asked, screen, &skin), screen, scale, &skin);
+        self.m_refit |= self.m_rect.size() != before && self.m_grab.is_none();
     }
 
     pub(crate) fn drag(&mut self, ui: &mut Ui<'_>, id: Id) {
@@ -92,7 +109,7 @@ impl Frame {
         }
 
         if let (Some(grab), Some(point)) = (self.m_grab, ui.events().pointer()) {
-            self.m_rect = match grab {
+            self.m_asked = match grab {
                 Grab::Move(at) => Rect::fromPosSize(point - at, self.m_rect.size()),
                 Grab::Resize { edges, from, start } => {
                     edges.resize(start, point - from, least(ui.screen().size(), &skin))
@@ -101,7 +118,7 @@ impl Frame {
             self.fit(ui);
         }
 
-        self.m_settle = resized && !self.resizing();
+        self.m_settle = (resized && !self.resizing()) || std::mem::take(&mut self.m_refit);
 
         let shown: Edges = match self.m_grab {
             Some(Grab::Resize { edges, .. }) => edges,
@@ -122,7 +139,9 @@ impl Frame {
 
     fn hold(&mut self, ui: &Ui<'_>, state: &ItemState, edges: Edges) {
         if !state.m_pressed {
-            self.m_grab = None;
+            if self.m_grab.take().is_some() {
+                self.m_asked = self.m_rect;
+            }
             return;
         }
 
@@ -162,7 +181,7 @@ impl Frame {
         let band: Rect = self.band(ui);
         if band.h > 0.0 {
             let painter: &mut Painter = ui.painter();
-            titleBand(painter, &theme, band, theme.glow());
+            titleBand(painter, &theme, band, (radius - band.x + self.m_rect.x).max(0.0), theme.glow());
 
             let tinted: Rect = Rect::new(band.x, band.y, band.w, band.h - theme.sizes.bar);
             painter.rect(tinted, theme.whisper().faded(self.m_tint.light(&clock)));

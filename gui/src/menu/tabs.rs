@@ -278,11 +278,16 @@ impl Menu {
             draw(ui, old, light, false);
         }
 
+        // only what the page draws itself scrolls it
+        let outer: Option<Rect> = ui.m_gui.m_reveal.take();
         let size: Vec2 = draw(ui, sub, incoming, scene.m_live);
 
         ui.painter().popClip();
         if scene.m_live {
             self.measure(ui, scene.m_tab, region, size.y, view);
+        }
+        if ui.m_gui.m_reveal.is_none() {
+            ui.m_gui.m_reveal = outer;
         }
     }
 
@@ -294,8 +299,7 @@ impl Menu {
             ui.repaint();
         }
 
-        let inside: Rect = Rect::new(region.x, region.y, region.w, height);
-        if let Some(target) = ui.m_gui.m_reveal.take_if(|target| inside.contains(target.pos())) {
+        if let Some(target) = ui.m_gui.m_reveal.take() {
             scroll.reveal(target.y - region.y, target.h, view.h);
 
             ui.repaint();

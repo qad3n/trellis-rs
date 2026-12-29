@@ -167,6 +167,8 @@ impl<'f> Ui<'f> {
         let header: Rect = self.place(Vec2::new(width, theme.sizes.row));
         let widths: Vec<f32> = self.headings(table, header);
 
+        self.abut();
+
         self.size(size);
 
         let mut reveal: Option<usize> = None;

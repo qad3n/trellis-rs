@@ -64,6 +64,11 @@ impl<'f> Ui<'f> {
 
             let amount: f32 = ui.toggled(id.with(super::lights::ON), shown);
 
+            // the open box sits close to its title
+            let snug: f32 = ui.theme().spacing.snug;
+            let gap: f32 = ui.region().gap();
+            ui.region().advance((snug - gap).min(0.0) * amount);
+
             ui.reveal(shown, |ui| ui.sunk(add));
             (state, amount)
         });

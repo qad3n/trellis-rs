@@ -242,16 +242,31 @@ impl Theme {
 
     // text on any strong fill
     pub fn inkOn(&self, fill: Color) -> Color {
-        let (window, text): (Color, Color) = (self.palette.get(Slot::Window), self.palette.get(Slot::Text));
-        let (dark, light): (Color, Color) = if window.luminance() < text.luminance() {
-            (window, text)
-        } else {
-            (text, window)
-        };
+        let (dark, light): (Color, Color) = self.inks();
         if fill.luminance() > LIGHT_ACCENT {
             dark
         } else {
             light
+        }
+    }
+
+    // whichever ink stands out more on a fill
+    pub fn clearInk(&self, fill: Color) -> Color {
+        let (dark, light): (Color, Color) = self.inks();
+        if dark.contrast(fill) > light.contrast(fill) {
+            dark
+        } else {
+            light
+        }
+    }
+
+    // darker then lighter of window and text
+    fn inks(&self) -> (Color, Color) {
+        let (window, text): (Color, Color) = (self.palette.get(Slot::Window), self.palette.get(Slot::Text));
+        if window.luminance() < text.luminance() {
+            (window, text)
+        } else {
+            (text, window)
         }
     }
 
@@ -391,6 +406,22 @@ mod tests {
         for (preset, wanted) in rows {
             let theme: Theme = preset.theme().unwrap();
             assert_eq!(theme.onAccent(), theme.palette.get(wanted), "{}", preset.key());
+        }
+    }
+
+    #[test]
+    fn badgesReadInEveryStyle() {
+        for preset in Preset::all() {
+            let theme: Theme = preset.theme().unwrap();
+            let chip = theme.style.chip;
+            for slot in [Slot::MutedText, Slot::Accent, Slot::Positive, Slot::Warning, Slot::Danger] {
+                let fill: Color = theme.palette.get(slot).scaled(chip.shade);
+                let ink: Color = theme.clearInk(fill);
+                let dim: Color = fill.withAlpha(chip.pulse_low).over(theme.palette.get(Slot::Window));
+
+                assert!(ink.contrast(fill) >= READABLE, "{preset:?} {slot:?} {}", ink.contrast(fill));
+                assert!(slot != Slot::Accent || ink.contrast(dim) >= READABLE, "{preset:?} dim {}", ink.contrast(dim));
+            }
         }
     }
 }

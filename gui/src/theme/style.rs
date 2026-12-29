@@ -307,7 +307,7 @@ sections! {
     }
     item: ItemStyle {
         left: f32 = 10.0,
-        right: f32 = 4.0,
+        right: f32 = 10.0,
         slack: f32 = 10.0,
         // row height in place of the usual one
         height: Option<f32> = None,
@@ -548,7 +548,9 @@ sections! {
     }
     slider: SliderStyle {
         thumb: ThumbShape = ThumbShape::Round,
-        value: ValuePlace = ValuePlace::Beside,
+        // least room of the number
+        value: f32 = 40.0,
+        place: ValuePlace = ValuePlace::Beside,
         text: TextStyle = TextStyle::Compact,
         ink: Option<Tint> = None,
         relief: Relief = Relief::None,
@@ -616,7 +618,7 @@ sections! {
         halo: f32 = 0.4,
     }
     touch: TouchStyle {
-        lift: f32 = 1.0,
+        lift: f32 = 0.0,
         sink: f32 = 1.0,
         film: f32 = 0.25,
     }
@@ -787,14 +789,14 @@ mod tests {
 
     #[test]
     fn controlsTakeTheirShapes() {
-        kept("[style.slider]\nthumb = \"none\"\nvalue = \"end\"\nrelief = \"outline\"\nink = \"text\"\n");
+        kept("[style.slider]\nthumb = \"none\"\nplace = \"end\"\nrelief = \"outline\"\nink = \"text\"\n");
         kept("[style.dropdown]\nmark = \"triangle\"\nmark_ink = \"#a2a2a2\"\nmark_shade = \"#000000\"\n");
         kept("[style.item]\nchosen = \"ink\"\nheight = 14.0\n");
         kept("[style.swatch]\nheight = 8.0\nfade = 0.6\nedge = \"#0a0a0a\"\n");
         kept("[style.check]\ntext = \"body\"\ngap = 12.0\nlift = 1.0\n");
         kept("[style.popup]\npad = 1.5\nfill = \"#232323\"\nedge = \"border\"\n");
 
-        refused("[style.slider]\nvalue = \"over\"\n", "over");
+        refused("[style.slider]\nplace = \"over\"\n", "over");
         refused("[style.item]\nheight = -4.0\n", "style.item.height");
     }
 

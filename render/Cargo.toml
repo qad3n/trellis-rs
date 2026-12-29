@@ -6,7 +6,9 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+ab_glyph = { workspace = true }
 bytemuck = { workspace = true }
+fontdb = { workspace = true }
 fontdue = { workspace = true }
 image = { workspace = true }
 pollster = { workspace = true }

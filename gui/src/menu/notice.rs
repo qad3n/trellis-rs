@@ -85,7 +85,7 @@ impl Notice {
 
             let scrim: Color =
                 ui.color(Slot::Veil).withAlpha((skin.modal.scrim * ui.prefs().m_dim).clamp(0.0, 1.0) * light);
-            ui.painter().rect(window, scrim);
+            ui.painter().roundRect(window, theme.windowRadius(), scrim);
             ui.sealed(!self.m_open, |ui| {
                 ui.faded(light, |ui| {
                     floating(

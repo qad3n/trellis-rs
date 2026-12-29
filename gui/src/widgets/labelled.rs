@@ -135,7 +135,7 @@ impl<'f> Ui<'f> {
     fn gaugeLabel(&mut self, host: &ItemState, rect: Rect, label: &str, value: &str) {
         let skin: Style = self.theme().style;
         // value stands on track
-        if skin.slider.value == ValuePlace::End {
+        if skin.slider.place == ValuePlace::End {
             self.rowLabel(host, rect, label);
             return;
         }

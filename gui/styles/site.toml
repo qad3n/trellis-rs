@@ -121,6 +121,9 @@ accent = 0.0
 [style.button]
 text = "compact"
 
+[style.chip]
+shade = 0.4
+
 [style.check]
 mark = "tick"
 text = "body"

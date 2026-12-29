@@ -134,6 +134,9 @@ accent = 0.0
 [style.modal]
 button_height = 21.0
 
+[style.chip]
+shade = 0.4
+
 [style.check]
 text = "compact"
 gap = 12.0
@@ -181,7 +184,7 @@ width = 158.0
 
 [style.slider]
 thumb = "none"
-value = "end"
+place = "end"
 text = "small_strong"
 relief = "outline"
 drop = 3.0

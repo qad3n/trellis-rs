@@ -333,6 +333,8 @@ impl<'f> Ui<'f> {
 
         self.painter().pushClip(view);
 
+        // only what this view draws itself scrolls it
+        let outer: Option<Rect> = self.m_gui.m_reveal.take();
         let content: Vec2 = add(self, region, view);
         let limit: Vec2 = (content - view.size()).max(Vec2::ZERO);
         if follow && wasEnd {
@@ -343,8 +345,7 @@ impl<'f> Ui<'f> {
             offset.y = reveal(offset.y, view.h, span).clamp(0.0, limit.y);
         }
 
-        let inside: Rect = Rect::fromPosSize(region.pos(), content);
-        if let Some(target) = self.m_gui.m_reveal.filter(|target| inside.contains(target.pos())) {
+        if let Some(target) = self.m_gui.m_reveal {
             let top: f32 = target.y - region.y;
             // clear of the bands that fade both ends
             let band: f32 = skin.scroll.band.min(((view.h - target.h) * 0.5).max(0.0));
@@ -353,6 +354,8 @@ impl<'f> Ui<'f> {
             // where it comes to rest for the scroll view around this one
             let rest: Rect = Rect::new(target.x, view.y + top - offset.y, target.w, target.h);
             self.m_gui.m_reveal = Some(rest);
+        } else {
+            self.m_gui.m_reveal = outer;
         }
         self.edges(view, shown, (content - view.size()).max(Vec2::ZERO));
 

@@ -44,8 +44,14 @@ impl<'f> Ui<'f> {
             Scale::Own => 0.0,
         };
         let pad: f32 = theme.spacing.sm;
-        let area: Rect =
-            Rect::new(rect.x + gutter + pad * 2.0, rect.y + pad, rect.w - gutter - pad * 3.0, rect.h - pad * 2.0);
+        // axis numbers reach half a line past the plot
+        let half: f32 = match scale {
+            Scale::Shared => self.measure(TextStyle::Small, "0").y * 0.5,
+            Scale::Own => 0.0,
+        };
+        let (left, top): (f32, f32) = (gutter + pad * 2.0, pad + half);
+        let area: Rect = Rect::new(rect.x + left, rect.y + top, rect.w - left - pad, rect.h - top * 2.0);
+
         backdrop(self.painter(), &theme, rect);
 
         if scale == Scale::Shared {
@@ -148,7 +154,7 @@ impl<'f> Ui<'f> {
                 continue;
             }
 
-            let text: Color = theme.inkOn(ink);
+            let text: Color = theme.clearInk(ink);
             self.painter().text(part.center() - measured * 0.5, Face::Sans, theme.fonts.small, name, text);
         }
 

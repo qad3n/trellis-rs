@@ -43,9 +43,14 @@ impl<'f> Ui<'f> {
         let skin: Style = self.theme().style;
         let id: Id = self.makeId(("badge", text));
         let label: Vec2 = self.measure(TextStyle::SmallStrong, text);
-        let rect: Rect = self.place(Vec2::new(label.x + skin.chip.pad, skin.chip.height));
+        let wide: f32 = label.x + skin.chip.pad;
+        let placed: Rect = self.place(Vec2::new(wide, skin.chip.height));
+        // a stretching stack never widens the chip
+        let rect: Rect = Rect::new(placed.x, placed.y, wide.min(placed.w), placed.h);
         let state: ItemState = self.interact(id, rect, sense);
-        if status == Status::Running {
+        let pulses: bool = status == Status::Running && self.m_gui.prefs().m_on;
+        let clip: Rect = self.m_gui.m_painter.clip().unwrap_or(rect).intersection(&rect);
+        if pulses && clip.w > 0.0 && clip.h > 0.0 {
             self.animate();
         }
         self.add(state, Look::Badge { text: text.to_string(), status, press: sense.m_click })
@@ -67,7 +72,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, status: Status, pr
         0.0
     };
     let lifted: Color = color.lerp(theme.palette.get(Slot::Text), skin.chip.lift * hover);
-    let alpha: f32 = if status == Status::Running {
+    let alpha: f32 = if status == Status::Running && ui.m_gui.prefs().m_on {
         pulse(ui.time(), &skin.chip)
     } else {
         1.0
@@ -76,5 +81,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, status: Status, pr
     let fill: Color = lifted.scaled(skin.chip.shade);
     super::frame(ui.painter(), &theme, rect, fill.faded(alpha), edge);
 
-    ui.caption(rect, text, TextStyle::SmallStrong, Align::Center, theme.inkOn(fill));
+    ui.caption(rect, text, TextStyle::SmallStrong, Align::Center, theme.clearInk(fill));
+
+    super::outerRing(ui, &item.m_state);
 }

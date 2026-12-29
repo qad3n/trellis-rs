@@ -21,8 +21,9 @@ text = "#1e1e1c"
 muted_text = "#63635f"
 header_title = "#1e1e1c"
 positive = "#2e8b45"
-warning = "#a87300"
+warning = "#7f5500"
 danger = "#cf3b3b"
+danger_text = "#ad2a2a"
 
 [rounding]
 widget = 6.0
@@ -52,7 +53,8 @@ header = "plain"
 thumb = "square"
 
 [style.chip]
-shade = 0.9
+shade = 0.7
+pulse_low = 0.8
 
 [style.toast]
 shadow = 0.0

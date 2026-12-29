@@ -185,3 +185,15 @@ fn aBoardUnderAWindowKeepsStill() {
     };
     assert!(run(false) != run(true));
 }
+
+#[test]
+fn tabNeverMovesALogItIsNotIn() {
+    let lines: Vec<String> = names(40);
+    let capture: Capture = drive(&["wait:20", "key:tab", "key:tab", "wait:40"], |ui| {
+        for name in ["One", "Two", "Three"] {
+            ui.button(name);
+        }
+        ui.size(Size::Fixed(VIEW)).scrollLog(lines.len(), TextStyle::Body, |index| (&lines[index], Slot::Text));
+    });
+    assert!(rect(&capture, "Row 39").is_some() && rect(&capture, "Row 0").is_none());
+}

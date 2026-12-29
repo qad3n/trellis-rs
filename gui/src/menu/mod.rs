@@ -119,7 +119,7 @@ impl Menu {
     }
 
     pub fn withRect(mut self, rect: Rect) -> Self {
-        self.m_frame.m_rect = rect;
+        self.m_frame.ask(rect);
         self
     }
 
@@ -159,7 +159,7 @@ impl Menu {
 
     pub fn rect(&self) -> Rect { self.m_frame.m_rect }
 
-    pub fn setRect(&mut self, rect: Rect) { self.m_frame.m_rect = rect; }
+    pub fn setRect(&mut self, rect: Rect) { self.m_frame.ask(rect); }
 
     pub fn tab(&self) -> usize { self.m_tab }
 

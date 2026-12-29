@@ -360,6 +360,15 @@ pub(crate) fn focusRing(ui: &mut Ui<'_>, state: &ItemState) {
     ui.m_gui.m_painter.border(state.m_rect, theme.rounding.widget, theme.sizes.border, accent);
 }
 
+// the same ring just outside a control filled with colour
+pub(crate) fn outerRing(ui: &mut Ui<'_>, state: &ItemState) {
+    let lit: f32 = ring(ui, state);
+    let theme: Theme = *ui.theme();
+    let accent: Color = theme.palette.get(Slot::Accent).faded(lit);
+    let around: Rect = state.m_rect.inset(-theme.sizes.bar);
+    ui.painter().border(around, theme.rounding.widget, theme.sizes.border, accent);
+}
+
 // the focus ring's light, on while the keyboard put focus here
 pub(crate) fn ring(ui: &mut Ui<'_>, state: &ItemState) -> f32 {
     let shown: bool = state.m_focused && ui.m_gui.m_focus.m_visible;
@@ -426,9 +435,9 @@ pub(crate) fn dialogBox(painter: &mut Painter, theme: &Theme, rect: Rect) {
 }
 
 // a title band in a square window
-pub(crate) fn titleBand(painter: &mut Painter, theme: &Theme, band: Rect, rule: Color) {
+pub(crate) fn titleBand(painter: &mut Painter, theme: &Theme, band: Rect, radius: f32, rule: Color) {
     let below: Rect = Rect::new(band.x, band.y, band.w, band.h * 2.0);
-    let metrics: BoxMetrics = painter.metrics(below, 0.0, 0.0);
+    let metrics: BoxMetrics = painter.metrics(below, radius, 0.0);
     bandIn(painter, theme, &metrics, band.h, rule);
 }
 
