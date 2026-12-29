@@ -291,6 +291,7 @@ impl Theme {
 
     pub fn toToml(&self) -> Result<String, GuiError> {
         self.validate()?;
+
         let text: String = toml::to_string_pretty(self).map_err(|error| GuiError::Theme(error.to_string()))?;
         Ok(preset::whole(&text))
     }

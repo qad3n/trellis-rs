@@ -37,6 +37,7 @@ fn theRowBarFoldsBeforeItsButtonsWrap() {
             ui.fill().list(&mut list, 2, |index| format!("Row {index}"));
         })
         .unwrap();
+
         let add: Rect = rect(&capture, "Add").unwrap();
         let last: Rect = rect(&capture, "Remove").or_else(|| rect(&capture, "More")).unwrap();
         assert_eq!(add.y, last.y, "{width}");

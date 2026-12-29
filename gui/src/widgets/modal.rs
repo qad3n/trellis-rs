@@ -138,12 +138,14 @@ impl<'f> Ui<'f> {
                 Some(view) => {
                     ui.size(Size::Fixed(view)).scroll(Scroll::Vertical, |ui| {
                         add(ui);
+
                         inner = ui.used();
                     });
                 }
 
                 None => {
                     add(ui);
+
                     inner = ui.used();
                 }
             }
