@@ -938,7 +938,7 @@ namespace Trellis
 
 			Gui.color = prev;
 
-			ColorPicker.drawBorder(snapped, ColorMath.modulate(prev, Theme.Surfaces.m_overlay0));
+			ColorPicker.drawBorder(snapped, ColorMath.modulate(prev, Theme.swatchEdge));
 		}
 
 		private static void svCursor(Rect rect, State state, float guiAlpha)
