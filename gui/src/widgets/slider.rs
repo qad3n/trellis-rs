@@ -132,7 +132,7 @@ pub(crate) fn paintTrack(ui: &mut Ui<'_>, state: &ItemState, bar: Rect, ratio: f
         ui.lightOf(Part::Hover, state.m_id.with(super::lights::HOVER), state.m_hovered && state.m_enabled && !held);
     if side <= 0.0 {
         let end: f32 = paintFilled(ui, state, bar, [ratio, hover]);
-        paintValue(ui, Vec2::new(end, bar.center().y), text);
+        paintValue(ui, bar, end, text);
         return;
     }
 
@@ -166,7 +166,7 @@ pub(crate) fn paintTrack(ui: &mut Ui<'_>, state: &ItemState, bar: Rect, ratio: f
         ui.painter().border(knob.inset(-theme.sizes.bar), theme.rounding.widget, theme.sizes.border, accent);
     }
 
-    paintValue(ui, knob.center(), text);
+    paintValue(ui, bar, knob.center().x, text);
 }
 
 // a boxed track with its fill inside the edge, returns where the fill ends
@@ -201,7 +201,7 @@ fn paintFilled(ui: &mut Ui<'_>, state: &ItemState, bar: Rect, [ratio, hover]: [f
 }
 
 // value text over the track for styles that place it there
-fn paintValue(ui: &mut Ui<'_>, at: Vec2, text: &str) {
+fn paintValue(ui: &mut Ui<'_>, bar: Rect, at: f32, text: &str) {
     let theme: Theme = *ui.theme();
     let look: SliderStyle = theme.style.slider;
     if look.place == ValuePlace::Beside {
@@ -210,8 +210,15 @@ fn paintValue(ui: &mut Ui<'_>, at: Vec2, text: &str) {
 
     let ink: Color = theme.tinted(look.ink, Slot::Text);
     let size: Vec2 = Vec2::new(ui.measure(look.text, text).x + layout::SLACK, theme.sizes.header);
-    let room: Rect = Rect::centered(at + Vec2::new(0.0, look.drop), size);
+    let center: Vec2 = Vec2::new(at, bar.center().y + look.drop);
+    let room: Rect = held(Rect::centered(center, size), bar);
     ui.captionEdged(room, text, look.text, Align::Center, ink, look.relief);
+}
+
+// value text stays between both ends of the track
+fn held(room: Rect, bar: Rect) -> Rect {
+    let most: f32 = (bar.right() - room.w).max(bar.x);
+    Rect::new(room.x.clamp(bar.x, most), room.y, room.w, room.h)
 }
 
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, slide: &Slide) {
@@ -240,5 +247,13 @@ mod tests {
         assert_eq!(ratioAt(bar, 4.0, 28.0), 1.0);
         assert_eq!(ratioAt(bar, 4.0, 20.0), 0.5);
         assert_eq!(ratioAt(bar, 4.0, 0.0), 0.0);
+    }
+
+    #[test]
+    fn theValueTextNeverLeavesTheTrack() {
+        let bar: Rect = Rect::new(10.0, 0.0, 100.0, 4.0);
+        assert_eq!(held(Rect::new(4.0, 6.0, 12.0, 8.0), bar), Rect::new(10.0, 6.0, 12.0, 8.0));
+        assert_eq!(held(Rect::new(104.0, 6.0, 12.0, 8.0), bar), Rect::new(98.0, 6.0, 12.0, 8.0));
+        assert_eq!(held(Rect::new(50.0, 6.0, 12.0, 8.0), bar), Rect::new(50.0, 6.0, 12.0, 8.0));
     }
 }
