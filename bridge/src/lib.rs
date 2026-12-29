@@ -1,0 +1,20 @@
+// c interface for a host that brings its own window and renderer, such as a game engine
+#![allow(unsafe_code)]
+// only the host calls exports and it keeps every pointer it passes alive
+#![allow(clippy::not_unsafe_ptr_arg_deref)]
+#![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
+
+mod error;
+mod guard;
+mod host;
+mod keys;
+mod live;
+mod output;
+mod session;
+mod store;
+mod text;
+
+pub use host::Host;
+pub use output::{FrameOutput, TextureChange};
+pub use session::{FrameInput, Session};
+pub use text::Text;
