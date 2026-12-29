@@ -97,8 +97,11 @@ fn fill(ui: &mut Ui<'_>, view: &mut MenuView<'_>, seen: (&mut bool, &mut usize),
     }
 }
 
+// style the rects are measured in
+fn flat() -> Theme { Preset::Trellis.theme().unwrap() }
+
 // need gpu adapter
-fn drive(live: bool, steps: &[&str]) -> (Seen, Capture) { styled(Theme::default(), live, steps) }
+fn drive(live: bool, steps: &[&str]) -> (Seen, Capture) { styled(flat(), live, steps) }
 
 fn styled(theme: Theme, live: bool, steps: &[&str]) -> (Seen, Capture) {
     let mut seen: Seen = Seen::new(theme, true);
@@ -219,7 +222,7 @@ fn aRowJoinsItsBlockWithMotionAndTheOthersFollow() {
 
 #[test]
 fn aShutMenuDrawsNothing() {
-    let mut seen: Seen = Seen::new(Theme::default(), false);
+    let mut seen: Seen = Seen::new(flat(), false);
     let capture: Capture = headless::run(&mut seen, Shot::new(1400, 900), &Script::default()).unwrap();
     assert!(capture.m_tree.find("Main", 0).is_none());
 }

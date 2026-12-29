@@ -2,14 +2,19 @@
 
 use trellis_core::math::Rect;
 use trellis_gui::headless::{Capture, Script, Shot, runUi};
-use trellis_gui::{Dock, Tab, TabBar, Ui, View};
+use trellis_gui::{Dock, Preset, Tab, TabBar, Ui, View};
 
 const FRONT: &str = "Front";
 const TABS: [Tab<'static>; 2] = [Tab::new(FRONT, ""), Tab::new("Back", "")];
 
 // need gpu adapter
-fn drive(draw: impl FnMut(&mut Ui<'_>)) -> Capture {
-    runUi(Shot::new(500, 400), &Script::parse(["wait:1"]).unwrap(), draw).unwrap()
+fn drive(mut draw: impl FnMut(&mut Ui<'_>)) -> Capture {
+    runUi(Shot::new(500, 400), &Script::parse(["wait:2"]).unwrap(), |ui| {
+        ui.setTheme(Preset::Trellis.theme().unwrap()).unwrap();
+
+        draw(ui);
+    })
+    .unwrap()
 }
 
 fn docked() -> Capture {

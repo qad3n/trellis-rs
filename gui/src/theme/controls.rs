@@ -120,9 +120,10 @@ impl<'de> Deserialize<'de> for Controls {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::theme::{Slot, Theme};
+    use crate::theme::{Preset, Slot, Theme};
 
-    const FILE: &str = "[controls.button]\nedge = \"#0a0a0a\"\nnormal = { top = \"#102030\", bottom = \"#304050\" }\n\
+    const FILE: &str = "base = \"trellis\"\n\
+         [controls.button]\nedge = \"#0a0a0a\"\nnormal = { top = \"#102030\", bottom = \"#304050\" }\n\
          hover = { top = \"accent\", edge = \"text\", ink = \"window\" }\n";
 
     #[test]
@@ -135,8 +136,8 @@ mod tests {
     #[test]
     fn aSkinReplacesOnlyWhatItSets() {
         let theme: Theme = Theme::parse(FILE).unwrap();
-        let (chrome, plain): (Chrome, Chrome) =
-            (theme.chrome(Control::Button), Theme::default().chrome(Control::Button));
+        let flat: Theme = Preset::Trellis.theme().unwrap();
+        let (chrome, plain): (Chrome, Chrome) = (theme.chrome(Control::Button), flat.chrome(Control::Button));
         assert_eq!(chrome.m_normal.m_fill, Color::hex(0x102030));
         assert_eq!(chrome.m_normal.m_foot, Color::hex(0x304050));
         assert_eq!(chrome.m_normal.m_border, Color::hex(0x0A0A0A));
@@ -148,7 +149,7 @@ mod tests {
         assert_eq!(chrome.m_hover.m_ink, Some(theme.palette.get(Slot::Window)));
 
         assert_eq!(chrome.m_active.m_fill, plain.m_active.m_fill);
-        assert_eq!(theme.chrome(Control::Field), Theme::default().chrome(Control::Field));
+        assert_eq!(theme.chrome(Control::Field), flat.chrome(Control::Field));
     }
 
     #[test]

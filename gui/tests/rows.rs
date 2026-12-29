@@ -1,7 +1,9 @@
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 use trellis_gui::headless::{Capture, Role, Script, Shot, Widget, runUi};
-use trellis_gui::{Action, Bind, Choices, GuiError, Key, KeyChord, Picked, Rolled, SelectItem, SelectStyle, Ui, Unit};
+use trellis_gui::{
+    Action, Bind, Choices, GuiError, Key, KeyChord, Picked, Preset, Rolled, SelectItem, SelectStyle, Ui, Unit,
+};
 
 const PASSWORD: &str = "hunter2";
 const OPTIONS: [&str; 3] = ["Boxes", "Lines", "Names"];
@@ -130,6 +132,8 @@ fn inlineControlsLeaveWithTheirToggle() {
     let mut on: bool = true;
     let mut color: Color = Color::WHITE;
     let mut draw = |ui: &mut Ui<'_>| {
+        ui.setTheme(Preset::Trellis.theme().unwrap()).unwrap();
+
         ui.toggleWith(&mut on, "Tint", |ui| {
             ui.tint(&mut color);
         });

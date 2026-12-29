@@ -18,7 +18,7 @@ Needs Rust with edition 2024 and a Vulkan, Direct3D 12 or OpenGL driver. The rep
 ```rust,no_run
 use trellis::host::{self, App, Commands, Frame, WindowKey, WindowSpec};
 use trellis::render::Gpu;
-use trellis::{Gui, GuiError, Level, Preset, Unit};
+use trellis::{Gui, GuiError, Level, Theme, Unit};
 
 #[derive(Default)]
 struct Hello {
@@ -33,7 +33,7 @@ impl App for Hello {
     }
 
     fn load(&mut self, gpu: &mut Gpu) -> Result<(), GuiError> {
-        self.m_gui = Some(Gui::new(gpu, Preset::Trellis.theme()?)?);
+        self.m_gui = Some(Gui::new(gpu, Theme::default())?);
         Ok(())
     }
 
@@ -69,7 +69,7 @@ All three take `--style <name>` or `--style my-theme.toml`. `menu` and `panel` a
 
 ## Themes
 
-Pick a style to start from and list only what changes. Unknown keys and values out of range are errors.
+Pick a style to start from and list only what changes. A file without `base` starts from the default style. Unknown keys and values out of range are errors.
 
 ```toml
 base = "site"
@@ -89,10 +89,10 @@ hover = { top = "accent", bottom = "accent 50%" }
 
 | Style | Look |
 | --- | --- |
-| `trellis` | Default, same as the C# version |
+| `skoot` | Default, near black with a blue accent, woven background, gradient controls |
+| `trellis` | Flat dark, same as the C# version's `Trellis` style |
 | `site` | Warm greys, titled boxes, blue links |
 | `paper` | Light, rounded |
-| `skoot` | Near black, woven background, gradient controls |
 
 A colour is `#rrggbb`, `#rrggbbaa` or a palette name with an optional strength. The files in `gui/styles` show the other sections, and the Theme page of the gallery saves a complete theme to copy keys from.
 

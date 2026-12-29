@@ -379,7 +379,7 @@ mod tests {
 
     #[test]
     fn everyColourMatchesTheSource() {
-        let mut theme: Theme = Theme::default();
+        let mut theme: Theme = Preset::Trellis.theme().unwrap();
         check("default", &theme);
 
         theme.palette.set(Slot::Accent, Color::hex(0xFACADE));
@@ -406,7 +406,7 @@ mod tests {
             (Preset::Trellis, Slot::Text),
             (Preset::Site, Slot::Window),
             (Preset::Paper, Slot::Window),
-            (Preset::Skoot, Slot::Window),
+            (Preset::Skoot, Slot::Text),
         ];
         for (preset, wanted) in rows {
             let theme: Theme = preset.theme().unwrap();

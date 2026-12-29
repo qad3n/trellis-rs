@@ -725,20 +725,25 @@ impl TextureStyle {
 #[cfg(test)]
 mod tests {
     use super::RowsStyle;
-    use crate::theme::{Slot, Theme};
+    use crate::error::GuiError;
+    use crate::theme::{Preset, Slot, Theme};
     use trellis_core::Vec2;
     use trellis_core::math::Rect;
 
+    fn flat() -> Theme { Preset::Trellis.theme().unwrap() }
+
+    fn over(text: &str) -> Result<Theme, GuiError> { Theme::parse(&format!("base = \"trellis\"\n{text}")) }
+
     fn refused(text: &str, field: &str) {
-        let error: String = Theme::parse(text).unwrap_err().to_string();
+        let error: String = over(text).unwrap_err().to_string();
         assert!(error.contains(field), "{error}");
     }
 
     fn kept(text: &str) -> Theme {
-        let theme: Theme = Theme::parse(text).unwrap();
+        let theme: Theme = over(text).unwrap();
         assert_eq!(Theme::parse(&theme.toToml().unwrap()).unwrap(), theme);
 
-        assert_ne!(theme, Theme::default());
+        assert_ne!(theme, flat());
         theme
     }
 
@@ -784,7 +789,7 @@ mod tests {
     #[test]
     fn aRailColourLeavesTheTitleBandAlone() {
         let theme: Theme = kept("[style.side]\nfill = \"#30302f\"\n");
-        assert_eq!(theme.bandFill(), Theme::default().bandFill());
+        assert_eq!(theme.bandFill(), flat().bandFill());
 
         assert_ne!(theme.sidebarFill(), theme.bandFill());
     }
@@ -804,13 +809,13 @@ mod tests {
     fn stackedBlocksUseTheirOwnGapWhenSet() {
         assert_eq!(kept("[style.blocks]\ncolumns = \"filled\"\nrow_gap = 4.0\n").style.blocks.below(), 4.0);
 
-        assert_eq!(Theme::default().style.blocks.below(), 12.0);
+        assert_eq!(flat().style.blocks.below(), 12.0);
     }
 
     #[test]
     fn labelsAboveSplitTheIndentedRow() {
         let row: Rect = Rect::new(10.0, 10.0, 300.0, 35.0);
-        let beside: RowsStyle = Theme::default().style.rows;
+        let beside: RowsStyle = flat().style.rows;
         assert_eq!(beside.split(row), row.splitLeft(125.0));
         assert_eq!(beside.height(21.0), 21.0);
 

@@ -9,6 +9,7 @@ pub use pattern::Pattern;
 pub use preset::Preset;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
+use std::sync::LazyLock;
 pub use style::Style;
 pub use tint::Tint;
 
@@ -228,7 +229,7 @@ impl Default for Fonts {
 
 // every colour, gap, size and timing a widget reads
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default = "Theme::flat", deny_unknown_fields)]
 pub struct Theme {
     pub palette: Palette,
     pub look: Look,
@@ -244,6 +245,19 @@ pub struct Theme {
 
 impl Default for Theme {
     fn default() -> Self {
+        static THEME: LazyLock<Theme> = LazyLock::new(|| {
+            Preset::default().theme().unwrap_or_else(|error| {
+                tracing::error!(%error, "default style broken");
+                Theme::flat()
+            })
+        });
+        *THEME
+    }
+}
+
+impl Theme {
+    // trellis style, every other style lays over it
+    fn flat() -> Self {
         Self {
             palette: Palette::new(),
             look: Look::default(),
@@ -257,11 +271,10 @@ impl Default for Theme {
             disabled: 0.35,
         }
     }
-}
 
-impl Theme {
-    pub fn parse(text: &str) -> Result<Self, GuiError> {
-        let table: toml::Table = preset::resolved(text)?;
+    pub fn parse(text: &str) -> Result<Self, GuiError> { Self::fromTable(preset::resolved(text)?) }
+
+    fn fromTable(table: toml::Table) -> Result<Self, GuiError> {
         let mut theme: Self = table.try_into().map_err(|error: toml::de::Error| GuiError::Theme(error.to_string()))?;
         theme.palette.retune(&theme.look);
 
@@ -278,7 +291,8 @@ impl Theme {
 
     pub fn toToml(&self) -> Result<String, GuiError> {
         self.validate()?;
-        toml::to_string_pretty(self).map_err(|error| GuiError::Theme(error.to_string()))
+        let text: String = toml::to_string_pretty(self).map_err(|error| GuiError::Theme(error.to_string()))?;
+        Ok(preset::whole(&text))
     }
 
     pub fn load(path: &Path) -> Result<Self, GuiError> {
@@ -367,7 +381,7 @@ mod tests {
     fn aPartialFileKeepsDefaultsForWhatItLeavesOut() {
         let theme: Theme = Theme::parse("[fonts]\nbody = 15.0\n[palette]\naccent = \"#ff8800\"\n").unwrap();
         assert_eq!(theme.fonts.body, 15.0);
-        assert_eq!(theme.sizes, Sizes::default());
+        assert_eq!((theme.sizes, theme.style), (Theme::default().sizes, Theme::default().style));
         assert_eq!(theme.palette.get(Slot::Accent), CUSTOM_ACCENT);
         assert_eq!(theme.palette.get(Slot::AccentHover), shade(CUSTOM_ACCENT, Shade::Hover));
     }
