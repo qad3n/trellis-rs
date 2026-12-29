@@ -1,7 +1,7 @@
-use super::Look;
+use super::{Look, Scroll};
 use crate::context::{Exit, Hold, Id, Ui};
 use crate::input::{Key, Shortcut};
-use crate::layout::{Align, Stack};
+use crate::layout::{Align, Size, Stack};
 use crate::motion::Part;
 use crate::paint::Layer;
 use crate::response::{ItemState, Response, Sense};
@@ -15,9 +15,12 @@ const CANCEL_TIP: &str = "Close without changes, same as Escape";
 const CLOSE: &str = "Close";
 const CLOSE_TIP: &str = "Close, same as Enter or Escape";
 
-// the height a dialog measured last frame
-#[derive(Clone, Copy, Debug, Default)]
-struct Measured(f32);
+// the height a dialog measured last frame and how much of it the caller's content took
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Measured {
+    m_whole: f32,
+    m_body: f32,
+}
 
 // what the dialog buttons and keys asked for this frame
 #[derive(Default)]
@@ -62,18 +65,22 @@ impl<'f> Ui<'f> {
         }
 
         let band: f32 = theme.sizes.title_band;
-        let height: f32 = self.state::<Measured>(id).0.max(band);
+        let height: f32 = self.state::<Measured>(id).m_whole.max(band);
         let rect: Rect =
             Rect::centered(screen.center(), Vec2::new(theme.sizes.window_width, height).min(screen.size()))
                 .keptInside(&screen);
         let mut answer: Answer = Answer::default();
-        let content: Vec2 = self.layer(Layer::Modals, |ui| {
+        let measured: Measured = *self.state::<Measured>(id);
+        // past the screen the content scrolls and the buttons stay
+        let view: Option<f32> = (measured.m_whole > rect.h + 1.0 && rect.h > band)
+            .then(|| (measured.m_body - (measured.m_whole - rect.h)).max(theme.sizes.row));
+        let next: Measured = self.layer(Layer::Modals, |ui| {
             ui.block(screen);
             ui.holdFocus(id, Hold::Form);
             ui.surface(id, ui.exit(Part::Popups, Exit::Frame(spring::extent(rect.w, rect.h))), |ui| {
                 ui.scrim(id, rect);
                 ui.sheetScope(Part::Popups, id, rect, None, |ui| {
-                    ui.dialogBody(rect, title, primary, ready, add, &mut answer)
+                    ui.dialogBody(rect, view, title, (primary, ready), add, &mut answer)
                 })
             })
         });
@@ -85,9 +92,8 @@ impl<'f> Ui<'f> {
             *open = false;
         }
 
-        let measured: f32 = content.y + band;
-        if self.state::<Measured>(id).0 != measured {
-            self.state::<Measured>(id).0 = measured;
+        if next != measured {
+            *self.state::<Measured>(id) = next;
 
             self.repaint();
         }
@@ -112,12 +118,12 @@ impl<'f> Ui<'f> {
     fn dialogBody(
         &mut self,
         rect: Rect,
+        view: Option<f32>,
         title: &str,
-        primary: &str,
-        ready: bool,
+        (primary, ready): (&str, bool),
         add: impl FnOnce(&mut Self),
         answer: &mut Answer,
-    ) -> Vec2 {
+    ) -> Measured {
         let theme: Theme = *self.theme();
         let band: f32 = theme.sizes.title_band;
 
@@ -126,13 +132,26 @@ impl<'f> Ui<'f> {
         let crossed: bool = self.dialogClose(Rect::new(rect.x, rect.y, rect.w, band));
         let body: Rect = Rect::new(rect.x, rect.y + band, rect.w, (rect.h - band).max(0.0));
         let stack: Stack = Stack::vertical().withPadding(Space::Md).withGap(Space::Md);
-        self.stackAt("dialog", body, stack, |ui| {
-            add(ui);
+        let (inner, content): (f32, Vec2) = self.stackAt("dialog", body, stack, |ui| {
+            let mut inner: f32 = 0.0;
+            match view {
+                Some(view) => {
+                    ui.size(Size::Fixed(view)).scroll(Scroll::Vertical, |ui| {
+                        add(ui);
+                        inner = ui.used();
+                    });
+                }
+
+                None => {
+                    add(ui);
+                    inner = ui.used();
+                }
+            }
 
             if primary.is_empty() {
                 let [middle, _]: [Rect; 2] = ui.answers(&[CLOSE]);
                 answer.m_cancelled = crossed | ui.answer(CLOSE, middle).primary().tip(CLOSE_TIP).clicked();
-                return;
+                return inner;
             }
 
             let tip: &str = if ready {
@@ -143,8 +162,17 @@ impl<'f> Ui<'f> {
             let [first, second]: [Rect; 2] = ui.answers(&[primary, CANCEL]);
             answer.m_confirmed = ui.enabled(ready).answer(primary, first).primary().tip(tip).clicked();
             answer.m_cancelled = crossed | ui.answer(CANCEL, second).tip(CANCEL_TIP).clicked();
-        })
-        .1
+            inner
+        });
+        let hidden: f32 = view.map_or(0.0, |view| inner - view);
+        Measured { m_whole: content.y + band + hidden, m_body: inner }
+    }
+
+    // how far the items of this stack reach down it
+    fn used(&mut self) -> f32 {
+        self.flushItem();
+
+        self.region().content().y
     }
 
     // a centred line of equal buttons

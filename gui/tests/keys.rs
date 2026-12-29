@@ -187,3 +187,20 @@ fn aRevealedItemScrollsSidewaysIntoView() {
     let last: Rect = capture.m_tree.find("Zulu", 0).unwrap().m_rect;
     assert!(last.right() <= 500.0, "the last button ends at {}", last.right());
 }
+
+#[test]
+fn aTallDialogScrollsAndKeepsItsButtons() {
+    let mut open: bool = true;
+    let capture: Capture = drive(&["wait:4"], |ui| {
+        ui.modal("Many", &mut open, "Upgrade and open", |ui| {
+            for row in 0..40 {
+                ui.label(&format!("Row {row}"));
+            }
+        });
+    });
+    let screen: Rect = Rect::new(0.0, 0.0, 500.0, 400.0);
+    for label in ["Upgrade and open", "Cancel"] {
+        let rect: Rect = capture.m_tree.find(label, 0).unwrap().m_rect;
+        assert!(rect.bottom() <= screen.bottom() && rect.y > 200.0, "{label} {rect:?}");
+    }
+}
