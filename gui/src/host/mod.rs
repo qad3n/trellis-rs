@@ -2,7 +2,7 @@
 use crate::error::GuiError;
 use crate::headless::WidgetTree;
 pub use clipboard::{Clipboard, Pasteboard};
-pub use commands::{Commands, Cursor, WindowIcon, WindowKey, WindowSpec};
+pub use commands::{Commands, Cursor, Wanted, WindowIcon, WindowKey, WindowSpec};
 #[cfg(feature = "desktop")]
 pub use headless::Headless;
 pub use input::{ButtonInput, KeyInput, Modifiers, PointerButton, RawInput};

@@ -6,6 +6,15 @@ use trellis_core::math::{Color, Rect};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct TextureId(pub(crate) u32);
 
+impl TextureId {
+    // one white pixel every store holds first
+    pub const WHITE: Self = Self(0);
+
+    pub const fn new(index: u32) -> Self { Self(index) }
+
+    pub const fn index(self) -> u32 { self.0 }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Sprite {
     pub m_texture: TextureId,

@@ -65,6 +65,14 @@ pub struct WindowIcon {
     pub m_height: u32,
 }
 
+// what one window asked for since the last drain
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Wanted {
+    pub m_redraw: bool,
+    pub m_wake: Option<Instant>,
+    pub m_cursor: Option<Cursor>,
+}
+
 // what the app asks of the host during a call, applied once the call returns
 #[derive(Debug, Default)]
 pub struct Commands {
@@ -117,8 +125,19 @@ impl Commands {
 
     pub fn exit(&mut self) { self.m_exit = true; }
 
+    // what a host with one window and no event loop has to carry out, taking everything queued
+    pub fn drain(&mut self) -> Wanted {
+        let wanted: Wanted = Wanted {
+            m_redraw: self.m_redrawAll || !self.m_redraw.is_empty(),
+            m_wake: self.m_wake.iter().map(|(_, at)| *at).reduce(Instant::min),
+            m_cursor: self.m_cursor.last().map(|(_, cursor)| *cursor),
+        };
+        *self = Self { m_next: self.m_next, ..Self::default() };
+        wanted
+    }
+
     // a key the host keeps for itself, such as the headless window
-    pub(crate) fn reserve(&mut self) -> WindowKey {
+    pub fn reserve(&mut self) -> WindowKey {
         let key: WindowKey = WindowKey(self.m_next);
 
         self.m_next += 1;
@@ -150,6 +169,23 @@ mod tests {
         assert!(first != second && first != reserved && second != reserved);
 
         assert_eq!(commands.m_open.len(), 2);
+    }
+
+    #[test]
+    fn drainingTakesWhatWasAskedAndKeepsKeysApart() {
+        let mut commands: Commands = Commands::default();
+        let window: WindowKey = commands.reserve();
+        commands.redraw(window);
+        commands.cursor(window, Cursor::Text);
+
+        let wanted: Wanted = commands.drain();
+        assert!(wanted.m_redraw);
+
+        assert_eq!(wanted.m_cursor, Some(Cursor::Text));
+
+        assert_eq!(commands.drain(), Wanted::default());
+
+        assert!(commands.reserve() != window);
     }
 
     #[cfg(feature = "desktop")]

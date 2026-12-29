@@ -49,7 +49,7 @@ impl PixelCanvas {
 
     pub fn height(&self) -> u32 { self.m_height }
 
-    pub(crate) fn asBytes(&self) -> &[u8] { self.m_pixels.as_flattened() }
+    pub fn asBytes(&self) -> &[u8] { self.m_pixels.as_flattened() }
 
     pub(crate) fn fits(&self, x: u32, y: u32, width: u32, height: u32) -> bool {
         x + width <= self.m_width && y + height <= self.m_height

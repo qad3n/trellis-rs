@@ -3,6 +3,7 @@ mod batch;
 mod canvas;
 mod error;
 mod fallback;
+mod flat;
 #[cfg(feature = "gpu")]
 mod gpu;
 mod live;
@@ -20,6 +21,7 @@ pub use atlas::{AtlasBuilder, ShelfPacker};
 pub use batch::{BlendMode, DrawList, Sprite, TextureId};
 pub use canvas::PixelCanvas;
 pub use error::RenderError;
+pub use flat::{FLAT_SLOTS, Flat, FlatBatch};
 #[cfg(feature = "gpu")]
 pub use gpu::Gpu;
 pub use live::LiveTexture;
