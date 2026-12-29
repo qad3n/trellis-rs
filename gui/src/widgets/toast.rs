@@ -3,6 +3,7 @@ use crate::motion::{Part, Profile};
 use crate::paint::{Layer, Painter};
 use crate::response::{ItemState, Sense};
 use crate::text::{Face, TextStyle};
+use crate::theme::style::FloatStyle;
 use crate::theme::{Slot, Style, Theme};
 use std::collections::VecDeque;
 use std::time::Duration;
@@ -283,9 +284,16 @@ fn paint(ui: &mut Ui<'_>, toast: &Toast, shown: &Card, glow: f32) {
     };
 
     let painter: &mut Painter = ui.painter();
-    painter.framed(rect, radius, border, theme.palette.get(Slot::Window), theme.palette.get(Slot::Border));
+    let look: FloatStyle = theme.style.float;
+    painter.framed(rect, radius, border, theme.tinted(look.fill, Slot::Window), theme.tinted(look.edge, Slot::Border));
 
-    super::status(painter, &theme, rect, radius, accent);
+    super::floatLine(painter, &theme, rect);
+
+    if theme.style.status.strip > 0.0 {
+        super::statusStrip(painter, &theme, rect, accent);
+    } else {
+        super::status(painter, &theme, rect, radius, accent);
+    }
 
     painter.halo(rect, radius, border, accent.withAlpha(skin.toast.halo * glow));
     painter.border(rect, radius, border, accent.withAlpha(skin.toast.pluck * glow));

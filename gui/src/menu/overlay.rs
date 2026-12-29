@@ -4,7 +4,7 @@ use crate::motion::{Fade, Part};
 use crate::paint::{BoxMetrics, Layer, Painter};
 use crate::text::TextStyle;
 use crate::theme::{Slot, Style, Theme};
-use crate::widgets::titleBand;
+use crate::widgets::{floatLine, titleBand};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect, spring};
 
@@ -52,7 +52,9 @@ fn drawFrame(painter: &mut Painter, theme: &Theme, rect: Rect, band: Rect, conte
 
     titleBand(painter, theme, band, radius, theme.glow());
 
-    painter.border(rect, radius, theme.sizes.border, theme.palette.get(Slot::Border));
+    painter.border(rect, radius, theme.sizes.border, theme.tinted(theme.style.float.edge, Slot::Border));
+
+    floatLine(painter, theme, rect);
 
     let metrics: BoxMetrics = painter.metrics(rect, radius, theme.sizes.border);
     painter.footShade(&metrics, theme.panelFill());

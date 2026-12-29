@@ -6,7 +6,7 @@ use crate::motion::Part;
 use crate::paint::{Layer, Painter};
 use crate::theme::{Space, Style, Theme};
 use trellis_core::Vec2;
-use trellis_core::math::{Rect, spring};
+use trellis_core::math::{Color, Rect, spring};
 
 // where a popup opens against its anchor
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -126,6 +126,7 @@ pub(crate) fn show<'f>(
     ui.m_gui.m_popupRects.push(rect);
 
     let outer: f32 = std::mem::replace(&mut ui.m_popups.m_want, 0.0);
+    let ground: Option<Color> = ui.ground(skin.popup.fill.map(|tint| tint.color(&theme.palette)));
 
     ui.m_popups.m_stack.push(id);
 
@@ -179,6 +180,8 @@ pub(crate) fn show<'f>(
         content
     });
     ui.m_popups.m_stack.pop();
+
+    ui.ground(ground);
 
     let wanted: f32 = std::mem::replace(&mut ui.m_popups.m_want, outer);
 

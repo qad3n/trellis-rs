@@ -9,7 +9,7 @@ use crate::motion::Part;
 use crate::paint::{BoxMetrics, Painter};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
-use crate::theme::style::WindowStyle;
+use crate::theme::style::{FloatStyle, WindowStyle};
 use crate::theme::{Slot, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect, spring};
@@ -128,11 +128,16 @@ impl<'f> Ui<'f> {
         self.windowFrame(next, title, danger);
 
         let body: Rect = Rect::new(next.x, next.y + band.h, next.w, next.h - band.h);
+        let ground: Option<Color> = theme.style.float.fill.map(|tint| tint.color(&theme.palette));
+        let ground: Option<Color> = self.ground(ground);
+
         self.painter().pushClip(body);
         self.inside("body", body.inset(theme.spacing.md), |ui| {
             ui.fill().scroll(Scroll::Vertical, add);
         });
         self.painter().popClip();
+
+        self.ground(ground);
 
         drawEdges(self.painter(), next, edges, theme.palette.get(Slot::Accent), &theme.style);
 
@@ -195,15 +200,22 @@ impl<'f> Ui<'f> {
         let border: f32 = theme.sizes.border;
         let metrics: BoxMetrics = painter.metrics(rect, radius, border);
 
-        painter.framed(rect, radius, border, theme.palette.get(Slot::Window), theme.palette.get(Slot::Border));
+        let look: FloatStyle = theme.style.float;
+        let edge: Color = theme.tinted(theme.style.window.edge.or(look.edge), Slot::Border);
+        let page: Color = look.fill.map_or(theme.panelFill(), |tint| tint.color(&theme.palette));
+
+        painter.framed(rect, radius, border, theme.palette.get(Slot::Window), edge);
 
         super::bandIn(painter, &theme, &metrics, band.h, theme.glow());
 
         closeMark(painter, &theme, band, danger);
 
         let body: Rect = Rect::new(rect.x, band.bottom(), rect.w, rect.h - band.h);
-        painter.part(&metrics, body, theme.panelFill());
-        painter.footShade(&metrics, theme.panelFill());
+        painter.part(&metrics, body, page);
+        painter.footShade(&metrics, page);
+
+        super::floatLine(painter, &theme, rect);
+
         painter.line(mark - Vec2::new(corner, 0.0), mark - Vec2::new(0.0, corner), border, ink);
 
         self.caption(room, title, TextStyle::Heading, Align::Start, ink);

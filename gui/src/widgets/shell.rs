@@ -122,7 +122,11 @@ impl Ui<'_> {
 
         painter.pushClip(panel);
 
+        let ground: Option<Color> = self.ground(Some(fill));
+
         self.inside("shell", panel.inset(skin.shell.margin), add);
+
+        self.ground(ground);
 
         self.painter().popClip();
 

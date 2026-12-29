@@ -6,7 +6,7 @@ use crate::motion::{Clock, Fade, Motion, Part};
 use crate::paint::Layer;
 use crate::text::TextStyle;
 use crate::theme::{Control, Slot, Style, Theme};
-use crate::widgets::floating;
+use crate::widgets::floatBox;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect, spring};
 
@@ -88,13 +88,7 @@ impl Notice {
             ui.painter().roundRect(window, theme.windowRadius(), scrim);
             ui.sealed(!self.m_open, |ui| {
                 ui.faded(light, |ui| {
-                    floating(
-                        ui.painter(),
-                        &theme,
-                        rect,
-                        theme.palette.get(Slot::Window),
-                        theme.palette.get(Slot::PopupBorder),
-                    );
+                    floatBox(ui.painter(), &theme, rect, [Slot::Window, Slot::PopupBorder]);
 
                     for (index, row) in rows.iter().enumerate() {
                         let top: f32 = rect.y + skin.notice.pad + line * index as f32;
