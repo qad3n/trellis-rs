@@ -392,7 +392,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, field: &Field) {
         }
     }
 
-    if shown.is_empty() && !focused {
+    if shown.is_empty() {
         painter.text(start, shape.m_face, shape.m_size, &field.m_hint, ink.faded(theme.hintAlpha()));
     }
 
