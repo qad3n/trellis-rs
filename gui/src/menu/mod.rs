@@ -21,6 +21,7 @@ use notice::Notice;
 pub use page::MenuView;
 use page::Pages;
 pub use presets::MenuMotion;
+pub use scroll::Scrolled;
 use std::hash::Hash;
 pub use sticky::Sticky;
 use switch::Switch;

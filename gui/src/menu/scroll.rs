@@ -162,6 +162,72 @@ impl Scroller {
     }
 }
 
+// a scroll offset its caller keeps
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Scrolled {
+    pub m_offset: f32,
+    // where it is easing to, set it to move there
+    pub m_target: f32,
+    // a hand holds the bar
+    pub m_held: bool,
+    // the wheel moved it this frame
+    pub m_wheeled: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+struct Kept {
+    m_scroller: Scroller,
+    m_last: Scrolled,
+}
+
+impl Ui<'_> {
+    // wheel, easing and bar of a view whose rows the caller draws after it, bar false leaves it out
+    pub fn scrollAt(&mut self, key: impl std::hash::Hash, view: Rect, content: f32, at: &mut Scrolled, bar: bool) {
+        self.flushItem();
+
+        let id: Id = self.makeId(key);
+        let mut kept: Kept = *self.state::<Kept>(id);
+        let clock: Clock = self.clock().of(Part::Scroll);
+        let scroller: &mut Scroller = &mut kept.m_scroller;
+        scroller.m_content = content;
+        if at.m_target != kept.m_last.m_target {
+            scroller.m_target = at.m_target;
+        }
+
+        if at.m_offset != kept.m_last.m_offset {
+            scroller.m_target = at.m_offset;
+
+            scroller.m_offset.snap(at.m_offset, &clock);
+        }
+
+        let limit: f32 = scroller.limit(view.h);
+        let over: bool = self.over(view);
+
+        at.m_wheeled = false;
+        if over && limit > 0.0 {
+            let wheel: Vec2 = self.eventsMut().takeWheel();
+            if wheel.y != 0.0 {
+                scroller.wheel(wheel.y);
+
+                at.m_wheeled = true;
+            }
+        }
+
+        if bar {
+            scroller.bar(self, id.with("bar"), view, false);
+        }
+
+        at.m_offset = whole(scroller.ease(limit, &clock), self.painter().scale());
+        at.m_target = scroller.m_target;
+        at.m_held = scroller.m_grab.is_some();
+
+        self.m_gui.m_moving |= !scroller.rest();
+
+        kept.m_last = *at;
+        *self.state::<Kept>(id) = kept;
+    }
+}
+
 // room for the bar beside the content
 pub(crate) fn reserve(theme: &Theme, scrolls: bool) -> f32 {
     let menu: MenuStyle = theme.style.menu;

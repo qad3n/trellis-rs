@@ -23,7 +23,7 @@ pub use error::GuiError;
 pub use host::Cursor;
 pub use input::{Bind, Button, Input, Key, KeyPress, Shortcut, Tap};
 pub use layout::{Align, Axis, Size, Stack};
-pub use menu::{Backdrop, Menu, MenuMotion, MenuTab, MenuView, Sticky};
+pub use menu::{Backdrop, Menu, MenuMotion, MenuTab, MenuView, Scrolled, Sticky};
 pub use motion::{Clock, Fade, Motion, Part, Parts, Phase, Prefs, Profile};
 pub use paint::{BoxMetrics, Layer, Mark, Painter, Plane};
 pub use pictures::{Cut, Picture, Source};
