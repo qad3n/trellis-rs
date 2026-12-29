@@ -192,6 +192,8 @@ struct Demo {
     m_high: i32,
     m_mode: usize,
     m_basket: Vec<String>,
+    // window showing the pages
+    m_host: Option<WindowKey>,
 }
 
 // the widget gallery in a dock, one interface per system window sharing one font atlas
@@ -381,14 +383,24 @@ impl Demo {
             m_high: 6,
             m_mode: 0,
             m_basket: Vec::new(),
+            m_host: None,
         }
     }
 
     fn draw(&mut self, ui: &mut Ui<'_>, dock: &mut Dock) {
-        self.menus(ui, dock);
+        let window: WindowKey = ui.windowKey();
+        if !dock.owns(window) {
+            self.menus(ui, dock);
+        }
+
         let empty: Option<Rect> = dock.show(ui, |ui, view| match view {
             views::PAGES => self.nav(ui),
-            views::WIDGETS => self.page(ui),
+            views::WIDGETS => {
+                self.m_host = Some(ui.windowKey());
+
+                self.page(ui);
+            }
+
             views::WELCOME => welcome(ui),
             views::INSPECTOR => self.inspector(ui),
             views::CONSOLE => self.console(ui),
@@ -404,7 +416,12 @@ impl Demo {
                 dock.open(views::WIDGETS);
             }
         }
-        self.overlays(ui);
+
+        // dialogs show in the window the pages are in
+        let host: Option<WindowKey> = self.m_host.filter(|host| dock.owns(*host));
+        if host.map_or(!dock.owns(window), |host| host == window) {
+            self.overlays(ui);
+        }
     }
 
     fn log(&mut self, line: &str) {
@@ -456,6 +473,10 @@ impl Demo {
     }
 
     fn menus(&mut self, ui: &mut Ui<'_>, dock: &mut Dock) {
+        if ui.eventsMut().take(Shortcut::command(Key::Char('s'))) {
+            self.saveTheme(ui);
+        }
+
         ui.menuBar(|ui| {
             ui.menu("File", |ui| {
                 if ui.menuItem("Save theme", "Ctrl+S").tip("Write the live theme to its file").clicked() {
@@ -473,10 +494,6 @@ impl Demo {
                 if ui.menuItem("Save layout", "").tip("Keep this arrangement for the next run").clicked() {
                     self.saveLayout(ui, dock);
                 }
-        if ui.eventsMut().take(Shortcut::command(Key::Char('s'))) {
-            self.saveTheme(ui);
-        }
-
                 ui.separator();
                 ui.menuCheck(&mut self.m_floating, "Floating window", "").tip("Show the floating window");
                 for row in &PAGES {
@@ -952,7 +969,7 @@ impl Demo {
 
     fn overlays(&mut self, ui: &mut Ui<'_>) {
         ui.window("Floating window", &mut self.m_floating, |ui| {
-            ui.label("Drag the title band to move it and the corner to resize it.");
+            ui.label("Drag the title band to move it and any side to resize it.");
             ui.badge("Moveable", Status::Ok).tip("Windows stay inside the screen");
         });
 
@@ -1043,8 +1060,8 @@ fn tableCell(ui: &mut Ui<'_>, cell: Cell, record: &mut Record) -> bool {
 fn welcome(ui: &mut Ui<'_>) {
     ui.heading("Widget gallery");
     ui.label("Every page of the Pages view shows one family of widgets in the Widgets view.");
-    ui.label("Drag a tab onto another stack, an edge or a split zone to move it, or out to float it.");
-    ui.label("Right click a tab to float it, open it in its own window or close it. Ctrl+Tab cycles tabs.");
+    ui.label("Drag a tab onto another stack, an edge or a split zone to move it.");
+    ui.label("Right click a tab to open it in its own window or close it. Ctrl+Tab cycles tabs.");
 }
 
 impl App for Gallery {
