@@ -1,3 +1,4 @@
+use super::surface::LIGHT_KEY;
 use crate::context::{Id, Ui};
 use crate::motion::{Fade, Part};
 use trellis_core::Vec2;
@@ -18,7 +19,7 @@ impl Ui<'_> {
     // the light of a surface opening over its size, starting dark when it did not draw last frame
     pub(crate) fn opening(&mut self, part: Part, id: Id, extent: f32) -> f32 {
         let fresh: bool = !self.shownBefore(id);
-        self.motionOf(part, id.with("light"), 0.0, |light, clock| {
+        self.motionOf(part, id.with(LIGHT_KEY), 0.0, |light, clock| {
             if fresh {
                 light.snap(0.0, clock);
             }

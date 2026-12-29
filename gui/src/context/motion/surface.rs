@@ -4,6 +4,10 @@ use crate::paint::{Snapshot, Tape};
 use trellis_core::Vec2;
 use trellis_core::math::{Rect, spring};
 
+// where a surface keeps its own light
+pub(crate) const LIGHT_KEY: &str = "light";
+const DAWN_KEY: &str = "window dawn";
+
 // how a surface leaves once it stops drawing, by what took it away
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Exit {
@@ -20,11 +24,30 @@ pub enum Exit {
 // a surface that stopped drawing, replayed from its last frame while its light fades
 #[derive(Clone, Debug)]
 pub(crate) struct Fading {
-    pub(super) m_snapshot: Snapshot,
-    pub(super) m_light: Motion,
+    pub(crate) m_snapshot: Snapshot,
+    pub(crate) m_light: Motion,
+    // light last frame drew it at
+    m_drawn: f32,
 }
 
-const DAWN_KEY: &str = "window dawn";
+impl Fading {
+    pub(crate) fn new(snapshot: Snapshot, mut light: Motion, profile: Profile, clock: &Clock) -> Self {
+        let drawn: f32 = light.light(clock);
+
+        light.vent(0.0, profile, clock);
+        Self { m_snapshot: snapshot, m_light: light, m_drawn: drawn }
+    }
+
+    // share of the recorded look left
+    pub(crate) fn alpha(&mut self, clock: &Clock) -> f32 {
+        let light: f32 = self.m_light.light(clock);
+        if self.m_drawn <= 0.0 {
+            return 0.0;
+        }
+
+        (light / self.m_drawn).min(1.0)
+    }
+}
 
 impl Ui<'_> {
     // records a surface's shapes under the id so it fades out from its last frame by the exit once it
@@ -32,7 +55,9 @@ impl Ui<'_> {
     pub fn surface<R>(&mut self, id: Id, exit: Exit, add: impl FnOnce(&mut Self) -> R) -> R {
         self.flushItem();
 
-        self.m_gui.m_ghosts.remove(&id);
+        if let Some(fading) = self.m_gui.m_ghosts.remove(&id) {
+            self.resume(id, fading.m_light, exit);
+        }
 
         let tape: Tape = self.m_gui.m_painter.startTape();
         let result: R = add(self);
@@ -43,6 +68,18 @@ impl Ui<'_> {
 
         self.m_gui.m_exits.insert(id, exit);
         result
+    }
+
+    // sheet back mid fade carries on from its light
+    fn resume(&mut self, id: Id, light: Motion, exit: Exit) {
+        let key: Id = id.with(LIGHT_KEY);
+        if self.m_gui.m_storage.peek::<Motion>(key).is_none() {
+            return;
+        }
+
+        *self.state::<Motion>(key) = light;
+
+        self.m_gui.m_lastExits.insert(id, exit);
     }
 
     // a new window lights in over its size on its first frames
@@ -70,20 +107,20 @@ impl Ui<'_> {
                 continue;
             };
 
-            let mut light: Motion = Motion::at(1.0, &clock);
+            let kept: Option<Motion> = self.m_gui.m_storage.peek::<Motion>(id.with(LIGHT_KEY)).copied();
+            let light: Motion = kept.unwrap_or_else(|| Motion::at(1.0, &clock));
             let profile: Profile = match exit {
                 Exit::Cut | Exit::Snap => clock.light(),
                 Exit::Release => clock.release(snapshot.extent()),
                 Exit::Frame(extent) => clock.frameLight(extent),
             };
-            light.vent(0.0, profile, &clock);
 
-            self.m_gui.m_ghosts.insert(id, Fading { m_snapshot: snapshot, m_light: light });
+            self.m_gui.m_ghosts.insert(id, Fading::new(snapshot, light, profile, &clock));
         }
 
         let gui: &mut crate::context::Gui = &mut *self.m_gui;
         for fading in gui.m_ghosts.values_mut() {
-            let alpha: f32 = fading.m_light.light(&gui.m_clock);
+            let alpha: f32 = fading.alpha(&gui.m_clock);
 
             gui.m_moving |= !fading.m_light.rest();
 

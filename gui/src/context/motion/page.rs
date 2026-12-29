@@ -19,10 +19,9 @@ impl Page {
     fn turn(&mut self, to: Id, snapshot: Option<Snapshot>, clock: &Clock) {
         let ghost: Option<Fading> = self.m_ghost.take().filter(|_| self.m_left == Some(to));
         let incoming: Motion = ghost.map_or_else(|| Motion::at(0.0, clock), |ghost| ghost.m_light);
-        let mut leaving: Motion = std::mem::replace(&mut self.m_incoming, incoming);
-        leaving.vent(0.0, clock.light(), clock);
+        let leaving: Motion = std::mem::replace(&mut self.m_incoming, incoming);
 
-        self.m_ghost = snapshot.map(|snapshot| Fading { m_snapshot: snapshot, m_light: leaving });
+        self.m_ghost = snapshot.map(|snapshot| Fading::new(snapshot, leaving, clock.light(), clock));
         self.m_left = self.m_key;
     }
 }
@@ -48,7 +47,7 @@ impl Ui<'_> {
         }
         page.m_key = Some(current);
         if let Some(ghost) = &mut page.m_ghost {
-            let alpha: f32 = ghost.m_light.light(&clock);
+            let alpha: f32 = ghost.alpha(&clock);
 
             self.m_gui.m_moving |= !ghost.m_light.rest();
 
