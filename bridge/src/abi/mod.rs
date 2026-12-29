@@ -1,3 +1,4 @@
+mod canvas;
 mod input;
 mod menu;
 mod parts;
@@ -7,6 +8,7 @@ mod session;
 
 use crate::guard::guard;
 use crate::session::Session;
+pub use canvas::*;
 pub use input::*;
 pub use menu::*;
 pub use parts::*;
