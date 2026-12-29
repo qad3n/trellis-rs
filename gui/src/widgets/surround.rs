@@ -57,6 +57,13 @@ impl Ui<'_> {
         }
     }
 
+    // window texture alone over a plain area
+    pub(crate) fn cloth(&mut self, rect: Rect) {
+        if let Some(sprite) = self.texture() {
+            self.painter().tiled(&sprite, rect);
+        }
+    }
+
     fn texture(&mut self) -> Option<Sprite> {
         let theme: &Theme = self.theme();
         let (texture, palette): (TextureStyle, Palette) = (theme.style.texture, theme.palette);

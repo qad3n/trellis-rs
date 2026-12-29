@@ -2,9 +2,11 @@ use super::scroll::Scroll;
 use super::{Item, Look, glyph};
 use crate::context::{Id, Ui};
 use crate::layout::{Align, Stack};
+use crate::menu::closedRail;
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
+use crate::theme::shape::RailMark;
 use crate::theme::{Control, Paint, Slot, Space, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
@@ -29,7 +31,11 @@ impl<'f> Ui<'f> {
         let height: f32 = self.available().h;
         let rect: Rect = self.place(Vec2::new(theme.sizes.sidebar, height));
         let painter: &mut Painter = self.painter();
-        painter.roundRect(rect, theme.rounding.panel, theme.sidebarFill());
+        if theme.style.nav.mark == RailMark::Join {
+            closedRail(painter, &theme, rect);
+        } else {
+            painter.roundRect(rect, theme.rounding.panel, theme.sidebarFill());
+        }
 
         let stack: Stack = Stack::vertical().withPadding(Space::Xs);
         self.stackAt("nav", rect, stack, |ui| {

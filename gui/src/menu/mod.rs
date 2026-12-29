@@ -25,6 +25,7 @@ use std::hash::Hash;
 pub use sticky::Sticky;
 use switch::Switch;
 use tabs::{TabState, fitTabs};
+pub(crate) use tabs::{closedRail, parted, shelf};
 use trellis_core::Vec2;
 use trellis_core::math::{Rect, spring};
 use trellis_render::Sprite;

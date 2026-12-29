@@ -5,7 +5,7 @@ use crate::headless::Role;
 use crate::host::{Commands, Cursor, Modifiers, PointerButton, WindowKey};
 use crate::input::{Key, Shortcut};
 use crate::layout::Stack as Flow;
-use crate::paint::Painter;
+use crate::paint::{Mark, Painter};
 use crate::response::{ItemState, Sense};
 use crate::theme::{Slot, Space, Theme};
 use crate::widgets::{Look, Shift, Tab, crossRect, keyedTip};
@@ -75,7 +75,7 @@ fn strip(ui: &mut Ui<'_>, source: &Source<'_>, tabs: Tabs<'_>, rect: Rect, actio
     let (dock, views): (Id, &[View]) = (source.m_dock, source.m_views);
     let theme: Theme = *ui.theme();
 
-    ui.tabStrip(rect);
+    let joint: Option<Mark> = ui.tabStrip(rect);
 
     let widths: Vec<f32> = widths(ui, views, &tabs);
     let shift: Shift = ui.tabSlide(dock.with(("slide", tabs.m_key)), &widths, tabs.m_active, rect);
@@ -144,6 +144,8 @@ fn strip(ui: &mut Ui<'_>, source: &Source<'_>, tabs: Tabs<'_>, rect: Rect, actio
     }
     ui.painter().popClip();
 
+    ui.tabJoint(dock.with(("strip", tabs.m_key)), joint, rect, chosen);
+
     let slot: Option<usize> = carried.and(along).map(|_| passed);
     Strip { m_select: select, m_drag: drag, m_slot: slot }
 }
@@ -167,6 +169,11 @@ fn tabMenu(ui: &mut Ui<'_>, view: &str, popped: bool, actions: &mut Vec<Action>)
 // a view's own interface clipped to its rect, its ids follow the view wherever it is docked, and a tab switch
 // in the stack fades the view it left out below it
 fn content(ui: &mut Ui<'_>, stack: Id, view: &str, rect: Rect, body: &mut impl FnMut(&mut Ui<'_>, &str)) {
+    let theme: Theme = *ui.theme();
+    // texture covers the panel fill
+    let woven: bool = !theme.style.texture.rows.empty();
+    let ground: Option<Color> = ui.ground(woven.then(|| theme.palette.get(Slot::Window)));
+
     ui.painter().pushClip(rect);
     ui.page(stack, view, |ui| {
         ui.id(("dock view", view), |ui| {
@@ -174,6 +181,8 @@ fn content(ui: &mut Ui<'_>, stack: Id, view: &str, rect: Rect, body: &mut impl F
         });
     });
     ui.painter().popClip();
+
+    ui.ground(ground);
 }
 
 impl Dock {
@@ -279,10 +288,11 @@ impl Dock {
         body: &mut impl FnMut(&mut Ui<'_>, &str),
     ) -> Option<Rect> {
         let theme: Theme = *ui.theme();
-        let band: Rect = Rect::new(rect.x, rect.y, rect.w, theme.sizes.title_band);
+        let band: Rect = Rect::new(rect.x, rect.y, rect.w, theme.style.tabs.band(theme.sizes.title_band));
         let inner: Rect = Rect::new(rect.x, band.bottom(), rect.w, (rect.h - band.h).max(0.0));
 
         ui.painter().rect(rect, theme.palette.get(Slot::Panel));
+        ui.cloth(rect);
 
         let stack: &tree::Stack = self.m_root.stack(id)?;
         let source: Source<'_> = Source {
@@ -311,10 +321,11 @@ impl Dock {
     fn showPopped(&mut self, ui: &mut Ui<'_>, index: usize, body: &mut impl FnMut(&mut Ui<'_>, &str)) {
         let theme: Theme = *ui.theme();
         let screen: Rect = ui.screen();
-        let band: Rect = Rect::new(screen.x, screen.y, screen.w, theme.sizes.title_band);
+        let band: Rect = Rect::new(screen.x, screen.y, screen.w, theme.style.tabs.band(theme.sizes.title_band));
         let inner: Rect = Rect::new(screen.x, band.bottom(), screen.w, (screen.h - band.h).max(0.0));
 
         ui.painter().rect(screen, theme.palette.get(Slot::Panel));
+        ui.cloth(screen);
 
         let view: &String = &self.m_windows[index].1;
         if ui.eventsMut().take(Shortcut::new(Key::Char('w'), Modifiers::CTRL)) {

@@ -5,11 +5,12 @@ use crate::context::{Id, Ui};
 use crate::host::PointerButton;
 use crate::input::{Button, Key, Shortcut};
 use crate::layout::{Align, Stack};
+use crate::menu::shelf;
 use crate::motion::Part;
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
-use crate::theme::shape::Chosen;
+use crate::theme::shape::{Chosen, RailMark};
 use crate::theme::{Control, Paint, Slot, Space, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
@@ -76,8 +77,12 @@ impl<'f> Ui<'f> {
         let rect: Rect = self.place(Vec2::new(width, theme.sizes.control + theme.spacing.xs * 2.0));
         let state: ItemState = self.interact(id, rect, Sense::hover());
         let painter: &mut Painter = self.painter();
-        painter.rect(rect, theme.palette.get(Slot::TitleBar));
-        painter.underline(rect, theme.sizes.border, theme.palette.get(Slot::Border));
+        if theme.style.tabs.strip == RailMark::Join {
+            shelf(painter, &theme, rect);
+        } else {
+            painter.rect(rect, theme.palette.get(Slot::TitleBar));
+            painter.underline(rect, theme.sizes.border, theme.palette.get(Slot::Border));
+        }
 
         let outer: Option<Id> = self.m_popups.m_bar.replace(id);
         let stack: Stack = Stack::horizontal().withGap(Space::None).withPadding(Space::Xs);

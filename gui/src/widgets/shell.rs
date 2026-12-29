@@ -2,9 +2,11 @@ use super::{Look, glyph};
 use crate::context::{Id, Ui};
 use crate::headless::Role;
 use crate::layout::Align;
+use crate::menu::shelf;
 use crate::paint::Painter;
 use crate::response::{ItemState, Sense};
 use crate::text::{Face, TextStyle};
+use crate::theme::shape::RailMark;
 use crate::theme::{Slot, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
@@ -88,7 +90,11 @@ impl Ui<'_> {
         self.surround(screen, 0.0);
 
         let painter: &mut Painter = self.painter();
-        super::titleBand(painter, &theme, band, 0.0, theme.glow());
+        if skin.tabs.strip == RailMark::Join {
+            shelf(painter, &theme, band);
+        } else {
+            super::titleBand(painter, &theme, band, 0.0, theme.glow());
+        }
 
         if striped {
             painter.rect(Rect::new(room.x, room.y, room.w, skin.shell.stripe), theme.palette.get(Slot::Accent));

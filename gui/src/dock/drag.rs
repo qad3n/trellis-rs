@@ -51,7 +51,7 @@ impl Dock {
 
     // a drag that stays on its own tab strip changes nothing
     fn target(&self, view: &str, pointer: Vec2, theme: &Theme) -> Drop {
-        let strip: f32 = theme.sizes.title_band;
+        let strip: f32 = theme.style.tabs.band(theme.sizes.title_band);
         let home: Option<u32> = self.m_root.holder(view).filter(|id| {
             let held =
                 |(known, rect): &(u32, Rect)| known == id && Rect::new(rect.x, rect.y, rect.w, strip).contains(pointer);

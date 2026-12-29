@@ -4,11 +4,13 @@ use crate::context::{Id, Ui};
 use crate::headless::Role;
 use crate::host::PointerButton;
 use crate::input::Key;
+use crate::menu::{parted, shelf};
 use crate::motion::Part;
-use crate::paint::Painter;
+use crate::paint::{Mark, Painter};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
-use crate::theme::{Control, Slot, Style, Theme};
+use crate::theme::shape::RailMark;
+use crate::theme::{Control, Paint, Slot, Style, Theme};
 use std::borrow::Cow;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
@@ -210,7 +212,7 @@ impl<'f> Ui<'f> {
         let id: Id = self.makeId("tabs");
         let theme: Theme = *self.theme();
         let width: f32 = self.available().w;
-        let rect: Rect = self.place(Vec2::new(width, theme.sizes.title_band));
+        let rect: Rect = self.place(Vec2::new(width, theme.style.tabs.band(theme.sizes.title_band)));
 
         bar.m_selected = bar.m_selected.min(tabs.len().saturating_sub(1));
 
@@ -219,7 +221,7 @@ impl<'f> Ui<'f> {
         if let Some(next) = self.tabKeys(&ids, bar.m_selected) {
             bar.m_selected = next;
         }
-        self.tabStrip(rect);
+        let joint: Option<Mark> = self.tabStrip(rect);
 
         let middle: bool = self.events().button(PointerButton::Middle).m_pressed;
         let widths: Vec<f32> = tabs.iter().map(|tab| self.tabWidth(tab)).collect();
@@ -262,17 +264,39 @@ impl<'f> Ui<'f> {
         }
         self.painter().popClip();
 
+        self.tabJoint(id, joint, rect, chosen);
+
         let mut state: ItemState = self.interact(id, rect, Sense::hover());
         state.m_changed = bar.m_selected != before;
         self.add(state, Look::None)
     }
 
-    // tabs cover line at strip foot
-    pub(crate) fn tabStrip(&mut self, rect: Rect) {
+    // tabs cover line at strip foot, a joined strip is painted once its open tab is known
+    pub(crate) fn tabStrip(&mut self, rect: Rect) -> Option<Mark> {
         let theme: Theme = *self.theme();
         let painter: &mut Painter = self.painter();
+        if theme.style.tabs.strip == RailMark::Join {
+            return Some(painter.reserve());
+        }
+
         painter.rect(rect, theme.palette.get(Slot::TitleBar));
         painter.underline(rect, theme.sizes.border, theme.palette.get(Slot::Border));
+        None
+    }
+
+    // the strip parted around its open tab
+    pub(crate) fn tabJoint(&mut self, id: Id, joint: Option<Mark>, strip: Rect, open: Option<Rect>) {
+        let Some(mark) = joint else {
+            return;
+        };
+
+        let theme: Theme = *self.theme();
+        let cell: Option<Rect> = open.map(|cell| cell.intersection(&strip)).filter(|cell| cell.w > 0.0);
+        let gap: Option<Rect> = cell.map(|cell| self.anchored(id.with("gap"), strip.pos(), cell, false));
+        self.painter().fillMark(mark, |painter| match gap {
+            Some(gap) => parted(painter, &theme, strip, gap),
+            None => shelf(painter, &theme, strip),
+        });
     }
 
     pub(crate) fn tabWidth(&mut self, tab: &Tab<'_>) -> f32 {
@@ -313,7 +337,6 @@ impl<'f> Ui<'f> {
         let label: Vec2 = self.measure(style, tab.m_label);
         let chosen: f32 = self.toggled(state.m_id.with(super::lights::ON), selected);
         let lit: f32 = super::hovered(self, state);
-        let ink: Color = theme.palette.get(Slot::MutedText).lerp(theme.palette.get(Slot::Text), chosen);
         let icon: Option<(Sprite, Rect)> =
             tab.m_icon.map(|sprite| (sprite, glyph::slot(cell, cell.x + theme.spacing.md, theme.sizes.icon)));
         let left: f32 = icon.map_or(cell.x + theme.spacing.md, |(_, slot)| slot.right() + theme.spacing.sm);
@@ -322,15 +345,23 @@ impl<'f> Ui<'f> {
             .map_or(0.0, |close| self.lightOf(Part::Hover, close.m_id.with(super::lights::HOVER), close.m_hovered));
         let accent: Color = theme.palette.get(Slot::Accent);
         let ring: f32 = super::ring(self, state);
-        let control: Control = if selected {
-            Control::ActiveSub
-        } else {
-            Control::SubTab
+        let joined: bool = skin.tabs.strip == RailMark::Join;
+        let control: Control = match (joined, selected) {
+            (true, true) => Control::ActiveTab,
+            (true, false) => Control::Tab,
+            (false, true) => Control::ActiveSub,
+            (false, false) => Control::SubTab,
         };
-        let fill: Color = theme.chrome(control).paint(lit, super::held(state)).m_fill;
+        let paint: Paint = theme.chrome(control).paint(lit, super::held(state));
+        let (rest, open): (Color, Color) = (theme.palette.get(Slot::MutedText), theme.palette.get(Slot::Text));
+        let ink: Color = if joined {
+            paint.ink(if selected { open } else { rest })
+        } else {
+            rest.lerp(open, chosen)
+        };
 
         let painter: &mut Painter = self.painter();
-        painter.rect(cell, fill);
+        painter.blended(cell, 0.0, theme.sizes.border, [paint.m_fill, paint.m_foot], paint.m_border);
         painter.border(cell, 0.0, theme.sizes.border, accent.withAlpha(accent.m_a * ring));
         if let Some((sprite, slot)) = icon {
             painter.sprite(sprite, slot, Color::WHITE);
@@ -356,8 +387,8 @@ impl<'f> Ui<'f> {
         glyph::cross(
             painter,
             close.m_rect.center(),
-            close.m_rect.w,
-            theme.sizes.border * skin.glyph.stroke,
+            skin.tabs.cross.unwrap_or(close.m_rect.w),
+            theme.sizes.border * skin.tabs.stroke.unwrap_or(skin.glyph.stroke),
             ink.withAlpha(ink.m_a * shown),
             &skin,
         );
