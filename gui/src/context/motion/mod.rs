@@ -8,11 +8,14 @@ mod surface;
 
 use super::{Id, Ui};
 use crate::motion::{Clock, Fade, Motion, Part, Prefs, Profile};
+use crate::response::ItemState;
 use crate::theme::Slot;
 pub use surface::Exit;
 pub(crate) use surface::Fading;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect, lerp, spring};
+
+const DIM_KEY: &str = "dim";
 
 // the latest value and the one before it
 #[derive(Clone, Copy, Debug)]
@@ -110,6 +113,21 @@ impl Ui<'_> {
     pub(crate) fn toggled(&mut self, id: Id, on: bool) -> f32 {
         let seed: f32 = if on { 1.0 } else { 0.0 };
         self.motion(id, seed, |light, clock| Fade::cut(light, on, clock))
+    }
+
+    // strength of content easing between enabled and disabled
+    pub(crate) fn dimness(&mut self, id: Id, enabled: bool) -> f32 {
+        let least: f32 = self.m_gui.m_theme.disabled;
+        lerp(least, 1.0, self.toggled(id.with(DIM_KEY), enabled))
+    }
+
+    // strength of one widget, full inside disabled scope
+    pub(crate) fn strength(&mut self, state: &ItemState) -> f32 {
+        if self.m_disabled > 0 {
+            return 1.0;
+        }
+
+        self.dimness(state.m_id, state.m_enabled)
     }
 
     // hover, press and focus light, cut fast when it goes

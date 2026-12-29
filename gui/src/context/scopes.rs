@@ -493,11 +493,8 @@ impl Ui<'_> {
         self.flushItem();
 
         let depth: u32 = u32::from(condition);
-        let dim: f32 = if condition {
-            self.m_gui.m_theme.disabled
-        } else {
-            1.0
-        };
+        let id: Id = self.makeId("disabled");
+        let dim: f32 = self.dimness(id, !condition);
         let previous: f32 = self.m_gui.m_painter.alpha();
         self.m_gui.m_painter.setAlpha(previous * dim);
 

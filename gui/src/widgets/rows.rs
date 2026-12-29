@@ -203,12 +203,7 @@ impl<'f> Ui<'f> {
 
     // draws at the alpha a queued widget with this state would have
     pub(crate) fn dimmed<R>(&mut self, state: &ItemState, add: impl FnOnce(&mut Self) -> R) -> R {
-        let theme: &Theme = self.theme();
-        let alpha: f32 = if state.m_enabled || !self.interactive() {
-            1.0
-        } else {
-            theme.disabled
-        };
+        let alpha: f32 = self.strength(state);
         self.faded(alpha, add)
     }
 

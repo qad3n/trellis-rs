@@ -448,13 +448,7 @@ impl<'f> Ui<'f> {
             return;
         };
 
-        let enabled: bool = item.m_state.m_enabled;
-        let scoped: bool = self.m_disabled > 0;
-        let dim: f32 = if enabled || scoped {
-            1.0
-        } else {
-            self.m_gui.m_theme.disabled
-        };
+        let dim: f32 = self.strength(&item.m_state);
         let previous: f32 = self.m_gui.m_painter.alpha();
         self.m_gui.m_painter.setAlpha(previous * dim);
 
