@@ -2,6 +2,7 @@ use super::{Item, Look};
 use crate::context::{Id, Ui};
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
+use crate::theme::style::SwatchStyle;
 use crate::theme::{Control, Paint, Slot, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
@@ -25,13 +26,15 @@ impl<'f> Ui<'f> {
 pub(crate) fn paintSwatch(ui: &mut Ui<'_>, item: &Item, color: Color) {
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
-    let edge: Color = ui.color(Slot::WidgetPressed);
+    let theme: Theme = *ui.theme();
+    let look: SwatchStyle = theme.style.swatch;
+    let edge: Color = look.edge.map_or(theme.palette.get(Slot::WidgetPressed), |edge| edge.color(&theme.palette));
     let checker: Option<Sprite> = if color.m_a < 1.0 { ui.checker() } else { None };
     let painter: &mut Painter = ui.painter();
     if let Some(checker) = checker {
         painter.sprite(checker, rect, Color::WHITE);
     }
-    painter.rect(rect, color);
+    painter.blended(rect, 0.0, 0.0, [color, color.faded(look.fade)], Color::CLEAR);
     painter.outline(rect, edge);
 
     super::focusRing(ui, state);

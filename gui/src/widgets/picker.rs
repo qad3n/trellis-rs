@@ -189,7 +189,7 @@ impl<'f> Ui<'f> {
     fn pick(&mut self, color: &mut Color, mut rainbow: Option<&mut Rainbow>) -> Response<'_, 'f> {
         let skin: Style = self.theme().style;
         let id: Id = self.makeId("color");
-        let side: Vec2 = Vec2::splat(skin.swatch.size);
+        let side: Vec2 = Vec2::new(skin.swatch.size, skin.swatch.height.unwrap_or(skin.swatch.size));
         let rect: Rect = Rect::fromPosSize(self.place(side).pos(), side);
         let mut state: ItemState = self.interact(id, rect, Sense::click().focusable());
         if state.m_clicked {
@@ -352,12 +352,12 @@ impl<'f> Ui<'f> {
 
         let state: ItemState = self.interact(id, bar, Sense::drag().focusable());
         if let Some(pointer) = self.events().pointer().filter(|_| state.m_pressed) {
-            let ratio: f32 = slider::ratioAt(bar, self.theme().sizes.thumb, pointer.x);
+            let ratio: f32 = slider::ratioAt(bar, slider::thumb(self.theme()), pointer.x);
             *speed = lerp(Rainbow::SPEED_MIN, Rainbow::SPEED_MAX, ratio);
         }
 
         let ratio: f32 = inverseLerp(Rainbow::SPEED_MIN, Rainbow::SPEED_MAX, *speed);
-        slider::paintTrack(self, &state, bar, ratio);
+        slider::paintTrack(self, &state, bar, ratio, "");
 
         let muted: Color = self.color(Slot::MutedText);
         let shown: String = format!("{}x", bounds.format(f64::from(*speed)));

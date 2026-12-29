@@ -41,6 +41,46 @@ pub enum ThumbShape {
     #[default]
     Round,
     Square,
+    // fill runs to value with no thumb
+    None,
+}
+
+// where a slider shows its value
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ValuePlace {
+    #[default]
+    Beside,
+    // centred on end of fill
+    End,
+}
+
+// where the label of a control row goes
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LabelPlace {
+    #[default]
+    Beside,
+    Above,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ListMark {
+    #[default]
+    Letter,
+    Triangle,
+}
+
+// how a list shows its chosen rows
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Chosen {
+    // wash with an accent bar or tick box
+    #[default]
+    Bar,
+    // bold accent text
+    Ink,
 }
 
 // where the title of a box goes

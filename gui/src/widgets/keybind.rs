@@ -87,8 +87,7 @@ impl<'f> Ui<'f> {
         self.listen(id, chord);
 
         let width: f32 = self.keyWidth(id, chord, row.m_rect.w);
-        let rect: Rect = Rect::new(row.m_rect.right() - width, row.m_rect.y, width, row.m_rect.h);
-        let name: Rect = Rect::new(row.m_rect.x, row.m_rect.y, rect.x - skin.keybind.gap - row.m_rect.x, row.m_rect.h);
+        let (name, rect): (Rect, Rect) = self.endParts(row.m_rect, width, skin.keybind.gap);
         self.rowLabel(&row, name, label);
 
         self.enabled(row.m_enabled);

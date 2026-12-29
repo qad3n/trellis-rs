@@ -1,11 +1,15 @@
 use super::few::Few;
 use super::pattern::{Pattern, SHADES};
-use super::shape::{CheckMark, Columns, Corners, HeaderShape, Relief, TabMark, ThumbShape, TitlePlace};
+use super::shape::{
+    CheckMark, Chosen, Columns, Corners, HeaderShape, LabelPlace, ListMark, Relief, TabMark, ThumbShape, TitlePlace,
+    ValuePlace,
+};
 use super::tint::Tint;
 use crate::error::GuiError;
 use crate::text::TextStyle;
 use serde::{Deserialize, Serialize};
 use trellis_core::Vec2;
+use trellis_core::math::Rect;
 
 // largest measurement a style file may hold
 const MOST: f32 = 4096.0;
@@ -27,7 +31,23 @@ macro_rules! checked {
     };
 }
 
-checked!(TextStyle, CheckMark, Columns, Corners, HeaderShape, Pattern, Relief, TabMark, ThumbShape, Tint, TitlePlace);
+checked!(
+    Chosen,
+    LabelPlace,
+    ListMark,
+    ValuePlace,
+    TextStyle,
+    CheckMark,
+    Columns,
+    Corners,
+    HeaderShape,
+    Pattern,
+    Relief,
+    TabMark,
+    ThumbShape,
+    Tint,
+    TitlePlace
+);
 
 impl<T: Checked> Checked for Option<T> {
     fn check(&self, name: &str) -> Result<(), GuiError> { self.as_ref().map_or(Ok(()), |value| value.check(name)) }
@@ -160,6 +180,9 @@ sections! {
         knob: f32 = 3.0,
         edge: f32 = 1.0,
         below: f32 = 2.0,
+        text: TextStyle = TextStyle::Strong,
+        // room between box and label in place of the usual one
+        gap: Option<f32> = None,
     }
     chip: ChipStyle {
         height: f32 = 18.0,
@@ -207,6 +230,14 @@ sections! {
     dropdown: DropdownStyle {
         left: f32 = 10.0,
         right: f32 = 20.0,
+        mark: ListMark = ListMark::Letter,
+        // triangle size and its room from right edge
+        mark_width: f32 = 8.0,
+        mark_height: f32 = 4.0,
+        mark_right: f32 = 8.0,
+        mark_ink: Option<Tint> = None,
+        // copy one line above triangle
+        mark_shade: Option<Tint> = None,
     }
     empty: EmptyStyle {
         header: TextStyle = TextStyle::Heading,
@@ -260,11 +291,16 @@ sections! {
         swatch: f32 = 30.0,
         text: TextStyle = TextStyle::Strong,
         pad: f32 = 4.0,
+        // row height in place of the usual one
+        height: Option<f32> = None,
     }
     item: ItemStyle {
         left: f32 = 10.0,
         right: f32 = 4.0,
         slack: f32 = 10.0,
+        // row height in place of the usual one
+        height: Option<f32> = None,
+        chosen: Chosen = Chosen::Bar,
     }
     keybind: KeybindStyle {
         text: TextStyle = TextStyle::Compact,
@@ -391,6 +427,10 @@ sections! {
     popup: PopupStyle {
         gap: f32 = 2.0,
         beside: f32 = 6.0,
+        // room above first row and below last
+        pad: f32 = 0.0,
+        fill: Option<Tint> = None,
+        edge: Option<Tint> = None,
     }
     progress: ProgressStyle {
         busy: f32 = 0.3,
@@ -402,6 +442,12 @@ sections! {
     rows: RowsStyle {
         label: f32 = 125.0,
         name: TextStyle = TextStyle::Strong,
+        place: LabelPlace = LabelPlace::Beside,
+        // height of a label above its control
+        above: f32 = 14.0,
+        // start and widest size of rows with labels above
+        indent: f32 = 0.0,
+        width: Option<f32> = None,
     }
     scroll: ScrollStyle {
         least: f32 = 20.0,
@@ -461,6 +507,12 @@ sections! {
     }
     slider: SliderStyle {
         thumb: ThumbShape = ThumbShape::Round,
+        value: ValuePlace = ValuePlace::Beside,
+        text: TextStyle = TextStyle::Compact,
+        ink: Option<Tint> = None,
+        relief: Relief = Relief::None,
+        // how far a value on the fill hangs below the track middle
+        drop: f32 = 0.0,
     }
     stripe: StripeStyle {
         tint: f32 = 0.12,
@@ -476,6 +528,11 @@ sections! {
     }
     swatch: SwatchStyle {
         size: f32 = 22.0,
+        // same as size while unset
+        height: Option<f32> = None,
+        // colour strength at foot
+        fade: f32 = 1.0,
+        edge: Option<Tint> = None,
     }
     tabs: TabsStyle {
         mark: TabMark = TabMark::Under,
@@ -525,6 +582,37 @@ impl CardStyle {
     pub(crate) fn pad(&self, usual: f32) -> Vec2 { Vec2::new(self.pad_x.unwrap_or(usual), self.pad_y.unwrap_or(usual)) }
 }
 
+impl CheckStyle {
+    pub(crate) fn room(&self, usual: f32) -> f32 { self.gap.unwrap_or(usual) }
+}
+
+impl RowsStyle {
+    // part of a row with labels above that holds label and control
+    pub(crate) fn body(&self, row: Rect) -> Rect {
+        if self.place == LabelPlace::Beside {
+            return row;
+        }
+
+        let room: f32 = (row.w - self.indent).max(0.0);
+        Rect::new(row.x + self.indent, row.y, self.width.map_or(room, |width| width.min(room)), row.h)
+    }
+
+    // label then control
+    pub(crate) fn split(&self, row: Rect) -> (Rect, Rect) {
+        match self.place {
+            LabelPlace::Beside => row.splitLeft(self.label),
+            LabelPlace::Above => self.body(row).splitTop(self.above),
+        }
+    }
+
+    pub(crate) fn height(&self, control: f32) -> f32 {
+        match self.place {
+            LabelPlace::Beside => control,
+            LabelPlace::Above => control + self.above,
+        }
+    }
+}
+
 impl TextureStyle {
     fn agree(&self) -> Result<(), GuiError> {
         let (needed, given): (usize, usize) = (self.rows.shades(), self.colors.len());
@@ -538,8 +626,10 @@ impl TextureStyle {
 
 #[cfg(test)]
 mod tests {
+    use super::RowsStyle;
     use crate::theme::Theme;
     use trellis_core::Vec2;
+    use trellis_core::math::Rect;
 
     fn refused(text: &str, field: &str) {
         let error: String = Theme::parse(text).unwrap_err().to_string();
@@ -595,5 +685,33 @@ mod tests {
         assert_eq!(kept("[style.blocks]\ncolumns = \"filled\"\nrow_gap = 4.0\n").style.blocks.below(), 4.0);
 
         assert_eq!(Theme::default().style.blocks.below(), 12.0);
+    }
+
+    #[test]
+    fn labelsAboveSplitTheIndentedRow() {
+        let row: Rect = Rect::new(10.0, 10.0, 300.0, 35.0);
+        let beside: RowsStyle = Theme::default().style.rows;
+        assert_eq!(beside.split(row), row.splitLeft(125.0));
+        assert_eq!(beside.height(21.0), 21.0);
+
+        let above: RowsStyle =
+            kept("[style.rows]\nplace = \"above\"\nabove = 14.0\nindent = 20.0\nwidth = 158.0\n").style.rows;
+        let (label, control): (Rect, Rect) = above.split(row);
+        assert_eq!(label, Rect::new(30.0, 10.0, 158.0, 14.0));
+        assert_eq!(control, Rect::new(30.0, 24.0, 158.0, 21.0));
+        assert_eq!(above.height(21.0), 35.0);
+    }
+
+    #[test]
+    fn controlsTakeTheirShapes() {
+        kept("[style.slider]\nthumb = \"none\"\nvalue = \"end\"\nrelief = \"outline\"\nink = \"text\"\n");
+        kept("[style.dropdown]\nmark = \"triangle\"\nmark_ink = \"#a2a2a2\"\nmark_shade = \"#000000\"\n");
+        kept("[style.item]\nchosen = \"ink\"\nheight = 14.0\n");
+        kept("[style.swatch]\nheight = 8.0\nfade = 0.6\nedge = \"#0a0a0a\"\n");
+        kept("[style.check]\ntext = \"body\"\ngap = 12.0\n");
+        kept("[style.popup]\npad = 1.5\nfill = \"#232323\"\nedge = \"border\"\n");
+
+        refused("[style.slider]\nvalue = \"over\"\n", "over");
+        refused("[style.item]\nheight = -4.0\n", "style.item.height");
     }
 }

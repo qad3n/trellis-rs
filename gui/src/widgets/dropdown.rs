@@ -1,11 +1,14 @@
 use super::menu::Row;
 use super::popup::{self, Side};
-use super::{Item, Look};
+use super::{Item, Look, glyph};
 use crate::context::{Id, Ui};
 use crate::input::{Key, Shortcut};
 use crate::layout::{Align, Size};
+use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
+use crate::theme::shape::ListMark;
+use crate::theme::style::DropdownStyle;
 use crate::theme::{Control, Paint, Slot, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
@@ -83,7 +86,7 @@ impl<'f> Ui<'f> {
                 picked = rows.get(query.m_row).copied();
             }
 
-            let row: f32 = ui.theme().sizes.row;
+            let row: f32 = super::menu::rowHeight(ui.theme());
             let height: f32 = (rows.len() as f32 * row).min(ui.theme().sizes.popup);
             let show: Option<usize> = reveal.then_some(query.m_row);
             ui.size(Size::Fixed(height)).rows(rows.len(), row, show, Id::new, |ui, index| {
@@ -139,6 +142,19 @@ impl<'f> Ui<'f> {
     }
 }
 
+fn paintMark(painter: &mut Painter, theme: &Theme, rect: Rect) {
+    let look: DropdownStyle = theme.style.dropdown;
+    let right: f32 = rect.right() - look.mark_right;
+    let top: f32 = rect.y + (rect.h - look.mark_height) * 0.5;
+    let area: Rect = painter.snap(Rect::new(right - look.mark_width, top, look.mark_width, look.mark_height));
+    let ink: Color = look.mark_ink.map_or(theme.palette.get(Slot::MutedText), |ink| ink.color(&theme.palette));
+    if let Some(shade) = look.mark_shade {
+        glyph::wedge(painter, Rect::new(area.x, area.y - 1.0, area.w, area.h), shade.color(&theme.palette));
+    }
+
+    glyph::wedge(painter, area, ink);
+}
+
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, open: bool) {
     let skin: Style = ui.theme().style;
     let theme: Theme = *ui.theme();
@@ -157,7 +173,15 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, open: bool) {
     let room: f32 = (rect.w - skin.dropdown.left - skin.dropdown.right).max(0.0);
     let label: Rect = Rect::new(rect.x + skin.dropdown.left, rect.y + shift, room, rect.h);
     let ink: Color = body.ink(theme.palette.get(Slot::Text));
-    ui.caption(label, &format!("{text}{CARET}"), TextStyle::Compact, Align::Start, ink);
+    match skin.dropdown.mark {
+        ListMark::Letter => ui.caption(label, &format!("{text}{CARET}"), TextStyle::Compact, Align::Start, ink),
+
+        ListMark::Triangle => {
+            ui.caption(label, text, TextStyle::Compact, Align::Start, ink);
+
+            paintMark(ui.painter(), &theme, rect);
+        }
+    }
 
     super::pressTint(ui, rect, state.m_id, held);
     super::focusRing(ui, state);

@@ -4,7 +4,7 @@ use crate::layout::{Align, Axis};
 use crate::motion::Part;
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
-use crate::text::{Face, TextStyle};
+use crate::text::Face;
 use crate::theme::shape::CheckMark;
 use crate::theme::{Control, Paint, Slot, Style, Theme};
 use trellis_core::Vec2;
@@ -48,12 +48,12 @@ impl<'f> Ui<'f> {
         let skin: Style = self.theme().style;
         let theme: Theme = *self.theme();
         let line: Option<f32> = self.region().line();
-        let left: f32 = slot.x + theme.spacing.sm;
+        let left: f32 = slot.x + skin.check.room(theme.spacing.sm);
         let room: f32 = line.unwrap_or_else(|| self.available().w) - left;
-        let single: Vec2 = self.measure(TextStyle::Strong, text);
+        let single: Vec2 = self.measure(skin.check.text, text);
         let wraps: bool = !self.region().yields() && single.x + layout::SLACK > room && room > 0.0;
         let label: Vec2 = if wraps {
-            let (face, size): (Face, f32) = (TextStyle::Strong.face(), TextStyle::Strong.size(&theme.fonts));
+            let (face, size): (Face, f32) = (skin.check.text.face(), skin.check.text.size(&theme.fonts));
             Vec2::new(room, self.fonts().measureWrapped(face, size, text, room).y)
         } else {
             Vec2::new(single.x + layout::SLACK, 0.0)
@@ -111,12 +111,12 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, on: bool, mark: Ch
     let theme: Theme = *ui.theme();
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
-    let (face, size): (Face, f32) = (TextStyle::Strong.face(), TextStyle::Strong.size(&theme.fonts));
+    let (face, size): (Face, f32) = (skin.check.text.face(), skin.check.text.size(&theme.fonts));
     let slot: Vec2 = match mark {
         Choice::Check => slotSize(&theme),
         Choice::Radio => Vec2::splat(theme.sizes.check),
     };
-    let left: f32 = rect.x + slot.x + theme.spacing.sm;
+    let left: f32 = rect.x + slot.x + skin.check.room(theme.spacing.sm);
     let room: f32 = rect.right() - left;
     let tall: bool = rect.h > slot.y + skin.check.edge * 2.0;
     let wraps: bool = tall && ui.fonts().measure(face, size, text).x > room;
@@ -144,7 +144,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, on: bool, mark: Ch
         let at: Vec2 = Vec2::new(left, rect.y + skin.check.edge - skin.touch.lift);
         ui.painter().textWrapped(at, face, size, room, text, ink);
     } else {
-        ui.caption(Rect::new(left, rect.y, room, rect.h), text, TextStyle::Strong, Align::Start, ink);
+        ui.caption(Rect::new(left, rect.y, room, rect.h), text, skin.check.text, Align::Start, ink);
     }
 
     let lit: f32 = super::ring(ui, state);

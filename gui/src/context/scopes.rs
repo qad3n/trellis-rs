@@ -5,6 +5,8 @@ use crate::layout::{Align, Axis, Memory, Region, Size, Stack, split};
 use crate::paint::{Layer, Mark};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
+use crate::theme::shape::LabelPlace;
+use crate::theme::style::RowsStyle;
 use crate::theme::{Slot, Space, Theme};
 use crate::widgets::casing;
 use trellis_core::Vec2;
@@ -278,6 +280,10 @@ impl Ui<'_> {
     fn fieldRow<R>(&mut self, label: &str, tip: Option<&str>, add: impl FnOnce(&mut Self) -> R) -> R {
         self.flushItem();
 
+        if self.theme().style.rows.place == LabelPlace::Above {
+            return self.fieldBelow(label, tip, add);
+        }
+
         let own: f32 = self.measure(TextStyle::Strong, label).x;
         let column: f32 = match self.m_regions.iter_mut().rev().find(|region| region.m_form) {
             Some(form) => {
@@ -306,6 +312,28 @@ impl Ui<'_> {
                 })
             })
             .0
+        })
+    }
+
+    fn fieldBelow<R>(&mut self, label: &str, tip: Option<&str>, add: impl FnOnce(&mut Self) -> R) -> R {
+        let rows: RowsStyle = self.theme().style.rows;
+        let width: Size = rows.width.map_or(Size::Fill, Size::Fixed);
+        let outer: Stack = Stack::horizontal().withGap(Space::None).withAlign(Align::Start);
+        self.id(label, |ui| {
+            ui.stack(outer, |ui| {
+                ui.region().advance(rows.indent);
+
+                ui.size(width).stack(Stack::vertical().withGap(Space::None), |ui| {
+                    let line: Stack = Stack::horizontal().withAlign(Align::Center);
+                    ui.scope(line, Some(rows.above), |ui| {
+                        let shown: Response<'_, '_> = ui.text(label, rows.name, Slot::Text);
+                        if let Some(tip) = tip {
+                            shown.tip(tip);
+                        }
+                    });
+                    ui.vertical(add)
+                })
+            })
         })
     }
 

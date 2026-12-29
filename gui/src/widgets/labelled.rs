@@ -7,6 +7,7 @@ use crate::input::Key;
 use crate::layout::Align;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::{CharFilter, EditResult};
+use crate::theme::shape::ValuePlace;
 use crate::theme::{Slot, Style};
 use std::ops::RangeInclusive;
 use trellis_core::Vec2;
@@ -71,7 +72,8 @@ impl<'f> Ui<'f> {
             skin.labelled.label
         };
         let width: f32 = self.available().w;
-        let whole: Rect = self.place(Vec2::new(width, head + skin.labelled.gap + skin.labelled.track));
+        let placed: Rect = self.place(Vec2::new(width, head + skin.labelled.gap + skin.labelled.track));
+        let whole: Rect = skin.rows.body(placed);
         let mut host: ItemState = self.interact(id.with("row"), whole, Sense::hover());
         let track: Rect = Rect::new(whole.x, whole.bottom() - skin.labelled.track, whole.w, skin.labelled.track);
 
@@ -114,7 +116,7 @@ impl<'f> Ui<'f> {
     // where the pointer or the arrow keys moved the value this frame
     fn gaugeDrag(&mut self, state: &ItemState, gauge: Gauge<'_>, current: f64) -> f64 {
         if let Some(pointer) = self.events().pointer().filter(|_| state.m_pressed) {
-            return gauge.at(slider::ratioAt(state.m_rect, self.theme().sizes.thumb, pointer.x));
+            return gauge.at(slider::ratioAt(state.m_rect, slider::thumb(self.theme()), pointer.x));
         }
 
         if !state.m_focused {
@@ -132,6 +134,12 @@ impl<'f> Ui<'f> {
     // the name in bold then the value in grey
     fn gaugeLabel(&mut self, host: &ItemState, rect: Rect, label: &str, value: &str) {
         let skin: Style = self.theme().style;
+        // value stands on track
+        if skin.slider.value == ValuePlace::End {
+            self.rowLabel(host, rect, label);
+            return;
+        }
+
         let name: String = format!("{label}: ");
         self.rowLabel(host, rect, &name);
 
@@ -158,19 +166,18 @@ impl<'f> Ui<'f> {
     fn typeRow<T: Number>(&mut self, id: Id, label: &str, value: &mut T, gauge: Gauge<'_>) -> Response<'_, 'f> {
         let skin: Style = self.theme().style;
         let width: f32 = self.available().w;
-        let whole: Rect = self.place(Vec2::new(width, skin.labelled.edit));
+        let whole: Rect = self.place(Vec2::new(width, skin.rows.height(skin.labelled.edit)));
 
         self.trail(skin.labelled.edit_gap);
 
         let host: ItemState = self.interact(id.with("row"), whole, Sense::hover());
         let ink: Color = self.color(Slot::Text);
-        let name: Rect = Rect::new(whole.x, whole.y, skin.rows.label, whole.h);
+        let (name, rect): (Rect, Rect) = skin.rows.split(whole);
         self.dimmed(&host, |ui| ui.caption(name, &format!("{label}:"), skin.labelled.name, Align::Start, ink));
 
         self.enabled(host.m_enabled);
 
         let spec: Spec = Spec::inner(CharFilter::Any);
-        let rect: Rect = Rect::new(name.right(), whole.y, whole.w - skin.rows.label, whole.h);
         let mut text: String = std::mem::take(&mut self.state::<Typing>(id).m_text);
         let (state, result): (ItemState, EditResult) = field::edit(self, id.with("edit"), rect, &mut text, spec);
         let current: f64 = value.toF64();
@@ -206,5 +213,5 @@ fn settle<T: Number>(state: ItemState, value: &mut T, next: f64, gauge: Gauge<'_
 }
 
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, track: &Track) {
-    slider::paintTrack(ui, &item.m_state, item.m_state.m_rect, track.m_ratio);
+    slider::paintTrack(ui, &item.m_state, item.m_state.m_rect, track.m_ratio, &track.m_text);
 }

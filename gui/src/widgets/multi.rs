@@ -5,6 +5,7 @@ use crate::context::{Id, Ui};
 use crate::layout::Align;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
+use crate::theme::shape::Chosen;
 use crate::theme::{Control, Paint, Slot, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
@@ -90,9 +91,7 @@ impl<'f> Ui<'f> {
         let skin: Style = self.theme().style;
         let row: ItemState = self.openRow("multi", label);
         let width: f32 = endWidth(self.widest(choices.m_options), row.m_rect.w, &skin);
-        let rect: Rect = Rect::new(row.m_rect.right() - width, row.m_rect.y, width, row.m_rect.h);
-        let name: Rect =
-            Rect::new(row.m_rect.x, row.m_rect.y, rect.x - skin.multi.button_gap - row.m_rect.x, row.m_rect.h);
+        let (name, rect): (Rect, Rect) = self.endParts(row.m_rect, width, skin.multi.button_gap);
         self.rowLabel(&row, name, label);
 
         self.enabled(row.m_enabled);
@@ -145,12 +144,11 @@ impl<'f> Ui<'f> {
     pub fn cycleRow(&mut self, label: &str, shown: &str) -> Response<'_, 'f> {
         let skin: Style = self.theme().style;
         let row: ItemState = self.openRow("cycle row", label);
-        self.rowLabel(&row, Rect::new(row.m_rect.x, row.m_rect.y, skin.rows.label, row.m_rect.h), label);
+        let (name, rect): (Rect, Rect) = skin.rows.split(row.m_rect);
+        self.rowLabel(&row, name, label);
 
         self.enabled(row.m_enabled);
 
-        let rect: Rect =
-            Rect::new(row.m_rect.x + skin.rows.label, row.m_rect.y, row.m_rect.w - skin.rows.label, row.m_rect.h);
         let state: ItemState = self.interact(row.m_id.with("press"), rect, Sense::click().focusable());
         self.addRow(row, state, Look::Pick(Pick { m_text: shown.to_string(), m_wash: Wash::None }), label)
     }
@@ -257,7 +255,8 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, entry: &Entry) {
     let mut left: f32 = rect.x + skin.multi.pad;
     let mut style: TextStyle = skin.multi.text;
     let mut gap: f32 = skin.multi.state;
-    if let Some(on) = entry.m_tick {
+    let inked: bool = skin.item.chosen == Chosen::Ink;
+    if let Some(on) = entry.m_tick.filter(|_| !inked) {
         let top: f32 = rect.y + (rect.h - skin.multi.tick) * 0.5;
         let square: Rect = Rect::new(rect.x + skin.multi.gap, top, skin.multi.tick, skin.multi.tick);
         check::mark(ui, state.m_id.with("tick"), square, on, state.m_hovered && state.m_enabled);
@@ -268,6 +267,12 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, entry: &Entry) {
     }
 
     let (ink, muted): (Color, Color) = (hover.ink(theme.palette.get(Slot::Text)), theme.palette.get(Slot::MutedText));
+    let ink: Color = if inked && entry.m_tick == Some(true) {
+        style = TextStyle::CompactStrong;
+        theme.palette.get(Slot::Accent)
+    } else {
+        ink
+    };
     let previous: f32 = ui.painter().alpha();
     let share: f32 = if entry.m_dim { skin.multi.dim } else { 1.0 };
     ui.painter().setAlpha(previous * share);
