@@ -147,7 +147,7 @@ impl<'f> Ui<'f> {
     }
 }
 
-fn fill(ui: &mut Ui<'_>, rect: Rect, color: Color) {
+pub(crate) fn fill(ui: &mut Ui<'_>, rect: Rect, color: Color) {
     let skin: Style = ui.theme().style;
     let theme: Theme = *ui.theme();
     super::frame(

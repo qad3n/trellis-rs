@@ -10,6 +10,8 @@ use trellis_core::math::{Color, Rect};
 
 // widths come back from layout a hair short
 const SLACK: f32 = 0.5;
+// type never shrinks below this to fit
+const SMALLEST: f32 = 9.0;
 
 #[derive(Clone, Debug)]
 pub(crate) struct Rich {
@@ -104,6 +106,103 @@ impl<'f> Ui<'f> {
     }
 }
 
+// how text meets a rect too small for it
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Snug {
+    // smaller type first and an ellipsis after that
+    #[default]
+    Shrink,
+    Cut,
+    Wrap,
+    Spill,
+}
+
+impl Ui<'_> {
+    // size of text with tags, in lines of a width when one is given
+    pub fn richSize(&mut self, source: &str, style: TextStyle, wrap: Option<f32>) -> Vec2 {
+        let base: Base = Base { m_face: style.face(), m_size: style.size(&self.theme().fonts) };
+        base.measure(&mut self.fonts(), &Markup::parse(source), wrap)
+    }
+
+    // text with tags in a rect of the caller, align runs from zero to one on both axes, true when some was cut
+    pub fn richAt(
+        &mut self,
+        rect: Rect,
+        source: &str,
+        style: TextStyle,
+        align: Vec2,
+        snug: Snug,
+        color: Color,
+    ) -> bool {
+        if rect.w <= 0.0 || source.is_empty() {
+            return false;
+        }
+
+        self.flushItem();
+
+        let mut base: Base = Base { m_face: style.face(), m_size: style.size(&self.theme().fonts) };
+        let mut markup: Markup = Markup::parse(source);
+        let wrap: Option<f32> = (snug == Snug::Wrap).then_some(rect.w);
+        let mut size: Vec2 = base.measure(&mut self.fonts(), &markup, wrap);
+        if snug == Snug::Shrink {
+            while size.x > rect.w + SLACK && base.m_size > SMALLEST {
+                base.m_size = (base.m_size * rect.w / size.x).floor().clamp(SMALLEST, base.m_size - 1.0);
+                size = base.measure(&mut self.fonts(), &markup, wrap);
+            }
+        }
+
+        let cuts: bool = matches!(snug, Snug::Shrink | Snug::Cut) && size.x > rect.w + SLACK;
+        if cuts {
+            let end: usize = base.cut(&mut self.fonts(), &markup, rect.w);
+            markup = markup.cut(end);
+            size = base.measure(&mut self.fonts(), &markup, wrap);
+        }
+
+        let slack: Vec2 = Vec2::new(rect.w - size.x, (rect.h - size.y).max(0.0));
+        let origin: Vec2 = Vec2::new(rect.x, rect.y + slack.y * align.y);
+        base.draw(self, &markup, origin, (rect.w, align.x), wrap, color);
+        cuts
+    }
+}
+
+impl Base {
+    // lines from a top left corner down, each aligned in the width
+    fn draw(
+        self,
+        ui: &mut Ui<'_>,
+        markup: &Markup,
+        origin: Vec2,
+        (width, align): (f32, f32),
+        wrap: Option<f32>,
+        ink: Color,
+    ) {
+        let scale: f32 = ui.painter().scale();
+        let mut top: f32 = origin.y;
+        let lines: Vec<Range<usize>> = self.lines(&mut ui.fonts(), markup, wrap);
+        for range in lines {
+            let (height, ascent): (f32, f32) = self.line(&mut ui.fonts(), markup, range.clone());
+            let baseline: f32 = grid::roundHalfUp((top + ascent) * scale) / scale;
+            let taken: f32 = if align > 0.0 {
+                self.width(&mut ui.fonts(), markup, range.clone())
+            } else {
+                0.0
+            };
+            let mut x: f32 = origin.x + (width - taken) * align;
+            for run in markup.runs(range) {
+                let (face, size): (Face, f32) = (self.face(&run), self.size(&run));
+                let color: Color = run.m_color.map_or(ink, |color| color.faded(ink.m_a));
+                let text: &str = &markup.text()[run.m_range];
+                let at: Vec2 = Vec2::new(x, baseline - ui.fonts().line(face, size).1);
+                ui.painter().text(at, face, size, text, color);
+
+                x += ui.fonts().extent(face, size, text).x;
+            }
+
+            top += height;
+        }
+    }
+}
+
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, rich: &Rich) {
     let skin: Style = ui.theme().style;
     let rect: Rect = item.m_state.m_rect;
@@ -122,23 +221,6 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, rich: &Rich) {
     };
 
     let ink: Color = theme.palette.get(rich.m_slot);
-    let scale: f32 = ui.painter().scale();
-    let mut top: f32 = rect.y + ((rect.h - rich.m_height) * 0.5).max(0.0) - skin.touch.lift;
-    let lines: Vec<Range<usize>> = base.lines(&mut ui.fonts(), &markup, rich.m_wrap);
-    for range in lines {
-        let (height, ascent): (f32, f32) = base.line(&mut ui.fonts(), &markup, range.clone());
-        let baseline: f32 = grid::roundHalfUp((top + ascent) * scale) / scale;
-        let mut x: f32 = rect.x;
-        for run in markup.runs(range) {
-            let (face, size): (Face, f32) = (base.face(&run), base.size(&run));
-            let color: Color = run.m_color.unwrap_or(ink);
-            let text: &str = &markup.text()[run.m_range];
-            let at: Vec2 = Vec2::new(x, baseline - ui.fonts().line(face, size).1);
-            ui.painter().text(at, face, size, text, color);
-
-            x += ui.fonts().extent(face, size, text).x;
-        }
-
-        top += height;
-    }
+    let top: f32 = rect.y + ((rect.h - rich.m_height) * 0.5).max(0.0) - skin.touch.lift;
+    base.draw(ui, &markup, Vec2::new(rect.x, top), (rect.w, 0.0), rich.m_wrap, ink);
 }

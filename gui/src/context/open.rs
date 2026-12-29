@@ -1,6 +1,6 @@
 use super::{Id, Ui};
-use crate::layout::{Align, Region, Size, Stack};
-use crate::paint::Mark;
+use crate::layout::{Align, Axis, Memory, Region, Size, Stack};
+use crate::paint::{Layer, Mark};
 use crate::theme::{Slot, Space, Theme};
 use crate::widgets::casing;
 use trellis_core::Vec2;
@@ -55,6 +55,22 @@ pub(crate) struct OpenClip {
     m_clipped: bool,
 }
 
+// a region at a rect outside the flow
+#[derive(Debug)]
+#[must_use]
+pub struct OpenPlace {
+    m_id: Id,
+    m_rect: Rect,
+}
+
+// drawing above the page
+#[derive(Debug)]
+#[must_use]
+pub struct OpenLayer {
+    m_layer: Layer,
+    m_reveal: Option<Rect>,
+}
+
 fn boxFill(theme: &Theme, slot: Slot) -> Color {
     match slot {
         Slot::Panel => theme.panelFill(),
@@ -64,6 +80,51 @@ fn boxFill(theme: &Theme, slot: Slot) -> Color {
 }
 
 impl Ui<'_> {
+    // one row of widgets that fill the height of the rect
+    pub fn beginPlace(&mut self, key: &str, rect: Rect) -> OpenPlace {
+        self.flushItem();
+
+        let id: Id = self.makeId(key);
+        let memory: Memory = self.memory(id);
+        let gap: f32 = self.theme().spacing.sm;
+        self.m_regions.push(Region::new(id, rect, Axis::Horizontal, gap, Align::Center, Some(rect.h), memory));
+        OpenPlace { m_id: id, m_rect: rect }
+    }
+
+    // the same for rows from its top down
+    pub fn beginPanel(&mut self, key: &str, rect: Rect) -> OpenPlace {
+        self.flushItem();
+
+        let id: Id = self.makeId(key);
+        let memory: Memory = self.memory(id);
+        let gap: f32 = self.theme().spacing.get(Stack::vertical().m_gap);
+        self.m_regions.push(Region::new(id, rect, Axis::Vertical, gap, Align::Start, None, memory));
+        OpenPlace { m_id: id, m_rect: rect }
+    }
+
+    // the size its content took
+    pub fn endPlace(&mut self, open: OpenPlace) -> Vec2 {
+        let content: Vec2 = self.closeRegion().map_or(Vec2::ZERO, |region| region.content());
+
+        self.m_gui.m_rects.insert(open.m_id, open.m_rect);
+        content
+    }
+
+    pub fn beginLayer(&mut self, layer: Layer) -> OpenLayer {
+        self.flushItem();
+
+        let previous: Layer = self.m_gui.m_painter.setLayer(layer);
+        OpenLayer { m_layer: previous, m_reveal: self.m_gui.m_reveal.take() }
+    }
+
+    pub fn endLayer(&mut self, open: OpenLayer) {
+        self.flushItem();
+
+        self.m_gui.m_reveal = open.m_reveal;
+
+        self.m_gui.m_painter.setLayer(open.m_layer);
+    }
+
     pub fn beginStack(&mut self, stack: Stack) -> OpenStack {
         let padding: Vec2 = Vec2::splat(self.theme().spacing.get(stack.m_padding));
         self.beginPadded(stack, padding, None, None)
