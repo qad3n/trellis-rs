@@ -35,13 +35,15 @@ pub struct Paint {
     // fill at bottom edge
     pub m_foot: Color,
     pub m_border: Color,
+    // second line inside border
+    pub m_line: Color,
     // label colour in place of the widget's own
     pub m_ink: Option<Color>,
 }
 
 impl Paint {
     const fn new(fill: Color, border: Color) -> Self {
-        Self { m_fill: fill, m_foot: fill, m_border: border, m_ink: None }
+        Self { m_fill: fill, m_foot: fill, m_border: border, m_line: Color::CLEAR, m_ink: None }
     }
 
     pub fn lerp(self, other: Self, share: f32) -> Self {
@@ -59,6 +61,7 @@ impl Paint {
             m_fill: self.m_fill.lerpVisible(other.m_fill, share),
             m_foot: self.m_foot.lerpVisible(other.m_foot, share),
             m_border: self.m_border.lerpVisible(other.m_border, share),
+            m_line: self.m_line.lerpVisible(other.m_line, share),
             m_ink: ink,
         }
     }
@@ -68,6 +71,7 @@ impl Paint {
             m_fill: self.m_fill.faded(share),
             m_foot: self.m_foot.faded(share),
             m_border: self.m_border.faded(share),
+            m_line: self.m_line.faded(share),
             m_ink: self.m_ink,
         }
     }
@@ -213,7 +217,10 @@ impl Theme {
     // the rule under a title band
     pub fn glow(&self) -> Color { self.accentAt(self.style.accents.glow) }
 
-    pub fn scrollThumb(&self) -> Color { self.palette.get(Slot::ScrollThumb).faded(self.style.accents.hover) }
+    pub fn scrollThumb(&self) -> Color {
+        let usual: Color = self.palette.get(Slot::ScrollThumb).faded(self.style.accents.hover);
+        self.style.scroll.thumb.map_or(usual, |tint| tint.color(&self.palette))
+    }
 
     pub fn scrollGlow(&self) -> Color { self.palette.get(Slot::ScrollThumb).faded(self.style.accents.glow) }
 

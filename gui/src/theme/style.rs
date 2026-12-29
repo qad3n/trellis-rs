@@ -2,8 +2,8 @@ use super::Slot;
 use super::few::Few;
 use super::pattern::{Pattern, SHADES};
 use super::shape::{
-    CheckMark, Chosen, Columns, Corners, HeaderShape, LabelPlace, ListMark, RailLabel, RailMark, Relief, TabMark,
-    ThumbShape, TitlePlace, ValuePlace,
+    ArrowShape, CheckMark, Chosen, Columns, Corners, HeaderShape, KeyShape, LabelPlace, ListMark, PickMark, RailLabel,
+    RailMark, RailText, Relief, TabMark, ThumbShape, TitlePlace, ValuePlace,
 };
 use super::tint::Tint;
 use crate::error::GuiError;
@@ -35,6 +35,10 @@ macro_rules! checked {
 checked!(
     RailLabel,
     RailMark,
+    RailText,
+    ArrowShape,
+    KeyShape,
+    PickMark,
     Chosen,
     LabelPlace,
     ListMark,
@@ -207,6 +211,9 @@ sections! {
         shade: f32 = 0.62,
         border: f32 = 0.55,
         lift: f32 = 0.3,
+        // step down to foot, a share of full
+        bevel: f32 = 0.0,
+        inner: Option<Tint> = None,
         pulse: f32 = 1.2,
         pulse_low: f32 = 0.5,
         title: TextStyle = TextStyle::Heading,
@@ -305,6 +312,13 @@ sections! {
         pad_x: f32 = 12.0,
         pad_y: f32 = 9.0,
     }
+    // boxes over the page such as tips, notices, dialogs and floating windows
+    float: FloatStyle {
+        fill: Option<Tint> = None,
+        edge: Option<Tint> = None,
+        // second line inside edge
+        line: Option<Tint> = None,
+    }
     // lines around a window from outside in
     frame: FrameStyle {
         rings: Few<Ring, { capacity::RINGS }> = Few::default(),
@@ -315,6 +329,7 @@ sections! {
         span: f32 = 0.3,
         inset: f32 = 0.18,
         stroke: f32 = 2.0,
+        arrow: ArrowShape = ArrowShape::Open,
     }
     info: InfoStyle {
         value: TextStyle = TextStyle::Compact,
@@ -341,8 +356,14 @@ sections! {
         // row height in place of the usual one
         height: Option<f32> = None,
         chosen: Chosen = Chosen::Tick,
+        // fill of a picked row in place of the open sub tab
+        plate: Option<Tint> = None,
     }
     keybind: KeybindStyle {
+        shape: KeyShape = KeyShape::Box,
+        // text in brackets at rest and under pointer
+        ink: Option<Tint> = None,
+        lit: Option<Tint> = None,
         text: TextStyle = TextStyle::Compact,
         pad: f32 = 42.0,
         least: f32 = 120.0,
@@ -373,6 +394,9 @@ sections! {
     list: ListStyle {
         branch: f32 = 0.4,
         dot: f32 = 0.75,
+        // box around the rows of a list or table
+        fill: Option<Tint> = None,
+        edge: Option<Tint> = None,
     }
     loading: LoadingStyle {
         text: TextStyle = TextStyle::Body,
@@ -443,6 +467,8 @@ sections! {
         // closed entries then open one
         text: TextStyle = TextStyle::Compact,
         open: TextStyle = TextStyle::CompactStrong,
+        // lines round a sidebar as a closed rail
+        mark: RailMark = RailMark::Whole,
     }
     note: NoteStyle {
         size: f32 = 10.0,
@@ -477,6 +503,14 @@ sections! {
         cross_halo_arm: f32 = 5.0,
         cross_bar: f32 = 2.0,
         cross_inset: f32 = 2.0,
+        mark: PickMark = PickMark::Cross,
+        // side of a box mark
+        mark_size: f32 = 4.0,
+        mark_fill: Tint = Tint::Fixed([u8::MAX; 4]),
+        fill: Option<Tint> = None,
+        // line around each part
+        edge: Option<Tint> = None,
+        line: Option<Tint> = None,
     }
     popup: PopupStyle {
         gap: f32 = 2.0,
@@ -511,6 +545,13 @@ sections! {
         band: f32 = 32.0,
         taper: f32 = 12.0,
         gutter: f32 = 6.0,
+        // solid bar in place of the faint one
+        track: Option<Tint> = None,
+        thumb: Option<Tint> = None,
+        // room between thumb and track sides
+        inset: f32 = 0.0,
+        // arrow at an end with more content past it
+        arrow: Option<Tint> = None,
     }
     section: SectionStyle {
         header: HeaderShape = HeaderShape::Band,
@@ -523,6 +564,10 @@ sections! {
         edge: f32 = 1.0,
         // room beside title and note on a band
         title: f32 = 12.0,
+        // edge of the box behind an open section
+        box_edge: Option<Tint> = None,
+        // title line of a header, divider colour while unset
+        line: Option<Tint> = None,
     }
     select: SelectStyle {
         inset: f32 = 4.0,
@@ -541,6 +586,7 @@ sections! {
     }
     segments: SegmentsStyle {
         gap: f32 = 12.0,
+        ink: Option<Tint> = None,
     }
     shade: ShadeStyle {
         line: f32 = 1.0,
@@ -566,6 +612,7 @@ sections! {
         // closed tabs then open one
         text: TextStyle = TextStyle::Compact,
         open: TextStyle = TextStyle::CompactStrong,
+        align: RailText = RailText::Start,
         // room above rail
         above: f32 = 0.0,
         fill: Option<Tint> = None,
@@ -591,12 +638,20 @@ sections! {
     status: StatusStyle {
         tint: f32 = 0.1,
         edge: f32 = 0.55,
+        // line along top instead of tint
+        strip: f32 = 0.0,
+        shade: f32 = 0.45,
     }
     subs: SubsStyle {
         pad: f32 = 12.0,
         height: f32 = 28.0,
+        // unused when joined
         gap: f32 = 12.0,
         accent: f32 = 2.0,
+        mark: RailMark = RailMark::Whole,
+        // closed tabs then open one
+        text: TextStyle = TextStyle::Compact,
+        open: TextStyle = TextStyle::CompactStrong,
     }
     swatch: SwatchStyle {
         size: f32 = 22.0,
@@ -604,10 +659,14 @@ sections! {
         height: Option<f32> = None,
         // colour strength at foot
         fade: f32 = 1.0,
+        // step up at top and down at foot, a share of full
+        bevel: f32 = 0.0,
         edge: Option<Tint> = None,
     }
     table: TableStyle {
         head: Option<Tint> = None,
+        // same as head while unset
+        head_foot: Option<Tint> = None,
         text: TextStyle = TextStyle::Compact,
         ink: Option<Tint> = None,
         // line under head
@@ -618,7 +677,13 @@ sections! {
         line: Option<Tint> = None,
     }
     tabs: TabsStyle {
+        strip: RailMark = RailMark::Whole,
         mark: TabMark = TabMark::Under,
+        // same as a title band while unset
+        height: Option<f32> = None,
+        // close cross box, same as an icon while unset
+        cross: Option<f32> = None,
+        stroke: Option<f32> = None,
     }
     // pattern repeated over window background
     texture: TextureStyle {
@@ -652,6 +717,8 @@ sections! {
     window: WindowStyle {
         reach: f32 = 5.0,
         corner: f32 = 2.0,
+        // floating window edge
+        edge: Option<Tint> = None,
     }
 }
 
@@ -701,6 +768,10 @@ impl RowsStyle {
             LabelPlace::Above => control + self.above,
         }
     }
+}
+
+impl TabsStyle {
+    pub(crate) fn band(&self, usual: f32) -> f32 { self.height.unwrap_or(usual) }
 }
 
 impl TextureStyle {

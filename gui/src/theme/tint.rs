@@ -11,6 +11,8 @@ const OPAQUE: u8 = u8::MAX;
 pub enum Tint {
     Fixed([u8; 4]),
     Slot(Slot, u8),
+    // slot moved by same step in each channel such as "accent -60"
+    Step(Slot, i16),
 }
 
 impl Default for Tint {
@@ -26,6 +28,7 @@ impl Tint {
             }
 
             Self::Slot(slot, alpha) => palette.get(slot).faded(share(alpha)),
+            Self::Step(slot, step) => stepped(palette.get(slot), f32::from(step) / f32::from(OPAQUE)),
         }
     }
 
@@ -37,6 +40,12 @@ impl Tint {
         let Some((slot, alpha)) = text.split_once(' ') else {
             return Slot::parse(text).map(|slot| Self::Slot(slot, OPAQUE));
         };
+
+        if alpha.starts_with(['+', '-']) {
+            let step: i16 = alpha.parse().ok()?;
+            let known: bool = step.unsigned_abs() <= u16::from(OPAQUE);
+            return Slot::parse(slot).filter(|_| known).map(|slot| Self::Step(slot, step));
+        }
 
         let alpha: f32 = alpha.trim().strip_suffix('%')?.parse().ok()?;
         if !(0.0..=PERCENT).contains(&alpha) {
@@ -53,8 +62,15 @@ impl Tint {
             Self::Fixed([r, g, b, a]) => format!("#{r:02x}{g:02x}{b:02x}{a:02x}"),
             Self::Slot(slot, OPAQUE) => slot.key().to_string(),
             Self::Slot(slot, alpha) => format!("{} {:.1}%", slot.key(), share(alpha) * PERCENT),
+            Self::Step(slot, step) => format!("{} {step:+}", slot.key()),
         }
     }
+}
+
+// every channel moved by a share of full
+pub(crate) fn stepped(color: Color, by: f32) -> Color {
+    let [r, g, b]: [f32; 3] = [color.m_r, color.m_g, color.m_b].map(|channel| (channel + by).clamp(0.0, 1.0));
+    Color::rgba(r, g, b, color.m_a)
 }
 
 fn share(channel: u8) -> f32 { f32::from(channel) / f32::from(OPAQUE) }

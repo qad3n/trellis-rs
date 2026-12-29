@@ -12,6 +12,7 @@ use std::path::Path;
 use std::sync::LazyLock;
 pub use style::Style;
 pub use tint::Tint;
+pub(crate) use tint::stepped;
 
 mod chrome;
 mod controls;

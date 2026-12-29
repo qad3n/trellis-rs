@@ -72,13 +72,13 @@ pub enum ListMark {
     Triangle,
 }
 
-// how the menu rail shows its open tab
+// how menu tabs show open one
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RailMark {
     #[default]
     Whole,
-    // rail opens so tab joins page
+    // strip opens so tab joins page
     Join,
 }
 
@@ -100,6 +100,42 @@ pub enum Chosen {
     Tick,
     // bold accent text
     Ink,
+}
+
+// how a key bind shows its key
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum KeyShape {
+    #[default]
+    Box,
+    // plain text such as [F5] at row end
+    Brackets,
+}
+
+// how small arrows draw
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ArrowShape {
+    #[default]
+    Open,
+    Solid,
+}
+
+// what marks the picked spot of a colour picker
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PickMark {
+    #[default]
+    Cross,
+    Box,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RailText {
+    #[default]
+    Start,
+    Center,
 }
 
 // where the title of a box goes

@@ -13,6 +13,7 @@ pub struct Coat {
     // same as top while unset
     pub bottom: Option<Tint>,
     pub edge: Option<Tint>,
+    pub line: Option<Tint>,
     pub ink: Option<Tint>,
 }
 
@@ -21,6 +22,8 @@ pub struct Coat {
 pub struct Skin {
     // every state without an edge of its own
     pub edge: Option<Tint>,
+    // second line inside edge
+    pub line: Option<Tint>,
     pub ink: Option<Tint>,
     pub normal: Coat,
     pub hover: Coat,
@@ -80,6 +83,7 @@ impl Skin {
                 m_fill: top.unwrap_or(below.m_fill),
                 m_foot: color(coat.bottom).or(top).unwrap_or(below.m_foot),
                 m_border: color(coat.edge.or(self.edge)).unwrap_or(below.m_border),
+                m_line: color(coat.line.or(self.line)).unwrap_or(below.m_line),
                 m_ink: color(coat.ink.or(self.ink)).or(below.m_ink),
             }
         };
