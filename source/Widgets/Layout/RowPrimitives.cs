@@ -17,6 +17,7 @@ namespace Trellis
 			internal const float kValueGap = ThemeConstants.Space.kBase;
 			internal const float kStackedAdvance = 20f;
 			internal const float kStackedIndent = ThemeConstants.Space.kWide;
+			internal const float kStackedBelow = 6f;
 		}
 
 		internal static class CountLine
@@ -46,7 +47,7 @@ namespace Trellis
 
 		internal static void resetOccurrences() => Widgets.kOccurrences.Clear();
 
-		internal static float infoHeight(float w, string value) => Widgets.fitsInline(w, value) ? InfoLayout.kRowAdvance : InfoLayout.kStackedAdvance + Widgets.stackedHeight(w, value);
+		internal static float infoHeight(float w, string value) => Widgets.fitsInline(w, value) ? InfoLayout.kRowAdvance : InfoLayout.kStackedAdvance + Widgets.stackedHeight(w, value) + InfoLayout.kStackedBelow;
 
 		internal static void infoAt(ref float y, float x, float w, string label, string value)
 		{
@@ -64,7 +65,7 @@ namespace Trellis
 			float valueH = Widgets.stackedHeight(w, value);
 			UiText.alignedLabel(RectMath.create(x + InfoLayout.kStackedIndent, y, Widgets.stackedWidth(w), valueH), value, UiText.wrapStyle(Theme.valueLabel), TextAnchor.MiddleLeft);
 
-			y += valueH;
+			y += valueH + InfoLayout.kStackedBelow;
 		}
 
 		internal static void drawInfo(ref float y, float w, string label, string value, string tooltip = null)
@@ -76,10 +77,12 @@ namespace Trellis
 			float start = screenY;
 
 			Widgets.infoAt(ref screenY, MenuHost.m_blockOffset.x, w, label, value);
+
 			if (tooltip != null && Gui.enabled)
 				MenuHost.hoverTooltip(RectMath.create(MenuHost.m_blockOffset.x, start, w, screenY - start), tooltip);
 
 			y += screenY - start;
+
 			Widgets.endRow(ref y, ref row);
 		}
 
@@ -94,6 +97,7 @@ namespace Trellis
 			Widgets.subheadAt(ref screenY, MenuHost.m_blockOffset.x, w, text, tooltip);
 
 			y += InfoLayout.kSubAdvance;
+
 			Widgets.endRow(ref y, ref row);
 		}
 
@@ -118,14 +122,18 @@ namespace Trellis
 		{
 			Color prev = Gui.color;
 			Gui.color = ColorMath.fade(prev, alpha);
+
 			Gui.drawSnapped(rect, texture);
+
 			Gui.color = prev;
 		}
 
 		private static int nextOccurrence(string prefix, string label)
 		{
 			(int, string, string) occurrenceKey = (MenuHost.m_block, prefix, label);
+
 			Widgets.kOccurrences.TryGetValue(occurrenceKey, out int occurrence);
+
 			occurrence++;
 			Widgets.kOccurrences[occurrenceKey] = occurrence;
 			return occurrence;
@@ -136,6 +144,7 @@ namespace Trellis
 			int occurrence = Widgets.nextOccurrence(prefix, label);
 
 			(int, string, string, int) cacheKey = (MenuHost.m_block, prefix, label, occurrence);
+
 			if (Widgets.kWidgetIds.tryFind(cacheKey, out string id))
 				return id;
 
@@ -177,6 +186,7 @@ namespace Trellis
 		private static string countText(int count, string noun, string innerSuffix, string trailing)
 		{
 			(int, string, string, string) key = (count, noun, innerSuffix, trailing);
+
 			if (Widgets.kCountLines.tryFind(key, out string cached))
 				return cached;
 
