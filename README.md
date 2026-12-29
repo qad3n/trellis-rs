@@ -1,17 +1,8 @@
 # Trellis
 
-Immediate mode GUI framework for Rust desktop apps, drawn with wgpu. Port of the C# Trellis menu framework, with the same widgets, look, motion and math. The library supplies the widgets and layout. A theme file decides how they look.
+Immediate mode GUI framework for Rust desktop apps, drawn with wgpu. It has widgets, docking, menus, motion and themes in TOML. It started as a port of my C# [Trellis](https://github.com/qad3n/trellis-ui) menu framework.
 
-Runs on Linux (Wayland and X11). It also builds for Windows, which has not been tested on a real machine.
-
-## Crates
-
-| Crate | Holds |
-| --- | --- |
-| `trellis` | Everything below under one name, the one to depend on |
-| `trellis_gui` | Widgets, layout, menu, docking, theme, windows |
-| `trellis_render` | wgpu drawing |
-| `trellis_core` | Math, colour, easing, springs, hashing, safe file writes |
+Runs on Linux (Wayland and X11). It builds for Windows but has not been tested there.
 
 ## Setup
 
@@ -20,11 +11,9 @@ Runs on Linux (Wayland and X11). It also builds for Windows, which has not been 
 trellis = { git = "https://github.com/qad3n/trellis-rs" }
 ```
 
-The repository is private, so cargo needs git access to it. If cargo cannot log in, set `CARGO_NET_GIT_FETCH_WITH_CLI=true` to use the git login.
+Needs Rust with edition 2024 and a Vulkan, Direct3D 12 or OpenGL driver. The repo is private, so set `CARGO_NET_GIT_FETCH_WITH_CLI=true` if cargo cannot log in.
 
-Requires a Rust toolchain with edition 2024 and a Vulkan, Direct3D 12 or OpenGL driver.
-
-## A small app
+## Example
 
 ```rust,no_run
 use trellis::host::{self, App, Commands, Frame, WindowKey, WindowSpec};
@@ -68,19 +57,19 @@ impl App for Hello {
 fn main() -> Result<(), GuiError> { host::run(Hello::default()) }
 ```
 
-## Samples
+The examples show the rest:
 
 ```sh
-cargo run --example gallery
-cargo run --example menu
-cargo run --example panel
+cargo run --example gallery   # every widget, with a live theme editor
+cargo run --example menu      # tabbed settings menu
+cargo run --example panel     # small window with its own title band
 ```
 
-`gallery` shows every widget and edits the live theme, `menu` is the tabbed menu window and `panel` is a small window with its own title band and footer. All three take `--style <name>` or `--style my-theme.toml`. `shot`, `menu` and `panel` draw to a file without a window when given `--out picture.png`.
+All three take `--style <name>` or `--style my-theme.toml`. `menu` and `panel` also take `--out picture.png` to draw to a file without a window.
 
-## Theme
+## Themes
 
-`Theme::load(path)` reads a TOML file, `Theme::save(path)` writes one and `gui.setTheme(theme)` applies it live. Name a style to start from and list only what changes:
+Pick a style to start from and list only what changes. Unknown keys and values out of range are errors.
 
 ```toml
 base = "site"
@@ -94,77 +83,20 @@ widget = 4.0
 [style.check]
 mark = "switch"
 
-[style.tabs]
-mark = "over"
-```
-
-| Section | Sets |
-| --- | --- |
-| `look` | Accent, tint and opacity the other colours follow |
-| `palette` | Each colour by name |
-| `spacing`, `sizes`, `fonts` | Shared measurements |
-| `rounding` | Corners, all square by default |
-| `motion` | Animation profile and length |
-| `style.<widget>` | Measurements and shapes of one widget |
-| `controls.<control>` | Edge, text colour and top to bottom fill of one control per state |
-
-Styles that ship, by `Preset` or `base` name:
-
-| Name | Look |
-|---|---|
-| `trellis` | Default, same as C# |
-| `site` | Warm greys, titled boxes, blue links |
-| `paper` | Light, rounded |
-| `skoot` | Near black, woven background, striped frame, gradient controls |
-
-A style can change more than sizes and colours. All of these are off by default:
-
-| Section | Sets |
-|---|---|
-| `style.texture` | Small pattern repeated over the window background |
-| `style.frame`, `style.crown` | Lines around a window, strip along its top |
-| `style.card`, `style.blocks` | Box titles above, in the border or in a bar, inner line, columns that fill the page |
-| `style.side`, `style.menu` | Tab rail that joins the open page, room around the page, hidden title |
-| `style.rows`, `style.check`, `style.slider`, `style.dropdown`, `style.item`, `style.popup`, `style.swatch` | Label place, value on the slider fill, list mark, chosen row, swatch shape |
-| `style.table`, `style.link` | Head, rule, row and link colours |
-| `style.relief` | Shadow or outline colour behind text that asks for one |
-
-A colour is `"#rrggbb"`, `"#rrggbbaa"`, a palette name or one with a strength such as `"accent 50%"`:
-
-```toml
 [controls.button]
-edge = "#0a0a0a"
-normal = { top = "#242424", bottom = "#1f1f1f" }
 hover = { top = "accent", bottom = "accent 50%" }
 ```
 
-Unknown keys and values out of range are errors. The Theme page of the gallery edits colours, text sizes and rounding and saves the whole theme.
+| Style | Look |
+| --- | --- |
+| `trellis` | Default, same as the C# version |
+| `site` | Warm greys, titled boxes, blue links |
+| `paper` | Light, rounded |
+| `skoot` | Near black, woven background, gradient controls |
 
-For a project with its own brand, keep one theme file in the project and pass it to `Gui::new`. Nothing about a brand belongs in this repository.
+A colour is `#rrggbb`, `#rrggbbaa` or a palette name with an optional strength. The files in `gui/styles` show the other sections, and the Theme page of the gallery saves a complete theme to copy keys from.
 
-## What is inside
-
-- **Text and buttons**: labels, headings, links, bullets, rich text, buttons with tones, button rows, icon buttons, badges, chips, tags
-- **Input**: text, password, text area, number, slider, range, vector, checkbox, toggle, radio, segmented, dropdown, multi select, state cycle, key binding, colour picker, file picker
-- **Labelled rows**: slider, password, action, apply, roll, key, multi select and cycle rows, info, count, note and status lines
-- **Containers**: rows, columns, grids, forms, panels, sections, headers, tabs, scroll areas, splitters, sidebars, docks, floating windows, dialogs, menus, tooltips, toasts
-- **Data**: lists with marks, pictures and nesting, tables, trees, selection lists, logs, boards that pan and zoom
-- **Whole windows**: `Menu` for a tabbed settings menu, `Shell` for a small window with its own title band
-- **Motion**: one setting for the whole interface with reveals, page slides, row moves and ripples
-
-## Differences from C#
-
-- Widgets act when the mouse is released, C# acts when it is pressed. Tabs and dialog buttons of `Menu` act on press as in C#.
-- Text fields have no length limit unless one is set.
-- Dropdowns gain a search box on long lists, arrow keys and a maximum height.
-- Text fields gain undo, shift click, double click and input methods, and Tab reaches every widget.
-- Sliders move freely unless given a step, C# derives one from the range. A typed value past the range offers Reset with no warning first.
-- Toasts have a fixed scale, reading time and count, and do not colour `[id]` text.
-- Dialog width comes from the theme, C# picks one of two widths.
-- Markup works in `ui.rich` only and has no italics, gradients or links.
-- Characters missing from the theme's fonts come from the fonts installed on the machine.
-- Rows animate in and out through `ui.present`.
-- Unity hooks such as cursor locking and game input blocking are left out.
+`Theme::load(path)` reads a theme and `gui.setTheme(theme)` applies it live. A theme for one project belongs in that project, not here.
 
 ## Development
 
@@ -173,7 +105,7 @@ cargo test --workspace
 cargo clippy --workspace --all-targets
 ```
 
-`golden/trellis.txt` holds numbers printed by the C# code, and the tests compare this port against them.
+`core` holds math and motion, `render` the wgpu drawing, `gui` everything else, and `trellis` re-exports all three. The tests compare the math against numbers printed by the C# code, stored in `golden/trellis.txt`.
 
 ## License
 
