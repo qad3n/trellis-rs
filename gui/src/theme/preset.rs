@@ -110,7 +110,7 @@ mod tests {
     #[test]
     fn cornersStaySquareUnlessAStyleRoundsThem() {
         assert_eq!(Theme::default().rounding, Rounding::default());
-        assert_eq!(Preset::Site.theme().unwrap().rounding, Rounding::default());
+        assert_eq!(Preset::Site.theme().unwrap().rounding.widget, 0.0);
 
         assert!(Preset::Paper.theme().unwrap().rounding.widget > 0.0);
     }

@@ -416,8 +416,10 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, field: &Field) {
     let metrics: BoxMetrics = painter.metrics(rect, theme.rounding.widget, theme.sizes.border);
     let inner: Rect = metrics.inner();
     let rule: f32 = (inner.w - metrics.innerRadius() * 2.0).max(0.0) * lit;
-    let foot: f32 = inner.bottom() - theme.sizes.bar;
-    painter.stroke(Rect::new(inner.center().x - rule * 0.5, foot, rule, theme.sizes.bar), accent);
+    let line: f32 = skin.field.rule.unwrap_or(theme.sizes.bar);
+    if line > 0.0 {
+        painter.stroke(Rect::new(inner.center().x - rule * 0.5, inner.bottom() - line, rule, line), accent);
+    }
 
     drop(fonts);
 

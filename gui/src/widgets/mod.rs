@@ -434,7 +434,7 @@ pub(crate) fn titleBand(painter: &mut Painter, theme: &Theme, band: Rect, rule: 
 
 // a title band with its rules and the shade below
 pub(crate) fn bandIn(painter: &mut Painter, theme: &Theme, metrics: &BoxMetrics, height: f32, rule: Color) {
-    let fill: Color = theme.sidebarFill();
+    let fill: Color = theme.bandFill();
     let foot: f32 = painter.band(metrics, height, fill);
     painter.bandRule(metrics, foot, theme.sizes.border, theme.palette.get(Slot::Border));
     painter.bandRule(metrics, foot, theme.sizes.bar, rule);

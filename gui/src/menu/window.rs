@@ -153,7 +153,7 @@ impl Frame {
         let skin: Style = ui.theme().style;
         let theme: Theme = *ui.theme();
         let clock: Clock = *ui.clock();
-        let radius: f32 = theme.rounding.panel;
+        let radius: f32 = theme.windowRadius();
         ui.backing(self.m_rect, radius);
         if let Some(backdrop) = backdrop {
             backdrop.draw(ui, self.m_rect.inset(theme.sizes.border));

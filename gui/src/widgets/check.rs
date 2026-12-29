@@ -81,7 +81,7 @@ pub(crate) fn mark(ui: &mut Ui<'_>, id: Id, slot: Rect, on: bool, hovered: bool)
     let theme: Theme = *ui.theme();
     let lit: f32 = ui.toggled(id.with(super::lights::ON), on);
     let body: Paint = body(ui, id, lit, hovered);
-    let ink: Color = theme.onAccent();
+    let ink: Color = body.ink(theme.onAccent());
     let painter: &mut Painter = ui.painter();
     if theme.style.check.mark == CheckMark::Switch && slot.w > slot.h {
         painter.blended(slot, slot.h * 0.5, theme.sizes.border, [body.m_fill, body.m_foot], body.m_border);

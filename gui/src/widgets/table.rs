@@ -9,6 +9,7 @@ use crate::layout::Size;
 use crate::paint::{Mark, Painter};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::Face;
+use crate::theme::style::TableStyle;
 use crate::theme::{Slot, Style, Theme};
 use std::cmp::Ordering;
 use trellis_core::Vec2;
@@ -241,9 +242,19 @@ impl<'f> Ui<'f> {
                 }
 
                 let fills: [Color; 2] = ui.rowFills(&state, selection.contains(index));
+                let theme: Theme = *ui.theme();
+                let look: TableStyle = theme.style.table;
                 ui.painter().fillMark(mark, |painter| {
+                    if let Some(tint) = look.row {
+                        painter.rect(rect, tint.color(&theme.palette));
+                    }
+
                     for fill in fills {
                         painter.rect(rect, fill);
+                    }
+
+                    if let Some(tint) = look.line {
+                        painter.underline(rect, theme.sizes.border, tint.color(&theme.palette));
                     }
                 });
             })
@@ -288,10 +299,12 @@ impl<'f> Ui<'f> {
         let skin: Style = self.theme().style;
         let theme: Theme = *self.theme();
         let grip: f32 = theme.sizes.grip;
-        let size: f32 = theme.fonts.compact;
+        let size: f32 = skin.table.text.size(&theme.fonts);
+        let face: Face = skin.table.text.face();
+        let rule: f32 = skin.table.rule.unwrap_or(theme.sizes.border);
         let painter: &mut Painter = self.painter();
-        painter.rect(rect, theme.palette.get(Slot::TitleBar));
-        painter.underline(rect, theme.sizes.border, theme.palette.get(Slot::Border));
+        painter.rect(rect, theme.tinted(skin.table.head, Slot::TitleBar));
+        painter.underline(rect, rule, theme.tinted(skin.table.rule_color, Slot::Border));
 
         let least: f32 = theme.sizes.column;
         let grab: Id = self.makeId("widths");
@@ -336,15 +349,14 @@ impl<'f> Ui<'f> {
             let title: String = column.m_title.clone();
             let tip: String = column.m_tip.clone();
             let inner: Rect = super::padded(&theme, cell);
-            let shown: String =
-                self.fonts().ellipsize(Face::Sans, size, &title, inner.w - theme.sizes.icon).into_owned();
-            let height: f32 = self.fonts().lineHeight(Face::Sans, size);
-            let ink: Color = theme.palette.get(Slot::Text);
+            let shown: String = self.fonts().ellipsize(face, size, &title, inner.w - theme.sizes.icon).into_owned();
+            let height: f32 = self.fonts().lineHeight(face, size);
+            let ink: Color = theme.tinted(skin.table.ink, Slot::Text);
             let lit: f32 = super::hovered(self, &head);
             let hover: Color = theme.palette.get(Slot::WidgetHover);
             let painter: &mut Painter = self.painter();
             painter.rect(cell, hover.withAlpha(hover.m_a * lit));
-            painter.text(Vec2::new(inner.x, cell.center().y - height * 0.5), Face::Sans, size, &shown, ink);
+            painter.text(Vec2::new(inner.x, cell.center().y - height * 0.5), face, size, &shown, ink);
             if let Some(ascending) = sorted {
                 let arrow: Rect = glyph::slot(cell, inner.right() - theme.sizes.icon, theme.sizes.icon);
                 let facing: Facing = if ascending { Facing::Up } else { Facing::Down };
@@ -358,7 +370,13 @@ impl<'f> Ui<'f> {
                     &skin,
                 );
             }
-            painter.vline(cell.right(), cell.y, cell.bottom(), theme.sizes.border, theme.palette.get(Slot::Border));
+            painter.vline(
+                cell.right(),
+                cell.y,
+                cell.bottom() - skin.table.rule.unwrap_or(0.0),
+                theme.sizes.border,
+                theme.palette.get(Slot::Border),
+            );
 
             self.add(head, Look::None).note(Role::Header, &title, sorted.is_some()).tip(&tip);
 

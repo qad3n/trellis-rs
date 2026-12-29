@@ -16,7 +16,7 @@ use trellis_render::Sprite;
 struct PressRow {
     m_control: Control,
     m_role: Role,
-    m_style: TextStyle,
+    m_style: fn(&Style) -> TextStyle,
     m_align: Align,
     m_slot: Slot,
     // room before and after text
@@ -27,7 +27,7 @@ const ROWS: [PressRow; 6] = [
     PressRow {
         m_control: Control::Tab,
         m_role: Role::Tab,
-        m_style: TextStyle::Compact,
+        m_style: |skin| skin.side.text,
         m_align: Align::Start,
         m_slot: Slot::MutedText,
         m_pads: |skin| [skin.side.before, skin.side.after],
@@ -35,7 +35,7 @@ const ROWS: [PressRow; 6] = [
     PressRow {
         m_control: Control::ActiveTab,
         m_role: Role::Tab,
-        m_style: TextStyle::CompactStrong,
+        m_style: |skin| skin.side.open,
         m_align: Align::Start,
         m_slot: Slot::Text,
         m_pads: |skin| [skin.side.before, skin.side.after],
@@ -43,7 +43,7 @@ const ROWS: [PressRow; 6] = [
     PressRow {
         m_control: Control::SubTab,
         m_role: Role::Tab,
-        m_style: TextStyle::Compact,
+        m_style: |_| TextStyle::Compact,
         m_align: Align::Center,
         m_slot: Slot::MutedText,
         m_pads: |skin| [skin.subs.pad; 2],
@@ -51,7 +51,7 @@ const ROWS: [PressRow; 6] = [
     PressRow {
         m_control: Control::ActiveSub,
         m_role: Role::Tab,
-        m_style: TextStyle::CompactStrong,
+        m_style: |_| TextStyle::CompactStrong,
         m_align: Align::Center,
         m_slot: Slot::Text,
         m_pads: |skin| [skin.subs.pad; 2],
@@ -59,7 +59,7 @@ const ROWS: [PressRow; 6] = [
     PressRow {
         m_control: Control::Button,
         m_role: Role::Button,
-        m_style: TextStyle::Body,
+        m_style: |skin| skin.button.text,
         m_align: Align::Center,
         m_slot: Slot::Text,
         m_pads: |skin| [skin.button.pad; 2],
@@ -67,7 +67,7 @@ const ROWS: [PressRow; 6] = [
     PressRow {
         m_control: Control::Primary,
         m_role: Role::Button,
-        m_style: TextStyle::Strong,
+        m_style: |_| TextStyle::Strong,
         m_align: Align::Center,
         m_slot: Slot::Text,
         m_pads: |skin| [skin.button.primary; 2],
@@ -136,7 +136,7 @@ pub(crate) fn press(ui: &mut Ui<'_>, id: Id, rect: Rect, face: Face<'_>, control
         };
         room = icon(ui, sprite, area, body.ink(Color::WHITE));
     }
-    ui.caption(room, label, row.m_style, row.m_align, ink);
+    ui.caption(room, label, (row.m_style)(&theme.style), row.m_align, ink);
 
     let veil: Color = theme.palette.get(Slot::Veil);
     let painter: &mut Painter = ui.painter();

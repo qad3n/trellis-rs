@@ -213,12 +213,15 @@ impl Theme {
     pub fn blockFill(&self) -> Color { self.palette.get(Slot::Container).faded(self.look.block_opacity) }
 
     pub fn sidebarFill(&self) -> Color {
-        let fill = |tint: Tint| tint.color(&self.palette);
-        self.style.side.fill.map_or(self.palette.get(Slot::TitleBar).faded(self.look.panel_opacity), fill)
+        self.style.side.fill.map_or(self.bandFill(), |tint| tint.color(&self.palette))
     }
+
+    pub fn bandFill(&self) -> Color { self.palette.get(Slot::TitleBar).faded(self.look.panel_opacity) }
 
     // area behind menu pages
     pub fn pageFill(&self) -> Color { self.style.menu.panel.map_or(self.panelFill(), |tint| tint.color(&self.palette)) }
+
+    pub(crate) fn windowRadius(&self) -> f32 { self.style.frame.radius.unwrap_or(self.rounding.panel) }
 
     // own colour of a part or the palette one
     pub fn tinted(&self, tint: Option<Tint>, slot: Slot) -> Color {

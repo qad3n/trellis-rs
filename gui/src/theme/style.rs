@@ -148,6 +148,7 @@ sections! {
         pad: f32 = 8.0,
         primary: f32 = 12.0,
         gap: f32 = 8.0,
+        text: TextStyle = TextStyle::Body,
     }
     // content boxes such as cards and menu blocks
     card: CardStyle {
@@ -272,10 +273,14 @@ sections! {
         caret: f32 = 1.0,
         selection: f32 = 0.35,
         blink: f32 = 0.53,
+        // line under focused field in place of the usual one
+        rule: Option<f32> = None,
     }
     // lines around a window from outside in
     frame: FrameStyle {
         rings: Few<Ring, { capacity::RINGS }> = Few::default(),
+        // window corners in place of panel rounding
+        radius: Option<f32> = None,
     }
     glyph: GlyphStyle {
         span: f32 = 0.3,
@@ -331,6 +336,10 @@ sections! {
         reset_height: f32 = 24.0,
         reset_width: f32 = 58.0,
         reset_gap: f32 = 6.0,
+    }
+    link: LinkStyle {
+        ink: Option<Tint> = None,
+        hover: Option<Tint> = None,
     }
     list: ListStyle {
         branch: f32 = 0.4,
@@ -404,6 +413,9 @@ sections! {
         pad: f32 = 14.0,
         bar: f32 = 3.0,
         inset: f32 = 4.0,
+        // closed entries then open one
+        text: TextStyle = TextStyle::Compact,
+        open: TextStyle = TextStyle::CompactStrong,
     }
     note: NoteStyle {
         size: f32 = 10.0,
@@ -520,6 +532,9 @@ sections! {
         accent: f32 = 3.0,
         inset: f32 = 4.0,
         mark: RailMark = RailMark::Bar,
+        // closed tabs then open one
+        text: TextStyle = TextStyle::Compact,
+        open: TextStyle = TextStyle::CompactStrong,
         // room above rail
         above: f32 = 0.0,
         fill: Option<Tint> = None,
@@ -559,6 +574,17 @@ sections! {
         // colour strength at foot
         fade: f32 = 1.0,
         edge: Option<Tint> = None,
+    }
+    table: TableStyle {
+        head: Option<Tint> = None,
+        text: TextStyle = TextStyle::Compact,
+        ink: Option<Tint> = None,
+        // line under head
+        rule: Option<f32> = None,
+        rule_color: Option<Tint> = None,
+        row: Option<Tint> = None,
+        // line under each row
+        line: Option<Tint> = None,
     }
     tabs: TabsStyle {
         mark: TabMark = TabMark::Under,
@@ -662,7 +688,7 @@ impl TextureStyle {
 #[cfg(test)]
 mod tests {
     use super::RowsStyle;
-    use crate::theme::Theme;
+    use crate::theme::{Slot, Theme};
     use trellis_core::Vec2;
     use trellis_core::math::Rect;
 
@@ -702,6 +728,28 @@ mod tests {
 
         let many: String = ["\"accent\""; 9].join(", ");
         refused(&format!("[style.crown]\ncolors = [{many}]\n"), "the most is 8");
+    }
+
+    #[test]
+    fn tablesLinksAndTabsTakeTheirOwnColours() {
+        let theme: Theme = kept("[style.table]\nhead = \"#353534\"\nrule = 2.0\nrule_color = \"accent\"\n");
+        assert_eq!(theme.tinted(theme.style.table.rule_color, Slot::Border), theme.palette.get(Slot::Accent));
+
+        kept("[style.table]\ntext = \"small\"\nink = \"#777777\"\nrow = \"#252524\"\nline = \"#333333\"\n");
+        kept("[style.link]\nink = \"#60a0dc\"\nhover = \"#80d6ff\"\n");
+        kept("[style.side]\ntext = \"strong\"\nopen = \"strong\"\n[style.nav]\ntext = \"strong\"\nopen = \"strong\"\n");
+        kept("[style.button]\ntext = \"compact\"\n[style.field]\nrule = 0.0\n[style.frame]\nradius = 0.0\n");
+
+        refused("[style.table]\nrule = -1.0\n", "style.table.rule");
+        refused("[style.link]\nink = \"blue\"\n", "blue");
+    }
+
+    #[test]
+    fn aRailColourLeavesTheTitleBandAlone() {
+        let theme: Theme = kept("[style.side]\nfill = \"#30302f\"\n");
+        assert_eq!(theme.bandFill(), Theme::default().bandFill());
+
+        assert_ne!(theme.sidebarFill(), theme.bandFill());
     }
 
     #[test]
