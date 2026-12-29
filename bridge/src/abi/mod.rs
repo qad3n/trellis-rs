@@ -1,0 +1,21 @@
+mod input;
+mod menu;
+mod session;
+
+use crate::guard::guard;
+use crate::session::Session;
+pub use input::*;
+pub use menu::*;
+pub use session::*;
+
+// runs with the session behind a host pointer
+fn at<R: Default>(name: &str, session: *const Session, run: impl FnOnce(&Session) -> R) -> R {
+    guard(name, || {
+        // SAFETY: host passes what ui_open gave it until ui_close
+        let Some(session) = (unsafe { session.as_ref() }) else {
+            return R::default();
+        };
+
+        run(session)
+    })
+}

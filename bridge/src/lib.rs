@@ -4,6 +4,7 @@
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+mod abi;
 mod error;
 mod guard;
 mod host;
@@ -14,6 +15,7 @@ mod session;
 mod store;
 mod text;
 
+pub use abi::*;
 pub use host::Host;
 pub use output::{FrameOutput, TextureChange};
 pub use session::{FrameInput, Session};
