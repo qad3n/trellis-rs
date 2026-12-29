@@ -1,0 +1,116 @@
+﻿using System;
+using Il2CppInterop.Runtime.InteropTypes;
+using UnityEngine;
+
+namespace Trellis
+{
+	internal static class Live
+	{
+		private static int m_ptrOffset;
+		private static int m_idOffset;
+		private static IntPtr m_frameIcall;
+		private static bool m_fastLiveness;
+		private static bool m_fastId;
+		private static bool m_fastFrames;
+
+		internal static bool ptrKnown => Live.m_ptrOffset > 0;
+		internal static bool idKnown => Live.m_idOffset > 0;
+		internal static bool icallKnown => Live.m_frameIcall != IntPtr.Zero;
+		internal static int frameCount => Live.m_fastFrames ? Live.icallFrames() : Time.frameCount;
+
+		internal static void layout(int ptrOffset, int idOffset, IntPtr frameIcall)
+		{
+			Live.m_ptrOffset = ptrOffset;
+			Live.m_idOffset = idOffset;
+			Live.m_frameIcall = frameIcall;
+		}
+
+		internal static void enable(bool liveness, bool instanceId, bool frames)
+		{
+			Live.m_fastLiveness = liveness;
+			Live.m_fastId = liveness && instanceId;
+			Live.m_fastFrames = frames;
+		}
+
+		// wrapper liveness only
+		internal static bool valid(Il2CppObjectBase obj) => obj != null && !obj.WasCollected;
+
+		internal static bool alive(UnityEngine.Object obj)
+		{
+			if (obj is null)
+				return false;
+
+			try
+			{
+				if (Live.m_fastLiveness)
+					return Live.cachedPtr(obj) != IntPtr.Zero;
+
+				return (bool)obj;
+			}
+			catch (Exception ex)
+			{
+				UiLog.debug($"[Live.alive] {ex.Message}");
+				return false;
+			}
+		}
+
+		internal static bool unityEquals(UnityEngine.Object a, UnityEngine.Object b)
+		{
+			if (a is null)
+				return !Live.alive(b);
+			if (b is null)
+				return !Live.alive(a);
+
+			return Il2CppCast.same(a, b);
+		}
+
+		internal static int instanceId(UnityEngine.Object obj)
+		{
+			if (obj is null)
+				return 0;
+
+			try
+			{
+				if (Live.m_fastId)
+					return Live.readId(obj);
+
+				return obj.GetInstanceID();
+			}
+			catch (Exception ex)
+			{
+				UiLog.debug($"[Live.instanceId] {ex.Message}");
+				return 0;
+			}
+		}
+
+		internal static void destroy<T>(ref T obj) where T : UnityEngine.Object
+		{
+			T target = obj;
+
+			obj = null;
+
+			if (!Live.alive(target))
+				return;
+
+			try
+			{
+				UnityEngine.Object.Destroy(target);
+			}
+			catch (Exception ex)
+			{
+				UiLog.debug($"[Live.destroy] {ex.Message}");
+			}
+		}
+
+		// zeroed when native object die
+		internal static unsafe IntPtr cachedPtr(UnityEngine.Object obj) => *(IntPtr*)(obj.Pointer + Live.m_ptrOffset);
+
+		internal static unsafe int readId(UnityEngine.Object obj)
+		{
+			IntPtr native = Live.cachedPtr(obj);
+			return native == IntPtr.Zero ? 0 : *(int*)(native + Live.m_idOffset);
+		}
+
+		internal static unsafe int icallFrames() => ((delegate* unmanaged[Cdecl]<int>)Live.m_frameIcall)();
+	}
+}

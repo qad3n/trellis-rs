@@ -1,0 +1,164 @@
+﻿using System;
+using UnityEngine;
+
+namespace Trellis
+{
+	internal static partial class Widgets
+	{
+		private static class ListLayout
+		{
+			internal const float kBgInset = 4f;
+			internal const float kRowGap = 4f;
+			internal const int kHoverSalt = 0x5E17;
+			internal const float kHoverEpsilon = 0.001f;
+		}
+
+		private static Vector2 m_listMouse;
+
+		internal static Vector2 listMouse => Widgets.m_listMouse;
+
+		internal static int drawSelectable(float x, float y, float w, float listH, ref ScrollState scroll, int count, Func<int, float> rowHeight, float barW, float gutter, float scrollSpeed, bool interactive, Action<int, Rect, float> drawRow, bool reserveBar = false)
+		{
+			float totalH = 0f;
+			for (int i = 0; i < count; i++)
+				totalH += rowHeight(i) + ListLayout.kRowGap;
+
+			float scrollMax = LayoutMath.scrollMax(totalH, listH);
+
+			bool scrollable = scrollMax > 0f;
+
+			float scrollbarX = x + w - barW;
+
+			bool barVisible = scrollable || Widgets.scrollbarVisible(ref scroll, scrollMax);
+
+			bool reserved = barVisible || reserveBar;
+
+			float contentW = reserved ? w - barW - gutter : w;
+
+			Rect bgRect = RectMath.create(x - ListLayout.kBgInset, y - ListLayout.kBgInset, contentW + ListLayout.kBgInset, listH + ListLayout.kBgInset * 2f);
+			Theme.drawLog(bgRect);
+
+			Rect viewRect = RectMath.create(x, y, w, listH);
+			if (interactive)
+			{
+				Widgets.readScroll(viewRect, ref scroll, scrollMax, scrollSpeed);
+				Widgets.reserveScrollbar(scrollbarX, y, barW, listH, scrollMax);
+			}
+			else
+				scroll.m_position.y = FastMath.clamp(scroll.m_position.y, 0f, scrollMax);
+
+			Vector2 clipMouse = interactive ? VectorMath.v2(MenuHost.scrollMouse.x - x, MenuHost.scrollMouse.y - y) : MenuHost.kOffscreenMouse;
+			Widgets.m_listMouse = clipMouse;
+
+			int listKey = Widgets.trackKey(ref scroll, ListLayout.kHoverSalt);
+
+			float rowW = contentW - Theme.borderWidth;
+
+			Gui.beginClip(viewRect);
+
+			try
+			{
+				float entryY = -scroll.m_position.y;
+				for (int i = 0; i < count; i++)
+				{
+					float rowH = rowHeight(i);
+					if (entryY + rowH < 0f || entryY > listH)
+					{
+						entryY += rowH + ListLayout.kRowGap;
+						continue;
+					}
+
+					Rect rowRect = RectMath.create(0f, entryY, rowW, rowH);
+					Widgets.drawRow(rowRect, unchecked(listKey * Widgets.kKeyMix) ^ i, RectMath.contains(rowRect, clipMouse), false);
+
+					drawRow(i, rowRect, rowW);
+
+					entryY += rowH + ListLayout.kRowGap;
+				}
+			}
+			finally
+			{
+				Gui.endClip();
+			}
+
+			int clicked = -1;
+			bool pressed = interactive && RectMath.contains(viewRect, MenuHost.scrollMouse) && MenuHost.scrollMouse.x < x + contentW && MenuHost.mouseDown0;
+			if (pressed)
+				clicked = Widgets.rowAt(count, rowHeight, MenuHost.scrollMouse.y - y + scroll.m_position.y);
+
+			if (barVisible)
+				Widgets.drawScrollbar(scrollbarX, y, barW, listH, scrollMax, ref scroll);
+			return clicked;
+		}
+
+		internal static int drawPane(ref float y, float w, float maxH, ref ScrollState scroll, int count, Func<int, float> rowHeight, Action<int, Rect, float> drawRow, out int hovered)
+		{
+			RowFlow.Scope row = Widgets.beginRow(ref y, RowPrefix.kList, null);
+
+			float contentH = -ListLayout.kRowGap;
+			for (int i = 0; i < count; i++)
+				contentH += rowHeight(i) + ListLayout.kRowGap;
+
+			float inset = ListLayout.kBgInset;
+			Rect pane = RectMath.create(MenuHost.m_blockOffset.x + inset, MenuHost.m_blockOffset.y + y + inset, w - inset, FastMath.clamp(contentH, 0f, maxH));
+
+			bool inside = Widgets.hovering(pane);
+
+			hovered = inside ? Widgets.rowAt(count, rowHeight, MenuHost.scrollMouse.y - RectMath.y(pane) + scroll.m_position.y) : -1;
+
+			int clicked = -1;
+			if (!MenuHost.rowCullable(RectMath.y(pane), RectMath.h(pane)))
+				clicked = Widgets.drawSelectable(RectMath.x(pane), RectMath.y(pane), RectMath.w(pane), RectMath.h(pane), ref scroll, count, rowHeight, ScrollLayout.kBarWidth, ScrollLayout.kGutter, ScrollLayout.kSpeed, Gui.enabled, drawRow);
+
+			y += RectMath.h(pane) + inset * 2f + Widgets.kFieldGap;
+
+			Widgets.endRow(ref y, ref row);
+			return clicked;
+		}
+
+		internal static void drawRow(Rect rowRect, int hoverKey, bool hovered, bool selected)
+		{
+			float hoverT = MenuAnimation.hoverProgress(hoverKey, hovered && !Widgets.dragActive);
+
+			if (!Gui.repainting)
+				return;
+
+			if (selected)
+			{
+				Gui.drawSnapped(rowRect, Theme.accentFaint);
+				Gui.drawStroke(Gui.leftEdge(rowRect, ThemeConstants.Chrome.kAccentLine), Theme.accentBar);
+			}
+
+			if (hoverT <= ListLayout.kHoverEpsilon)
+				return;
+
+			Widgets.drawFaded(rowRect, Theme.accentFaint, hoverT);
+		}
+
+		internal static void emptyList(float x, float y, float w, float listH, string message)
+		{
+			Theme.drawLog(RectMath.create(x - ListLayout.kBgInset, y - ListLayout.kBgInset, w + ListLayout.kBgInset, listH + ListLayout.kBgInset * 2f));
+
+			UiText.alignedLabel(RectMath.create(x, y, w, listH), message, Theme.valueLabel, TextAnchor.MiddleCenter);
+		}
+
+		private static int rowAt(int count, Func<int, float> rowHeight, float localY)
+		{
+			if (localY < 0f)
+				return -1;
+
+			float offset = 0f;
+			for (int i = 0; i < count; i++)
+			{
+				float rowH = rowHeight(i);
+				if (localY < offset + rowH)
+					return i;
+				if (localY < offset + rowH + ListLayout.kRowGap)
+					return -1;
+
+				offset += rowH + ListLayout.kRowGap;
+			}
+			return -1;
+		}
+	}
+}

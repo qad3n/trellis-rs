@@ -1,0 +1,73 @@
+﻿using System.Collections.Generic;
+using UnityEngine;
+
+namespace Trellis
+{
+	internal static partial class Widgets
+	{
+		private static class ChipFlow
+		{
+			internal const string kRemoveMark = "x";
+			internal const float kRemoveW = 14f;
+			internal const float kLineGap = 4f;
+			internal const int kHoverSalt = 0x0C41;
+		}
+
+		internal static int drawChips(ref float y, float w, IReadOnlyList<string> labels, Color color, string tooltip = null)
+		{
+			RowFlow.Scope row = Widgets.beginRow(ref y, RowPrefix.kChips, null);
+
+			float offsetX = MenuHost.m_blockOffset.x;
+
+			float top = MenuHost.m_blockOffset.y + y;
+
+			float lineH = Badges.kHeight + ChipFlow.kLineGap;
+
+			float x = 0f;
+
+			float lineY = 0f;
+
+			int clicked = -1;
+			for (int i = 0; i < labels.Count; i++)
+			{
+				float chipW = FastMath.min(w, Badges.width(labels[i]) + ChipFlow.kRemoveW);
+				if (x > 0f && x + chipW > w)
+				{
+					x = 0f;
+					lineY += lineH;
+				}
+
+				Rect chip = RectMath.create(offsetX + x, top + lineY, chipW, Badges.kHeight);
+				if (Widgets.drawChip(chip, labels[i], color, tooltip))
+					clicked = i;
+
+				x += chipW + Badges.kGap;
+			}
+
+			y += lineY + Badges.kHeight + Widgets.kFieldGap;
+			Widgets.endRow(ref y, ref row);
+			return clicked;
+		}
+
+		private static bool drawChip(Rect chip, string label, Color color, string tooltip)
+		{
+			bool hovered = Widgets.hovering(chip);
+
+			float hoverT = MenuAnimation.hoverProgress(unchecked(label.GetHashCode() * Widgets.kKeyMix) ^ ChipFlow.kHoverSalt, hovered);
+			if (hovered)
+				MenuHost.hoverTooltip(chip, tooltip);
+
+			if (Gui.repainting && !MenuHost.rowCullable(RectMath.y(chip), RectMath.h(chip)))
+			{
+				Badges.drawChip(chip, ColorMath.lerp(color, Theme.Text.m_primary, ThemeConstants.Chrome.kHoverLift * hoverT));
+
+				Rect text = RectMath.create(RectMath.x(chip), RectMath.y(chip), RectMath.w(chip) - ChipFlow.kRemoveW, RectMath.h(chip));
+				UiText.fittedLabel(text, label, Theme.badgeLabel, TextAnchor.MiddleCenter);
+
+				Rect remove = RectMath.create(RectMath.x(chip) + RectMath.w(chip) - ChipFlow.kRemoveW, RectMath.y(chip), ChipFlow.kRemoveW, RectMath.h(chip));
+				UiText.fittedLabel(remove, ChipFlow.kRemoveMark, Theme.badgeLabel, TextAnchor.MiddleLeft);
+			}
+			return hovered && MenuHost.mouseDown0;
+		}
+	}
+}

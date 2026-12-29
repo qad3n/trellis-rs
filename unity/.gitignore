@@ -1,0 +1,12 @@
+build/
+bin/
+obj/
+
+# reference assemblies generated from game
+/refs
+
+.vs/
+*.user
+
+.DS_Store
+Thumbs.db
