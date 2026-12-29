@@ -124,7 +124,7 @@ sections! {
         capture: f32 = 0.35,
         capture_hover: f32 = 0.45,
         capture_held: f32 = 0.6,
-        inset: f32 = 0.5,
+        inset: f32 = 1.0,
     }
     banner: BannerStyle {
         title: TextStyle = TextStyle::Strong,

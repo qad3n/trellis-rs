@@ -46,6 +46,9 @@ glow = 0.0
 [style.check]
 mark = "switch"
 
+[style.mixes]
+inset = 0.0
+
 [style.section]
 header = "plain"
 

@@ -131,6 +131,9 @@ height = 21.0
 gap = 19.0
 accent = 0.0
 
+[style.mixes]
+inset = 0.5
+
 [style.modal]
 button_height = 21.0
 

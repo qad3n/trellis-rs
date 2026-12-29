@@ -142,6 +142,9 @@ left = 5.0
 ink = "#60a0dc"
 hover = "#80d6ff"
 
+[style.mixes]
+inset = 0.5
+
 [style.modal]
 scrim = 0.667
 button_height = 17.0
