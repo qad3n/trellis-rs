@@ -96,6 +96,10 @@ MenuHost.showConfirm("Reset everything?", reset);
 Notifications.push(level: 0, tag: "INFO", message: "Saved");
 ```
 
+## Style
+
+`ThemeConfig.Style` picks the look. `Skoot` is the default, `Trellis` is the flat look with a wider rail and round controls. `Theme.AccentColor` and the other `ThemeConfig` fields apply to both.
+
 ## License
 
 LGPL-3.0, see [COPYING.LESSER](COPYING.LESSER).
