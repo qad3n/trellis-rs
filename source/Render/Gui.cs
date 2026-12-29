@@ -141,6 +141,7 @@ namespace Trellis
 			Gui.m_passToken++;
 
 			Gui.m_passRedundant = Gui.redundant(eventType, Gui.m_frameCount);
+
 			Gui.resetClips();
 
 			if (!Gui.m_repainting)
@@ -149,7 +150,8 @@ namespace Trellis
 			GraphicsInfo.sampleGui();
 		}
 
-		internal static void setColor(GUIStyle style, Color color) => style.normal.textColor = GraphicsInfo.shaderColor(color);
+		// unity convert text colours itself
+		internal static void setColor(GUIStyle style, Color color) => style.normal.textColor = color;
 		// native GUI.color writes desync shadow
 		internal static void reapplyColor() => GUI.color = GraphicsInfo.shaderColor(Gui.m_colorShadow);
 
@@ -235,30 +237,35 @@ namespace Trellis
 		internal static void beginClip(Rect rect)
 		{
 			GUI.BeginClip(rect);
+
 			Gui.pushOrigin(RectMath.x(rect), RectMath.y(rect), ClipKind.Clip);
 		}
 
 		internal static void beginClip(Rect rect, Vector2 scrollOffset)
 		{
 			GUI.BeginClip(rect, scrollOffset, VectorMath.kZero2, false);
+
 			Gui.pushOrigin(RectMath.x(rect) + scrollOffset.x, RectMath.y(rect) + scrollOffset.y, ClipKind.Clip);
 		}
 
 		internal static void endClip()
 		{
 			GUI.EndClip();
+
 			Gui.popOrigin();
 		}
 
 		internal static void beginGroup(Rect rect)
 		{
 			GUI.BeginGroup(rect);
+
 			Gui.pushOrigin(RectMath.x(rect), RectMath.y(rect), ClipKind.Group);
 		}
 
 		internal static void endGroup()
 		{
 			GUI.EndGroup();
+
 			Gui.popOrigin();
 		}
 
@@ -273,6 +280,7 @@ namespace Trellis
 		internal static void endScroll()
 		{
 			GUI.EndScrollView();
+
 			Gui.popOrigin();
 		}
 
@@ -339,7 +347,9 @@ namespace Trellis
 
 			Color prev = Gui.m_colorShadow;
 			Gui.color = ColorMath.modulate(color, prev);
+
 			Gui.drawStroke(rect, Gui.whiteTexture);
+
 			Gui.color = prev;
 		}
 
@@ -491,7 +501,9 @@ namespace Trellis
 			Color saved = Gui.color;
 
 			Gui.color = shadowColor;
+
 			Gui.shadowLabel(rect, content, style, depth);
+
 			Gui.color = saved;
 		}
 
@@ -639,6 +651,7 @@ namespace Trellis
 				return false;
 
 			Gui.m_worldCorners ??= new Il2CppStructArray<Vector3>(WorldCorner.kCount);
+
 			rectTransform.GetWorldCorners(Gui.m_worldCorners);
 
 			Span<Vector3> corners = Gui.m_worldCorners.AsSpan();

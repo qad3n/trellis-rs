@@ -639,7 +639,13 @@ namespace Trellis
 			if (RectMath.w(snapped) <= 0f || RectMath.h(snapped) <= 0f)
 				return;
 
+			// unity crush dark texels to black
+			Color prev = Gui.color;
+			Gui.color = ColorMath.modulate(prev, Theme.scrollBackdrop);
+
 			Theme.drawSlices(snapped, texture, false, endWidth, EdgeFade.kEndFraction);
+
+			Gui.color = prev;
 		}
 
 		internal static void drawEdge(Rect rect, bool vertical)
@@ -762,11 +768,11 @@ namespace Trellis
 
 		private static void applyText(GUIStyle style, Color color)
 		{
-			Color resolved = GraphicsInfo.shaderColor(color);
-			style.normal.textColor = resolved;
-			style.hover.textColor = resolved;
-			style.active.textColor = resolved;
-			style.focused.textColor = resolved;
+			Gui.setColor(style, color);
+
+			style.hover.textColor = color;
+			style.active.textColor = color;
+			style.focused.textColor = color;
 		}
 
 		private static void refreshCursor()
@@ -1024,8 +1030,8 @@ namespace Trellis
 
 			Theme.edgeH = Theme.createLine(() => Theme.m_edgeHighlight, false);
 			Theme.edgeV = Theme.createLine(() => Theme.m_edgeHighlight, true);
-			Theme.fadeTop = Theme.createFade(() => Theme.scrollBackdrop, true);
-			Theme.fadeBottom = Theme.createFade(() => Theme.scrollBackdrop, false);
+			Theme.fadeTop = Theme.createFade(true);
+			Theme.fadeBottom = Theme.createFade(false);
 			Theme.sliderTrack = Theme.createFlat(() => Theme.m_trackFill);
 			Theme.scrollTrack = Theme.createFlat(() => Surfaces.m_mantle);
 			Theme.scrollThumb = Theme.createFlat(Theme.scrollHover);
@@ -1413,7 +1419,7 @@ namespace Trellis
 			return texture;
 		}
 
-		private static Texture2D createFade(Func<Color> source, bool opaqueTop)
+		private static Texture2D createFade(bool opaqueTop)
 		{
 			float[] alphaWeight = new float[EdgeFade.kWidth * EdgeFade.kHeight];
 
@@ -1427,7 +1433,7 @@ namespace Trellis
 					alphaWeight[y * EdgeFade.kWidth + x] = band * Theme.endTaper(x);
 			}
 
-			Texture2D texture = ThemeTint.create(EdgeFade.kWidth, EdgeFade.kHeight, alphaWeight, source, FilterMode.Bilinear);
+			Texture2D texture = ThemeTint.create(EdgeFade.kWidth, EdgeFade.kHeight, alphaWeight, () => ColorMath.kWhite, FilterMode.Bilinear);
 			Theme.kTrackedTextures.Add(texture);
 			return texture;
 		}
