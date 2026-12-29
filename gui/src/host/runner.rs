@@ -335,6 +335,8 @@ fn cursorIcon(cursor: Cursor) -> CursorIcon {
         Cursor::Move => CursorIcon::Move,
         Cursor::ResizeColumn => CursorIcon::ColResize,
         Cursor::ResizeRow => CursorIcon::RowResize,
+        Cursor::ResizeFall => CursorIcon::NwseResize,
+        Cursor::ResizeRise => CursorIcon::NeswResize,
         Cursor::NotAllowed => CursorIcon::NotAllowed,
         Cursor::Crosshair => CursorIcon::Crosshair,
         Cursor::Wait => CursorIcon::Wait,

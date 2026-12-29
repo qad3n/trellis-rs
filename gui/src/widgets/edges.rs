@@ -1,3 +1,4 @@
+use crate::host::Cursor;
 use crate::paint::Painter;
 use crate::theme::Style;
 use trellis_core::Vec2;
@@ -27,6 +28,40 @@ impl Edges {
             m_top: point.y < rect.y + reach,
             m_bottom: point.y > rect.bottom() - reach,
         }
+    }
+
+    pub(crate) fn cursor(self) -> Cursor {
+        match (self.m_left || self.m_right, self.m_top || self.m_bottom) {
+            (true, true) if self.m_left == self.m_top => Cursor::ResizeFall,
+            (true, true) => Cursor::ResizeRise,
+            (true, false) => Cursor::ResizeColumn,
+            (false, _) => Cursor::ResizeRow,
+        }
+    }
+
+    // held sides stop at the screen and the others stay
+    pub(crate) fn bounded(self, rect: Rect, screen: Rect) -> Rect {
+        let left: f32 = if self.m_left {
+            rect.x.max(screen.x)
+        } else {
+            rect.x
+        };
+        let top: f32 = if self.m_top {
+            rect.y.max(screen.y)
+        } else {
+            rect.y
+        };
+        let right: f32 = if self.m_right {
+            rect.right().min(screen.right())
+        } else {
+            rect.right()
+        };
+        let bottom: f32 = if self.m_bottom {
+            rect.bottom().min(screen.bottom())
+        } else {
+            rect.bottom()
+        };
+        Rect::new(left, top, right - left, bottom - top)
     }
 
     pub(crate) fn any(self) -> bool { self != Self::default() }

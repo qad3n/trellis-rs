@@ -16,6 +16,10 @@ pub enum Cursor {
     Move,
     ResizeColumn,
     ResizeRow,
+    // top left and bottom right corners
+    ResizeFall,
+    // bottom left and top right corners
+    ResizeRise,
     NotAllowed,
     Crosshair,
     Wait,

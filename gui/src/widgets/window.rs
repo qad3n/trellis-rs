@@ -1,9 +1,9 @@
-use super::edges::Edges;
+use super::edges::{Edges, drawEdges};
 use super::scroll::Scroll;
 use super::{Look, glyph};
 use crate::context::{Exit, Id, Ui};
 use crate::headless::Role;
-use crate::host::Cursor;
+use crate::host::PointerButton;
 use crate::layout::Align;
 use crate::motion::Part;
 use crate::paint::{BoxMetrics, Painter};
@@ -27,6 +27,10 @@ struct Resize {
     m_from: Vec2,
     m_start: Rect,
 }
+
+// pointer from the window corner before a drag
+#[derive(Clone, Copy, Debug, Default)]
+struct Grab(Vec2);
 
 // never larger than the screen and always inside it
 fn settle(rect: Rect, screen: Rect) -> Rect {
@@ -94,8 +98,8 @@ impl<'f> Ui<'f> {
         let screen: Rect = self.screen();
         let band: Rect = Rect::new(rect.x, rect.y, rect.w, theme.sizes.title_band);
 
+        let (resized, edges): (Option<Rect>, Edges) = self.resizeWindow(id, rect);
         let closed: ItemState = self.interact(id.with("close"), closeRect(band), Sense::click());
-        let resized: Option<Rect> = self.resizeWindow(id, rect);
         let state: ItemState = self.interact(id.with("band"), band, Sense::drag());
 
         self.m_gui.m_windows.push(id);
@@ -105,12 +109,19 @@ impl<'f> Ui<'f> {
             *open = false;
         }
 
+        // from the grab point so the window comes back from the screen edge
+        let point: Vec2 = self.events().pointer().unwrap_or(rect.pos());
+        let pressed: bool = state.m_pressed && self.events().button(PointerButton::Primary).m_pressed;
+        let grab: &mut Grab = self.kept::<Grab>(id);
+        if pressed {
+            grab.0 = point - rect.pos();
+        }
         let moved: Vec2 = if state.m_dragged {
-            self.events().delta()
+            point - grab.0
         } else {
-            Vec2::ZERO
+            rect.pos()
         };
-        let next: Rect = settle(resized.unwrap_or(rect.translated(moved)), screen);
+        let next: Rect = settle(resized.unwrap_or(Rect::fromPosSize(moved, rect.size())), screen);
         self.kept::<Placement>(id).m_rect = Some(next);
 
         let danger: f32 = self.lightOf(Part::Hover, closed.m_id.with(super::lights::HOVER), closed.m_hovered);
@@ -123,12 +134,14 @@ impl<'f> Ui<'f> {
         });
         self.painter().popClip();
 
+        drawEdges(self.painter(), next, edges, theme.palette.get(Slot::Accent), &theme.style);
+
         self.block(next);
         state
     }
 
-    // the rect a held side or corner drags the window to
-    fn resizeWindow(&mut self, id: Id, rect: Rect) -> Option<Rect> {
+    // the rect a held side or corner drags the window to and the sides to light
+    fn resizeWindow(&mut self, id: Id, rect: Rect) -> (Option<Rect>, Edges) {
         let theme: Theme = *self.theme();
         let style: WindowStyle = theme.style.window;
         let corner: f32 = theme.sizes.grip * style.corner;
@@ -141,7 +154,7 @@ impl<'f> Ui<'f> {
         let grab: Id = id.with("edges");
         let held: Resize = *self.kept::<Resize>(grab);
         if !edges.any() && !held.m_edges.any() {
-            return None;
+            return (None, edges);
         }
 
         let state: ItemState = self.interact(grab, rect, Sense::drag());
@@ -158,15 +171,13 @@ impl<'f> Ui<'f> {
         } else {
             edges
         };
-        self.setCursor(if shown.m_left || shown.m_right {
-            Cursor::ResizeColumn
-        } else {
-            Cursor::ResizeRow
-        });
+        self.setCursor(shown.cursor());
 
-        hold.m_edges
-            .any()
-            .then(|| hold.m_edges.resize(hold.m_start, point - hold.m_from, Vec2::splat(theme.sizes.window_min)))
+        let least: Vec2 = Vec2::splat(theme.sizes.window_min);
+        let sized = || hold.m_edges.resize(hold.m_start, point - hold.m_from, least);
+        let next: Option<Rect> = hold.m_edges.any().then(|| hold.m_edges.bounded(sized(), self.screen()));
+        let lit: bool = state.m_hovered || state.m_pressed;
+        (next, if lit { shown } else { Edges::default() })
     }
 
     // the window background, band with its accent rule, title, close cross and resize mark
