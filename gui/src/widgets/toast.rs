@@ -273,10 +273,10 @@ fn paint(ui: &mut Ui<'_>, toast: &Toast, shown: &Card, glow: f32) {
     let size: f32 = theme.fonts.compact;
     let shadow: Color = theme.palette.get(Slot::Veil).withAlpha(skin.toast.shadow);
     let ink: Color = theme.palette.get(Slot::Text);
-    let body: Color = if toast.m_level == Level::Error || toast.m_level == Level::Warning {
-        accent
-    } else {
-        ink
+    let body: Color = match toast.m_level {
+        Level::Error => theme.palette.get(Slot::DangerText),
+        Level::Warning => accent,
+        _ => ink,
     };
 
     let painter: &mut Painter = ui.painter();

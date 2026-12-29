@@ -187,14 +187,17 @@ impl Theme {
     }
 
     // text on an accent fill
-    pub fn onAccent(&self) -> Color {
+    pub fn onAccent(&self) -> Color { self.inkOn(self.palette.get(Slot::Accent)) }
+
+    // text on any strong fill
+    pub fn inkOn(&self, fill: Color) -> Color {
         let (window, text): (Color, Color) = (self.palette.get(Slot::Window), self.palette.get(Slot::Text));
         let (dark, light): (Color, Color) = if window.luminance() < text.luminance() {
             (window, text)
         } else {
             (text, window)
         };
-        if self.palette.get(Slot::Accent).luminance() > LIGHT_ACCENT {
+        if fill.luminance() > LIGHT_ACCENT {
             dark
         } else {
             light

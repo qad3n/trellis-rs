@@ -20,7 +20,6 @@ popup_border = "#b4b4b0"
 text = "#1e1e1c"
 muted_text = "#63635f"
 header_title = "#1e1e1c"
-hover_text = "#1b4fae"
 positive = "#2e8b45"
 warning = "#a87300"
 danger = "#cf3b3b"
@@ -38,6 +37,7 @@ md = 12.0
 [sizes]
 row = 30.0
 control = 30.0
+entry = 30.0
 
 [style.accents]
 glow = 0.0
@@ -53,6 +53,9 @@ thumb = "square"
 
 [style.chip]
 shade = 0.9
+
+[style.toast]
+shadow = 0.0
 
 [style.touch]
 film = 0.12

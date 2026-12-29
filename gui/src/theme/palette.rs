@@ -33,6 +33,7 @@ pub enum Slot {
     Positive,
     Warning,
     Danger,
+    DangerText,
     HoverText,
     Selection,
     Veil,
@@ -82,7 +83,8 @@ enum Source {
     Shaded(Slot, Shade),
     Mixed(Slot, Slot, f32),
     Copy(Slot),
-    Lit(Slot, f32),
+    // luminance over a dark and a light window
+    Lit(Slot, [f32; 2]),
     Alpha(Slot, f32),
 }
 
@@ -125,10 +127,13 @@ mod shares {
     pub const TAB_FILL: f32 = 0.14;
     pub const SELECTION: f32 = 0.4;
     pub const HOVER_LUMINANCE: f32 = 0.55;
+    // the same over a light window
+    pub const HOVER_DARK: f32 = 0.09;
+    pub const LIGHT_WINDOW: f32 = 0.5;
 }
 
 // enum order, so a slot indexes its own row
-const SLOTS: [SlotRow; 29] = [
+const SLOTS: [SlotRow; 30] = [
     row(Slot::Window, "window", Source::Base(colors::WINDOW)),
     row(Slot::TitleBar, "title_bar", Source::Surface(colors::TITLE_BAR)),
     row(Slot::Panel, "panel", Source::Surface(colors::PANEL)),
@@ -159,7 +164,8 @@ const SLOTS: [SlotRow; 29] = [
     row(Slot::Positive, "positive", Source::Plain(colors::POSITIVE)),
     row(Slot::Warning, "warning", Source::Plain(colors::WARNING)),
     row(Slot::Danger, "danger", Source::Plain(colors::DANGER)),
-    row(Slot::HoverText, "hover_text", Source::Lit(Slot::Accent, shares::HOVER_LUMINANCE)),
+    row(Slot::DangerText, "danger_text", Source::Copy(Slot::Danger)),
+    row(Slot::HoverText, "hover_text", Source::Lit(Slot::Accent, [shares::HOVER_LUMINANCE, shares::HOVER_DARK])),
     row(Slot::Selection, "selection", Source::Alpha(Slot::Accent, shares::SELECTION)),
     row(Slot::Veil, "veil", Source::Plain(colors::VEIL)),
 ];
@@ -249,7 +255,12 @@ impl Palette {
             Source::Shaded(from, how) => shade(self.get(from), how),
             Source::Mixed(from, to, share) => self.get(from).lerp(self.get(to), share),
             Source::Copy(from) => self.get(from),
-            Source::Lit(from, luminance) => {
+            Source::Lit(from, [dark, light]) => {
+                let luminance: f32 = if window.luminance() > shares::LIGHT_WINDOW {
+                    light
+                } else {
+                    dark
+                };
                 let (hue, saturation, _): (f32, f32, f32) = self.get(from).toHsv();
                 Color::atLuminance(hue, saturation, luminance, 1.0)
             }

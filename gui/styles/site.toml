@@ -23,6 +23,7 @@ muted_text = "#888888"
 header_title = "#eaeaea"
 warning = "#d29922"
 danger = "#ba2323"
+danger_text = "#ec7070"
 
 [fonts]
 body = 13.0

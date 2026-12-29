@@ -74,7 +74,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, icon: Option<&Spri
     let (style, ink): (TextStyle, Color) = match item.m_tone {
         Tone::Normal => (TextStyle::Body, theme.palette.get(Slot::Text)),
         Tone::Primary => (TextStyle::Strong, theme.onAccent()),
-        Tone::Danger => (TextStyle::Strong, theme.palette.get(Slot::Text)),
+        Tone::Danger => (TextStyle::Strong, theme.inkOn(theme.palette.get(Slot::Danger))),
     };
 
     super::frame(ui.painter(), &theme, rect, body.m_fill, body.m_border);

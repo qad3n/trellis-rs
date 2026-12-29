@@ -73,7 +73,8 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, status: Status, pr
         1.0
     };
     let edge: Color = theme.palette.get(Slot::Veil).withAlpha(skin.chip.border);
-    super::frame(ui.painter(), &theme, rect, lifted.scaled(skin.chip.shade).faded(alpha), edge);
+    let fill: Color = lifted.scaled(skin.chip.shade);
+    super::frame(ui.painter(), &theme, rect, fill.faded(alpha), edge);
 
-    ui.caption(rect, text, TextStyle::SmallStrong, Align::Center, theme.palette.get(Slot::Text));
+    ui.caption(rect, text, TextStyle::SmallStrong, Align::Center, theme.inkOn(fill));
 }
