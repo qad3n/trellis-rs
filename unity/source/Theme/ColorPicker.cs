@@ -179,6 +179,12 @@ namespace Trellis
 			ColorPicker.kRainbowSpeeds.Remove(id);
 		}
 
+		internal static void setRainbow(string id, bool enabled, float speed)
+		{
+			ColorPicker.kRainbowEnabled[id] = enabled;
+			ColorPicker.kRainbowSpeeds[id] = speed;
+		}
+
 		internal static void renameRainbow(string from, string to) => ColorPicker.rainbowState = ColorPicker.kEntryRegex.Replace(ColorPicker.rainbowState ?? string.Empty, (Match match) => match.Groups["id"].Value == from ? to + match.Value.Substring(from.Length) : match.Value);
 
 		internal static string captureRainbow(string[] ids)
@@ -423,7 +429,7 @@ namespace Trellis
 
 		private static string animId(string id) => $"cp:{id}";
 		private static string renderId() => ColorPicker.m_activeId ?? ColorPicker.m_fadingId;
-		private static bool rainbowOn(string id) => id != null && ColorPicker.kRainbowEnabled.TryGetValue(id, out bool enabled) && enabled;
+		internal static bool rainbowOn(string id) => id != null && ColorPicker.kRainbowEnabled.TryGetValue(id, out bool enabled) && enabled;
 
 		private static void appendEntry(StringBuilder text, string id, bool enabled, float speed)
 		{
@@ -463,7 +469,7 @@ namespace Trellis
 			return clamped;
 		}
 
-		private static float savedSpeed(string id)
+		internal static float savedSpeed(string id)
 		{
 			if (id == null)
 				return Rainbow.kDefaultSpeed;

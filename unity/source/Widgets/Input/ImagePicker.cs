@@ -23,6 +23,15 @@ namespace Trellis
 		private int m_index = -1;
 		private bool m_scanned;
 
+		internal string[] images => m_images;
+
+		// minus one when it is gone
+		internal int find(string selected)
+		{
+			updateIndex(selected);
+			return m_index;
+		}
+
 		internal void draw(ref float y, float w, string label, string selected, string status, Action<string> onSelected, Action onRefreshed)
 		{
 			updateIndex(selected);
@@ -62,7 +71,7 @@ namespace Trellis
 			Widgets.endRow(ref y, ref row);
 		}
 
-		private void rescan()
+		internal void rescan()
 		{
 			m_images = UiImages.list();
 			m_indexedName = null;
