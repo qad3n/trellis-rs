@@ -16,6 +16,7 @@ pub struct Shell<'a> {
     m_face: Option<(Face, f32)>,
     m_meta: &'a str,
     m_footer: [&'a str; 2],
+    m_action: &'a str,
     m_stripe: bool,
 }
 
@@ -23,6 +24,7 @@ pub struct Shell<'a> {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ShellAction {
     pub m_close: bool,
+    pub m_action: bool,
 }
 
 impl<'a> Shell<'a> {
@@ -42,6 +44,12 @@ impl<'a> Shell<'a> {
 
     pub fn withFooter(mut self, left: &'a str, right: &'a str) -> Self {
         self.m_footer = [left, right];
+        self
+    }
+
+    // a quiet text button in the footer before its right text
+    pub fn withAction(mut self, label: &'a str) -> Self {
+        self.m_action = label;
         self
     }
 
@@ -81,11 +89,11 @@ impl Ui<'_> {
         }
 
         let left: f32 = band.right() - band.h * 2.0;
-        let action: ShellAction = self.shellButtons(band);
+        let mut action: ShellAction = self.shellButtons(band);
 
         self.shellTitle(shell, Rect::new(band.x, band.y, left - band.x, band.h - theme.sizes.bar));
 
-        let written: bool = shell.m_footer.iter().any(|text| !text.is_empty());
+        let written: bool = shell.m_footer.iter().chain([&shell.m_action]).any(|text| !text.is_empty());
         let foot: f32 = if written {
             skin.shell.footer
         } else {
@@ -109,6 +117,10 @@ impl Ui<'_> {
         self.caption(line, shell.m_footer[1], TextStyle::Small, Align::End, muted);
 
         self.surround(screen, 0.0);
+
+        if !shell.m_action.is_empty() {
+            action.m_action = self.shellFooterButton(shell, line);
+        }
         action
     }
 
@@ -168,7 +180,23 @@ impl Ui<'_> {
             let window: crate::host::WindowKey = self.windowKey();
             self.commands().minimize(window);
         }
-        ShellAction { m_close: close.m_clicked }
+        ShellAction { m_close: close.m_clicked, ..ShellAction::default() }
+    }
+
+    fn shellFooterButton(&mut self, shell: &Shell<'_>, line: Rect) -> bool {
+        let pad: f32 = self.theme().style.shell.pad;
+        let (face, size): (Face, f32) = (TextStyle::Small.face(), TextStyle::Small.size(&self.theme().fonts));
+        let note: f32 = self.fonts().measure(face, size, shell.m_footer[1]).x;
+        let width: f32 = self.fonts().measure(face, size, shell.m_action).x + pad * 2.0;
+        let cell: Rect = Rect::new(line.right() - note - width, line.y, width, line.h);
+
+        let id: Id = self.makeId("shell action");
+        let state: ItemState = self.interact(id, cell, Sense::click());
+        let ink: Color = self.color(Slot::MutedText).lerp(self.color(Slot::Text), super::hovered(self, &state));
+        self.caption(cell, shell.m_action, TextStyle::Small, Align::Center, ink);
+
+        self.add(state, Look::None).note(Role::Button, shell.m_action, false);
+        state.m_clicked
     }
 
     fn shellButton(&mut self, label: &str, cell: Rect, lit: Slot) -> ItemState {
