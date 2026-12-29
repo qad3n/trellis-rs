@@ -81,7 +81,7 @@ impl Ui<'_> {
         self.scopePadded(stack, padding, cross, limit, add)
     }
 
-    fn scopePadded<R>(
+    pub(crate) fn scopePadded<R>(
         &mut self,
         stack: Stack,
         padding: Vec2,

@@ -237,6 +237,10 @@ sections! {
     dropdown: DropdownStyle {
         left: f32 = 10.0,
         right: f32 = 20.0,
+        // text start of list rows from list edge
+        row_left: f32 = 12.0,
+        // room around open list
+        pad: f32 = 4.0,
         mark: ListMark = ListMark::Chevron,
         // mark size and its room from right edge
         mark_width: f32 = 8.0,

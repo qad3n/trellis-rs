@@ -160,6 +160,8 @@ edge = "#0a0a0a"
 
 [style.dropdown]
 left = 8.0
+row_left = 8.0
+pad = 0.0
 mark = "triangle"
 mark_width = 6.0
 mark_height = 3.0

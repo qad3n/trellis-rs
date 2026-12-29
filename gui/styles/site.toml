@@ -131,6 +131,7 @@ gap = 10.0
 
 [style.dropdown]
 left = 5.0
+row_left = 7.0
 
 [style.field]
 rule = 0.0

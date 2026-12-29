@@ -3,7 +3,7 @@ use super::popup::{self, Side};
 use super::{Item, Look, glyph};
 use crate::context::{Id, Ui};
 use crate::input::{Key, Shortcut};
-use crate::layout::{Align, Size};
+use crate::layout::{Align, Size, Stack};
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
@@ -61,8 +61,15 @@ impl<'f> Ui<'f> {
         popup::set(self, id, open);
 
         let shown: usize = *selected;
+        let look: DropdownStyle = theme.style.dropdown;
+        let edge: f32 = theme.sizes.border;
+        // what the popup itself leaves above its rows
+        let above: f32 = edge.max(theme.rounding.popup) + theme.style.popup.pad;
+        let ends: f32 = (look.pad - above).max(0.0);
         let mut picked: Option<usize> = None;
         popup::show(self, id, rect, Side::Below, rect.w, |ui| {
+            ui.region().advance(ends);
+
             let mut query: Query = std::mem::take(ui.state::<Query>(id));
             let before: usize = filtered(options, &query.m_text).len();
             let mut reveal: bool = ui.dropdownKeys(&mut query, before) || query.m_fresh;
@@ -71,8 +78,16 @@ impl<'f> Ui<'f> {
             // escape leaves search and list at once
             let escaped: bool = ui.eventsMut().take(Shortcut::plain(Key::Escape));
             if count > SEARCH_FROM {
-                let search: Response<'_, '_> = ui.input(&mut query.m_text, "Search").tip("Type to narrow the list");
-                let (field, typed): (Id, bool) = (search.id(), search.changed());
+                let sides: Vec2 = Vec2::new((look.left - theme.spacing.snug - edge).max(0.0), 0.0);
+                let (field, typed): (Id, bool) = ui
+                    .scopePadded(Stack::vertical(), sides, None, None, |ui| {
+                        let search: Response<'_, '_> =
+                            ui.input(&mut query.m_text, "Search").tip("Type to narrow the list");
+                        (search.id(), search.changed())
+                    })
+                    .0;
+                ui.region().advance(look.pad);
+
                 if typed {
                     query.m_row = 0;
                     query.m_keyed = true;
@@ -108,8 +123,13 @@ impl<'f> Ui<'f> {
                 }
                 choice.m_hovered |= query.m_keyed && query.m_row == index;
 
-                ui.add(choice, Look::Row(Row::item(options[option], "", Some(option == shown))));
+                let mut row: Row = Row::item(options[option], "", Some(option == shown));
+                row.m_left = Some((look.row_left - edge).max(0.0));
+
+                ui.add(choice, Look::Row(row));
             });
+            ui.region().advance(ends);
+
             *ui.state::<Query>(id) = query;
 
             if escaped {

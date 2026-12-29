@@ -37,6 +37,8 @@ pub(crate) struct Row {
     pub(crate) m_text: String,
     pub(crate) m_shortcut: String,
     pub(crate) m_check: Option<bool>,
+    // text start in place of the usual one
+    pub(crate) m_left: Option<f32>,
     m_kind: RowKind,
     m_open: bool,
 }
@@ -47,13 +49,21 @@ impl Row {
             m_text: text.to_string(),
             m_shortcut: shortcut.to_string(),
             m_check: check,
+            m_left: None,
             m_kind: RowKind::Item,
             m_open: false,
         }
     }
 
     fn with(text: &str, kind: RowKind, open: bool) -> Self {
-        Self { m_text: text.to_string(), m_shortcut: String::new(), m_check: None, m_kind: kind, m_open: open }
+        Self {
+            m_text: text.to_string(),
+            m_shortcut: String::new(),
+            m_check: None,
+            m_left: None,
+            m_kind: kind,
+            m_open: open,
+        }
     }
 }
 
@@ -267,7 +277,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, row: &Row) {
     }
 
     let gap: f32 = theme.spacing.sm;
-    let left: f32 = rect.x + indent(ui);
+    let left: f32 = rect.x + row.m_left.unwrap_or_else(|| indent(ui));
     let label: Rect = Rect::new(left, rect.y, (rect.right() - skin.item.right - left).max(0.0), rect.h);
     ui.caption(label, &row.m_text, style, Align::Start, ink);
     if !row.m_shortcut.is_empty() {
