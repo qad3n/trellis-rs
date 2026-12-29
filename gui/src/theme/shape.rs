@@ -92,13 +92,12 @@ pub enum RailLabel {
     Hidden,
 }
 
-// how a list shows its chosen rows
+// how a list of many choices shows chosen rows
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Chosen {
-    // wash with an accent bar or tick box
     #[default]
-    Bar,
+    Tick,
     // bold accent text
     Ink,
 }

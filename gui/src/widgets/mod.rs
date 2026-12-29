@@ -6,8 +6,8 @@ use crate::paint::{BoxMetrics, Painter};
 use crate::response::ItemState;
 use crate::text::{Face, Fitted, TextStyle};
 use crate::theme::shape::Relief;
-use crate::theme::style::PopupStyle;
-use crate::theme::{Chrome, Control, Paint, Slot, Style, Theme};
+use crate::theme::style::{PopupStyle, StatusStyle};
+use crate::theme::{Control, Paint, Slot, Style, Theme};
 pub use badge::Status;
 pub use board::{Board, View as BoardView};
 pub use buttons::Action;
@@ -345,10 +345,17 @@ impl Ui<'_> {
 
     // the hover and selection fills of a row as their lights have them, drawn in that order
     pub fn rowFills(&mut self, state: &ItemState, selected: bool) -> [Color; 2] {
+        let (lit, chosen): (f32, f32) = self.rowLights(state, selected);
+        let theme: &Theme = self.theme();
+        let (hover, plate): (Paint, Paint) =
+            (theme.chrome(Control::Item).m_hover, theme.chrome(Control::ActiveSub).m_normal);
+        [hover.m_fill.faded(lit), plate.m_fill.faded(chosen)]
+    }
+
+    // the hover and selection lights of a row
+    pub(crate) fn rowLights(&mut self, state: &ItemState, selected: bool) -> (f32, f32) {
         let chosen: f32 = self.toggled(state.m_id.with(lights::ON), selected);
-        let lit: f32 = hovered(self, state);
-        let chrome: Chrome = self.theme().chrome(Control::Item);
-        [chrome.m_hover.m_fill.faded(lit), self.theme().faint().faded(chosen)]
+        (hovered(self, state), chosen)
     }
 }
 
@@ -398,6 +405,26 @@ pub(crate) fn frame(painter: &mut Painter, theme: &Theme, rect: Rect, fill: Colo
 pub(crate) fn body(painter: &mut Painter, theme: &Theme, rect: Rect, paint: &Paint) {
     let blend: [Color; 2] = [paint.m_fill, paint.m_foot];
     painter.blended(rect, theme.rounding.widget, theme.sizes.border, blend, paint.m_border);
+}
+
+// the hover fill of a row with the plate of a picked one over it
+pub(crate) fn rowBack(painter: &mut Painter, theme: &Theme, rect: Rect, (lit, chosen): (f32, f32)) {
+    painter.rect(rect, theme.chrome(Control::Item).m_hover.m_fill.faded(lit));
+
+    plate(painter, theme, rect, chosen);
+}
+
+// a picked row looks like the open sub tab
+pub(crate) fn plate(painter: &mut Painter, theme: &Theme, rect: Rect, light: f32) {
+    if light > 0.0 {
+        body(painter, theme, rect, &theme.chrome(Control::ActiveSub).m_normal.faded(light));
+    }
+}
+
+// a tint and an outline in one colour
+pub(crate) fn status(painter: &mut Painter, theme: &Theme, rect: Rect, radius: f32, color: Color) {
+    let look: StatusStyle = theme.style.status;
+    painter.framed(rect, radius, theme.sizes.border, color.withAlpha(look.tint), color.withAlpha(look.edge));
 }
 
 // a container box with the theme rounding and border

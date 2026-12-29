@@ -263,26 +263,16 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, row: &Row) {
     let chosen: f32 = ui.toggled(state.m_id.with(super::lights::ON), row.m_check == Some(true));
     let hover: Paint = theme.chrome(Control::Item).paint(lit, false);
     let inked: bool = skin.item.chosen == Chosen::Ink;
-    let ink: Color = if inked && row.m_check == Some(true) {
-        theme.palette.get(Slot::Accent)
-    } else {
-        hover.ink(theme.palette.get(Slot::Text))
-    };
-    let bold: bool = inked && (hovered || row.m_check == Some(true));
+    let ink: Color = hover.ink(theme.palette.get(Slot::Text)).lerp(theme.palette.get(Slot::Accent), chosen);
+    let bold: bool = row.m_check == Some(true) || (inked && hovered);
     let style: TextStyle = if bold {
         TextStyle::CompactStrong
     } else {
         TextStyle::Compact
     };
-    let bar: f32 = if inked { 0.0 } else { chosen };
-    let mark: Rect = Rect::new(rect.x, rect.y, theme.sizes.bar, rect.h);
 
     let painter: &mut Painter = ui.painter();
-    painter.rect(rect, theme.faint().faded(bar));
-
     super::body(painter, &theme, rect, &hover);
-
-    painter.stroke(mark, theme.palette.get(Slot::Accent).faded(bar));
 
     if row.m_kind == RowKind::Bar {
         ui.caption(rect, &row.m_text, TextStyle::Compact, Align::Center, ink);

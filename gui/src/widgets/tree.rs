@@ -303,22 +303,22 @@ impl<'f> Ui<'f> {
         let theme: Theme = *self.theme();
         let rect: Rect = state.m_rect;
         let size: f32 = theme.fonts.compact;
-        let height: f32 = self.fonts().lineHeight(Face::Sans, size);
+        let face: Face = if selected { Face::Bold } else { Face::Sans };
+        let height: f32 = self.fonts().lineHeight(face, size);
         let left: f32 = arrow.right() + theme.spacing.xs;
-        let shown: String = self.fonts().ellipsize(Face::Sans, size, label, rect.right() - left).into_owned();
-        let ink: Color = theme.palette.get(Slot::Text);
+        let shown: String = self.fonts().ellipsize(face, size, label, rect.right() - left).into_owned();
+        let lights: (f32, f32) = self.rowLights(state, selected);
         let accent: Color = theme.palette.get(Slot::Accent);
+        let ink: Color = theme.palette.get(Slot::Text).lerp(accent, lights.1);
         let bar: f32 = theme.sizes.bar;
-        let fills: [Color; 2] = self.rowFills(state, selected);
 
         let painter: &mut Painter = self.painter();
-        for fill in fills {
-            painter.rect(rect, fill);
-        }
+        super::rowBack(painter, &theme, rect, lights);
+
         if let Some(turn) = turn {
             glyph::turned(painter, arrow.center(), arrow.w, turn, theme.sizes.border * skin.glyph.stroke, ink, &skin);
         }
-        painter.text(Vec2::new(left, rect.center().y - height * 0.5), Face::Sans, size, &shown, ink);
+        painter.text(Vec2::new(left, rect.center().y - height * 0.5), face, size, &shown, ink);
 
         match target {
             Some(Place::Before) => painter.hline(left, rect.right(), rect.y, bar, accent),

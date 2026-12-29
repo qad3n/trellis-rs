@@ -63,6 +63,15 @@ impl Paint {
         }
     }
 
+    pub(crate) fn faded(self, share: f32) -> Self {
+        Self {
+            m_fill: self.m_fill.faded(share),
+            m_foot: self.m_foot.faded(share),
+            m_border: self.m_border.faded(share),
+            m_ink: self.m_ink,
+        }
+    }
+
     pub fn ink(&self, plain: Color) -> Color { self.m_ink.unwrap_or(plain) }
 }
 

@@ -197,7 +197,7 @@ impl Ui<'_> {
         self.painter().rect(rect, theme.faint().faded(lit));
 
         if chosen {
-            self.rowHighlight(rect, theme.sizes.bar);
+            self.rowHighlight(rect);
         }
 
         let over: bool = flip.m_hovered && flip.m_enabled;
@@ -206,7 +206,7 @@ impl Ui<'_> {
         let share: f32 = if item.m_enabled { 1.0 } else { skin.select.dim };
         let left: f32 = square.right() + skin.select.split;
         let text: Rect = Rect::new(left, rect.y, rect.right() - skin.select.pad - left, rect.h);
-        self.faded(share, |ui| ui.selectText(text, style, item));
+        self.faded(share, |ui| ui.selectText(text, style, item, chosen));
 
         super::focusRing(self, &ItemState { m_focused: at, ..state });
 
@@ -225,10 +225,11 @@ impl Ui<'_> {
         }
     }
 
-    fn selectText(&mut self, rect: Rect, style: &SelectStyle<'_>, item: &SelectItem) {
+    fn selectText(&mut self, rect: Rect, style: &SelectStyle<'_>, item: &SelectItem, chosen: bool) {
         let skin: Style = self.theme().style;
         let (ink, muted, accent): (Color, Color, Color) =
             (self.color(Slot::Text), self.color(Slot::MutedText), self.color(Slot::Accent));
+        let ink: Color = if chosen { accent } else { ink };
         let top: f32 = if style.m_compact {
             rect.y + (rect.h - skin.select.title) * 0.5
         } else {

@@ -307,9 +307,6 @@ impl<'f> Ui<'f> {
                         paintTag(ui, left, &tag.m_label);
                     }
 
-                    if list.m_selection.cursor() == Some(index) {
-                        selectionBar(ui, id, state.m_rect, index);
-                    }
                     if let Some(tag) = &decor.m_tag {
                         ui.offerTip(&state, &tag.m_tip);
                     }
@@ -497,22 +494,25 @@ pub(crate) fn paintRow(
     let padded: Rect = super::padded(&theme, rect);
     let inner: Rect = Rect::new(padded.x + lead, padded.y, (padded.w - lead - trail).max(0.0), padded.h);
     let size: f32 = theme.fonts.compact;
-    let shown: String = ui.fonts().ellipsize(Face::Sans, size, text, inner.w).into_owned();
-    let height: f32 = ui.fonts().lineHeight(Face::Sans, size);
-    let fills: [Color; 2] = ui.rowFills(state, selected);
+    let face: Face = if selected { Face::Bold } else { Face::Sans };
+    let shown: String = ui.fonts().ellipsize(face, size, text, inner.w).into_owned();
+    let height: f32 = ui.fonts().lineHeight(face, size);
+    let lights: (f32, f32) = ui.rowLights(state, selected);
     let ring: f32 = ui.light(state.m_id.with(super::lights::FOCUS), cursor);
-    let ink: Color = theme.palette.get(if dim { Slot::MutedText } else { Slot::Text });
     let accent: Color = theme.palette.get(Slot::Accent);
+    let ink: Color = if dim {
+        theme.palette.get(Slot::MutedText)
+    } else {
+        theme.palette.get(Slot::Text).lerp(accent, lights.1)
+    };
 
     let painter: &mut Painter = ui.painter();
-    for fill in fills {
-        painter.rect(rect, fill);
-    }
+    super::rowBack(painter, &theme, rect, lights);
 
     if ring > 0.0 {
         painter.border(rect, 0.0, theme.sizes.border, accent.withAlpha(accent.m_a * ring));
     }
-    painter.text(Vec2::new(inner.x, rect.center().y - height * 0.5), Face::Sans, size, &shown, ink);
+    painter.text(Vec2::new(inner.x, rect.center().y - height * 0.5), face, size, &shown, ink);
 }
 
 // a row's picture in a square at its start, a picture that fails to load leaves the square empty
@@ -571,20 +571,6 @@ fn paintIcon(ui: &mut Ui<'_>, row: Rect, icon: &Picture) {
     painter.pushClip(square);
     painter.sprite(sprite, placed, Color::WHITE);
     painter.popClip();
-}
-
-// the accent bar at the cursor row's edge, gliding between rows in the list's own coordinates so scrolling
-// carries it at once
-fn selectionBar(ui: &mut Ui<'_>, list: Id, rect: Rect, index: usize) {
-    let theme: Theme = *ui.theme();
-    let top: f32 = index as f32 * rect.h;
-    let target: Rect = Rect::new(0.0, top, theme.sizes.bar, rect.h);
-    let live: Rect = ui.marker(list.with("marker"), target, false);
-    let bar: Rect = Rect::new(rect.x, rect.y - top + live.y, live.w, live.h);
-    let painter: &mut Painter = ui.painter();
-    painter.pushUnsnapped();
-    painter.rect(bar, theme.palette.get(Slot::Accent));
-    painter.popUnsnapped();
 }
 
 // the size of a tag's label and of the chip around it

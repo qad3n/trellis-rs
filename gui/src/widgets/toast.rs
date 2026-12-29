@@ -1,18 +1,13 @@
 use crate::context::{Exit, Id, Ui};
 use crate::motion::{Part, Profile};
-use crate::paint::{BoxMetrics, Layer, Painter};
+use crate::paint::{Layer, Painter};
 use crate::response::{ItemState, Sense};
 use crate::text::{Face, TextStyle};
 use crate::theme::{Slot, Style, Theme};
 use std::collections::VecDeque;
 use std::time::Duration;
 use trellis_core::Vec2;
-use trellis_core::math::easing::cubicFalloff;
 use trellis_core::math::{Color, Rect, lerp, spring};
-
-mod card {
-    pub const SLICES: usize = 12;
-}
 
 mod queue {
     pub const VISIBLE: usize = 5;
@@ -37,6 +32,14 @@ impl Level {
             Self::Success => Slot::Positive,
             Self::Warning => Slot::Warning,
             Self::Error => Slot::Danger,
+        }
+    }
+
+    // the readable form of the colour
+    fn ink(self) -> Slot {
+        match self {
+            Self::Error => Slot::DangerText,
+            _ => self.slot(),
         }
     }
 
@@ -261,7 +264,7 @@ fn measure(ui: &mut Ui<'_>, toast: &Toast, width: f32) -> Card {
     Card { m_rect: Rect::new(0.0, 0.0, width, height), m_header: header, m_text: text }
 }
 
-fn wrap(width: f32, skin: &Style) -> f32 { width - skin.toast.pad_x * 2.0 - skin.toast.bar }
+fn wrap(width: f32, skin: &Style) -> f32 { width - skin.toast.pad_x * 2.0 }
 
 fn paint(ui: &mut Ui<'_>, toast: &Toast, shown: &Card, glow: f32) {
     let skin: Style = ui.theme().style;
@@ -273,32 +276,22 @@ fn paint(ui: &mut Ui<'_>, toast: &Toast, shown: &Card, glow: f32) {
     let size: f32 = theme.fonts.compact;
     let shadow: Color = theme.palette.get(Slot::Veil).withAlpha(skin.toast.shadow);
     let ink: Color = theme.palette.get(Slot::Text);
+    let tone: Color = theme.palette.get(toast.m_level.ink());
     let body: Color = match toast.m_level {
-        Level::Error => theme.palette.get(Slot::DangerText),
-        Level::Warning => accent,
-        _ => ink,
+        Level::Error | Level::Warning => tone,
+        Level::Info | Level::Success => ink,
     };
 
     let painter: &mut Painter = ui.painter();
-    let metrics: BoxMetrics = painter.metrics(rect, radius, border);
-
     painter.framed(rect, radius, border, theme.palette.get(Slot::Window), theme.palette.get(Slot::Border));
+
+    super::status(painter, &theme, rect, radius, accent);
+
     painter.halo(rect, radius, border, accent.withAlpha(skin.toast.halo * glow));
     painter.border(rect, radius, border, accent.withAlpha(skin.toast.pluck * glow));
 
-    // a wash of the level's colour falling off to the right
-    let washed: Rect = Rect::new(inner.x + skin.toast.bar, inner.y, inner.w - skin.toast.bar, inner.h);
-    let slice: f32 = washed.w / card::SLICES as f32;
-    for index in 0..card::SLICES {
-        let near = |step: usize| accent.withAlpha(skin.toast.wash * cubicFalloff(step as f32 / card::SLICES as f32));
-        let (from, to): (Color, Color) = (near(index), near(index + 1));
-        let part: Rect = Rect::new(washed.x + slice * index as f32, washed.y, slice, washed.h);
-        painter.gradient(part, [from, to, to, from]);
-    }
-    painter.part(&metrics, Rect::new(inner.x, inner.y, skin.toast.bar, inner.h), accent);
-
-    let at: Vec2 = Vec2::new(washed.x + skin.toast.pad_x, rect.y + skin.toast.pad_y - skin.touch.lift);
-    painter.textShadowed(at, Face::Bold, size, toast.m_level.tag(), ink, shadow);
+    let at: Vec2 = Vec2::new(inner.x + skin.toast.pad_x, rect.y + skin.toast.pad_y - skin.touch.lift);
+    painter.textShadowed(at, Face::Bold, size, toast.m_level.tag(), tone, shadow);
 
     let line: Vec2 = Vec2::new(at.x, at.y + shown.m_header.y + skin.toast.header_gap);
     let room: f32 = wrap(rect.w, &skin);

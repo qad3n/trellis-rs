@@ -243,7 +243,7 @@ impl<'f> Ui<'f> {
                     }
                 }
 
-                let fills: [Color; 2] = ui.rowFills(&state, selection.contains(index));
+                let lights: (f32, f32) = ui.rowLights(&state, selection.contains(index));
                 let theme: Theme = *ui.theme();
                 let look: TableStyle = theme.style.table;
                 ui.painter().fillMark(mark, |painter| {
@@ -251,9 +251,7 @@ impl<'f> Ui<'f> {
                         painter.rect(rect, tint.color(&theme.palette));
                     }
 
-                    for fill in fills {
-                        painter.rect(rect, fill);
-                    }
+                    super::rowBack(painter, &theme, rect, lights);
 
                     if let Some(tint) = look.line {
                         painter.underline(rect, theme.sizes.border, tint.color(&theme.palette));

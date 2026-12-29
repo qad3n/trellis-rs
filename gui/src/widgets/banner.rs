@@ -17,7 +17,7 @@ const FADE: &str = "fade";
 const WORKING: &str = "working";
 
 impl<'f> Ui<'f> {
-    // a tinted notice with a stripe, a title in its colour and a detail below
+    // a tinted and outlined notice, a title in its colour and a detail below
     pub fn banner(&mut self, title: &str, detail: &str, color: Color) -> Response<'_, 'f> {
         let skin: Style = self.theme().style;
         let id: Id = self.makeId(("banner", title));

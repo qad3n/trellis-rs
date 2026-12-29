@@ -131,27 +131,16 @@ impl<'f> Ui<'f> {
         self.painter().stroke(line, color);
     }
 
-    // a tinted row with a stripe down its left edge
+    // a row tinted and outlined in a colour that carries meaning
     pub fn rowAccent(&mut self, rect: Rect, color: Color) {
-        let skin: Style = self.theme().style;
-        let stripe: Rect = Rect::new(
-            rect.x,
-            rect.y + skin.stripe.inset,
-            skin.stripe.stripe,
-            (rect.h - skin.stripe.inset * 2.0).max(0.0),
-        );
-        self.painter().rect(rect, color.withAlpha(skin.stripe.tint));
-        self.painter().stroke(stripe, color);
+        let theme: Theme = *self.theme();
+        super::status(self.painter(), &theme, rect, theme.rounding.widget, color);
     }
 
-    // the picked row of a list, a zero bar leaves only the tint
-    pub fn rowHighlight(&mut self, rect: Rect, bar: f32) {
-        let skin: Style = self.theme().style;
-        let accent: Color = self.color(Slot::Accent);
-        let tint: Color = self.color(Slot::MutedText).faded(skin.stripe.picked);
-
-        self.painter().rect(rect, tint);
-        self.painter().stroke(Rect::new(rect.x, rect.y, bar, rect.h), accent);
+    // the plate behind a picked row
+    pub fn rowHighlight(&mut self, rect: Rect) {
+        let theme: Theme = *self.theme();
+        super::plate(self.painter(), &theme, rect, 1.0);
     }
 
     // sets the gap after the row just placed

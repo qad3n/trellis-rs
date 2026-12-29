@@ -30,7 +30,6 @@ mod look {
     pub const ENTRIES: usize = 12;
     pub const CARD: f32 = 220.0;
     pub const ROW: f32 = 24.0;
-    pub const BAR: f32 = 2.0;
     pub const ACTIONS: f32 = 28.0;
 }
 
@@ -279,5 +278,5 @@ fn texts(ui: &mut Ui<'_>) {
     ui.rowAccent(tinted, ink::BLUE);
 
     let picked: Rect = ui.place(Vec2::new(width, look::ROW));
-    ui.rowHighlight(picked, look::BAR);
+    ui.rowHighlight(picked);
 }

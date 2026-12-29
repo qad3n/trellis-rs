@@ -140,7 +140,7 @@ sections! {
         x: f32 = 10.0,
         y: f32 = 7.0,
         gap: f32 = 3.0,
-        left: f32 = 13.0,
+        left: f32 = 10.0,
     }
     blocks: BlocksStyle {
         pad: f32 = 12.0,
@@ -340,7 +340,7 @@ sections! {
         slack: f32 = 10.0,
         // row height in place of the usual one
         height: Option<f32> = None,
-        chosen: Chosen = Chosen::Bar,
+        chosen: Chosen = Chosen::Tick,
     }
     keybind: KeybindStyle {
         text: TextStyle = TextStyle::Compact,
@@ -592,11 +592,9 @@ sections! {
         // how far a value on the fill hangs below the track middle
         drop: f32 = 0.0,
     }
-    stripe: StripeStyle {
-        tint: f32 = 0.12,
-        stripe: f32 = 3.0,
-        inset: f32 = 2.0,
-        picked: f32 = 0.242,
+    status: StatusStyle {
+        tint: f32 = 0.1,
+        edge: f32 = 0.55,
     }
     subs: SubsStyle {
         pad: f32 = 12.0,
@@ -644,10 +642,8 @@ sections! {
         gap: f32 = 6.0,
         pad_x: f32 = 12.0,
         pad_y: f32 = 10.0,
-        bar: f32 = 3.0,
         header_gap: f32 = 3.0,
         clearance: f32 = 24.0,
-        wash: f32 = 0.28,
         shadow: f32 = 0.85,
         pluck: f32 = 0.9,
         halo: f32 = 0.4,
