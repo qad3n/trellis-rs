@@ -258,13 +258,18 @@ impl Menu {
                 m_foot: region.y + view.h,
                 m_stage: stage,
                 m_wave: wave.filter(|_| live),
+                m_grid: 0,
                 m_live: live,
             };
-            ui.sealed(!live, |ui| {
+            let size: Vec2 = ui.sealed(!live, |ui| {
                 ui.faded(light, |ui| {
                     ui.id(("page", sub), |ui| ui.stackAt("page", region, Stack::vertical(), |ui| add(ui, &mut page))).1
                 })
-            })
+            });
+            if page.close() {
+                ui.repaint();
+            }
+            size
         };
         ui.painter().pushClip(view);
 

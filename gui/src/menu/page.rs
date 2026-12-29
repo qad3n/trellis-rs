@@ -41,6 +41,8 @@ struct Anchor {
 pub(crate) struct Pages {
     m_planner: Planner,
     m_blocks: FxHashMap<Id, Block>,
+    // grids each page drew last frame
+    m_grids: FxHashMap<Id, usize>,
     m_anchor: Option<Anchor>,
 }
 
@@ -103,6 +105,8 @@ pub struct MenuView<'a> {
     pub(crate) m_foot: f32,
     pub(crate) m_stage: Stage,
     pub(crate) m_wave: Option<Wave>,
+    // grids drawn so far
+    pub(crate) m_grid: usize,
     // false for page fading out
     pub(crate) m_live: bool,
 }
@@ -121,6 +125,20 @@ impl MenuView<'_> {
 
     pub fn sub(&self) -> usize { self.m_sub }
 
+    // last grid alone reaches view foot
+    pub(crate) fn close(&mut self) -> bool {
+        let page: Id = Id::new(("page grids", self.m_tab, self.m_sub));
+        self.m_pages.m_grids.insert(page, self.m_grid).unwrap_or(1) != self.m_grid
+    }
+
+    // room between grids for a style that sets one
+    fn part(&self, ui: &mut Ui<'_>) {
+        let (gap, usual): (Option<f32>, f32) = (ui.theme().style.blocks.row_gap, ui.theme().spacing.snug);
+        if let Some(gap) = gap.filter(|_| self.m_grid > 0) {
+            ui.region().advance(gap - usual);
+        }
+    }
+
     // part of tab in sight
     pub fn rect(&self) -> Rect { self.m_rect }
 
@@ -133,6 +151,9 @@ impl MenuView<'_> {
     ) {
         let skin: Style = ui.theme().style;
         let ids: Vec<Id> = blocks.iter().map(|key| ui.makeId(("block", key))).collect();
+
+        self.part(ui);
+
         let room: Rect = ui.available();
         let request: Request<'_> = self.m_stage.request(ui, self.m_pages, &ids, room.w);
         let planned: Planned = self.m_pages.m_planner.plan(&request, &skin);
@@ -151,6 +172,9 @@ impl MenuView<'_> {
         let declared: Vec<usize> =
             columns.iter().enumerate().flat_map(|(column, blocks)| std::iter::repeat_n(column, blocks.len())).collect();
         let ids: Vec<Id> = blocks.iter().map(|key| ui.makeId(("block", key))).collect();
+
+        self.part(ui);
+
         let room: Rect = ui.available();
         let request: Request<'_> = self.m_stage.request(ui, self.m_pages, &ids, room.w);
         let planned: Planned = self.m_pages.m_planner.pinned(&request, &declared, columns.len(), &skin);
@@ -172,10 +196,13 @@ impl MenuView<'_> {
         let plan: Rc<Plan> = Rc::clone(&planned.m_plan);
         let width: f32 = columnWidth(room.w, plan.m_columns, &skin);
         let mut tops: Vec<f32> = vec![0.0; plan.m_columns];
-        let foot: f32 = match skin.blocks.columns {
-            Columns::Ragged => room.y,
-            Columns::Filled => self.m_foot,
-        };
+        let page: Id = Id::new(("page grids", self.m_tab, self.m_sub));
+        let known: usize = self.m_pages.m_grids.get(&page).copied().unwrap_or(0);
+
+        self.m_grid += 1;
+
+        let filled: bool = skin.blocks.columns == Columns::Filled && self.m_grid >= known;
+        let foot: f32 = if filled { self.m_foot } else { room.y };
         let mut draw = |ui: &mut Ui<'_>| {
             for index in &plan.m_order {
                 let column: usize = plan.m_assigned[*index];
