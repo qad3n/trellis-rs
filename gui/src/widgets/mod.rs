@@ -33,6 +33,7 @@ pub use number::Number;
 pub use picker::Rainbow;
 pub(crate) use rich::Rich;
 pub use scroll::Scroll;
+pub use section::OpenSection;
 pub use select::{Picked, SelectItem, SelectStyle};
 pub use selection::Selection;
 pub use shell::{Shell, ShellAction};

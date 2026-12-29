@@ -1,6 +1,6 @@
 use super::{Item, Look, glyph};
-use crate::context::{Id, Ui};
-use crate::layout::Align;
+use crate::context::{Id, OpenReveal, OpenSunk, Ui};
+use crate::layout::{Align, Stack};
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
@@ -14,6 +14,20 @@ use trellis_core::math::{Color, Rect};
 // whether a section was opened or shut by the user, none keeps the default
 #[derive(Clone, Copy, Debug, Default)]
 struct Folded(Option<bool>);
+
+#[derive(Debug)]
+#[must_use]
+pub struct OpenSection {
+    m_state: ItemState,
+    m_amount: f32,
+    m_content: Option<(OpenReveal, OpenSunk)>,
+}
+
+impl OpenSection {
+    pub fn shown(&self) -> bool { self.m_content.is_some() }
+
+    pub fn changed(&self) -> bool { self.m_state.m_changed }
+}
 
 impl<'f> Ui<'f> {
     // a header that opens and shuts the content below it, open sets how it starts
@@ -50,29 +64,67 @@ impl<'f> Ui<'f> {
         open: bool,
         add: impl FnOnce(&mut Self),
     ) -> Response<'_, 'f> {
+        let scope: OpenSection = self.beginSection(key, open);
+        if scope.shown() {
+            add(self);
+        }
+        self.endSection(scope, title, trailing)
+    }
+
+    // content is drawn only while the scope is shown, it ends either way
+    pub fn beginSection(&mut self, key: impl Hash, open: bool) -> OpenSection {
+        self.beginId(("section", key));
+
+        let id: Id = self.makeId("fold");
+        let mut shown: bool = self.kept::<Folded>(id).0.unwrap_or(open);
+        let section: OpenSection = self.foldIn(&mut shown);
+        if section.changed() {
+            self.kept::<Folded>(id).0 = Some(shown);
+        }
+        section
+    }
+
+    // the same with its open state held by the caller
+    pub fn beginFold(&mut self, key: impl Hash, open: &mut bool) -> OpenSection {
+        self.beginId(("section", key));
+        self.foldIn(open)
+    }
+
+    fn foldIn(&mut self, shown: &mut bool) -> OpenSection {
         let skin: Style = self.theme().style;
-        let (state, amount): (ItemState, f32) = self.id(("section", key), |ui| {
-            let id: Id = ui.makeId("header");
-            let width: f32 = ui.available().w;
-            let rect: Rect = ui.place(Vec2::new(width, skin.section.height));
-            let state: ItemState = ui.interact(id, rect, Sense::click().focusable());
-            let mut shown: bool = ui.kept::<Folded>(id).0.unwrap_or(open);
-            if state.m_clicked {
-                shown = !shown;
-                ui.kept::<Folded>(id).0 = Some(shown);
-            }
 
-            let amount: f32 = ui.toggled(id.with(super::lights::ON), shown);
+        let id: Id = self.makeId("header");
+        let width: f32 = self.available().w;
+        let rect: Rect = self.place(Vec2::new(width, skin.section.height));
+        let mut state: ItemState = self.interact(id, rect, Sense::click().focusable());
+        if state.m_clicked {
+            *shown = !*shown;
+            state.m_changed = true;
+        }
 
-            // the open box sits close to its title
-            let snug: f32 = ui.theme().spacing.snug;
-            let gap: f32 = ui.region().gap();
-            ui.region().advance((snug - gap).min(0.0) * amount);
+        let amount: f32 = self.toggled(id.with(super::lights::ON), *shown);
 
-            ui.reveal(shown, |ui| ui.sunk(add));
-            (state, amount)
-        });
-        self.add(state, Look::Section { title: title.to_string(), trailing: trailing.to_string(), open: amount })
+        // the open box sits close to its title
+        let snug: f32 = self.theme().spacing.snug;
+        let gap: f32 = self.region().gap();
+        self.region().advance((snug - gap).min(0.0) * amount);
+
+        let reveal: Option<OpenReveal> = self.beginReveal(*shown, Stack::vertical());
+        let content: Option<(OpenReveal, OpenSunk)> = reveal.map(|reveal| (reveal, self.beginSunk()));
+        OpenSection { m_state: state, m_amount: amount, m_content: content }
+    }
+
+    pub fn endSection(&mut self, open: OpenSection, title: &str, trailing: &str) -> Response<'_, 'f> {
+        if let Some((reveal, sunk)) = open.m_content {
+            self.endSunk(sunk);
+
+            self.endReveal(reveal);
+        }
+        self.endId();
+
+        let look: Look =
+            Look::Section { title: title.to_string(), trailing: trailing.to_string(), open: open.m_amount };
+        self.add(open.m_state, look)
     }
 }
 

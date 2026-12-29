@@ -10,6 +10,7 @@ use super::{Id, Ui};
 use crate::motion::{Clock, Fade, Motion, Part, Prefs, Profile};
 use crate::response::ItemState;
 use crate::theme::Slot;
+pub use reveal::OpenReveal;
 pub use surface::Exit;
 pub(crate) use surface::Fading;
 use trellis_core::Vec2;

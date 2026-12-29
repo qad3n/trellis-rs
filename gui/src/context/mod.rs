@@ -1,7 +1,8 @@
 pub(crate) use focus::Hold;
 pub use gui::Gui;
 pub use id::Id;
-pub use motion::Exit;
+pub use motion::{Exit, OpenReveal};
+pub(crate) use open::OpenSunk;
 pub use open::{OpenBox, OpenFade, OpenInset, OpenStack};
 pub use shared::Shared;
 pub use storage::Storage;

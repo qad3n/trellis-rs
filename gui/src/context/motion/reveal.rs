@@ -1,12 +1,24 @@
+use crate::context::open::{OpenClip, OpenFade};
 use crate::context::{Id, Ui};
 use crate::layout::Stack;
 use crate::motion::{Fade, Part, Profile};
 use trellis_core::Vec2;
-use trellis_core::math::{Rect, spring};
+use trellis_core::math::spring;
 
 // height of a revealed section when fully open, kept to size the next opening
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct Opened(f32);
+
+#[derive(Debug)]
+#[must_use]
+pub struct OpenReveal {
+    m_id: Id,
+    m_open: bool,
+    m_gap: f32,
+    m_limit: Option<f32>,
+    m_outer: f32,
+    m_clip: OpenClip,
+}
 
 impl Ui<'_> {
     // content that pays out open and collapses shut with a clip while it fades, drawn until it is shut
@@ -16,6 +28,15 @@ impl Ui<'_> {
 
     // the same laid out in the given stack
     pub fn revealStack<R>(&mut self, open: bool, stack: Stack, add: impl FnOnce(&mut Self) -> R) -> Option<R> {
+        let scope: OpenReveal = self.beginReveal(open, stack)?;
+        let result: R = add(self);
+
+        self.endReveal(scope);
+        Some(result)
+    }
+
+    // none while fully shut, then nothing is to be drawn or ended
+    pub fn beginReveal(&mut self, open: bool, stack: Stack) -> Option<OpenReveal> {
         let id: Id = self.makeId("reveal");
         let full: f32 = self.state::<Opened>(id).0;
         let extent: f32 = spring::extent(self.available().w, full);
@@ -51,19 +72,29 @@ impl Ui<'_> {
             flow.enter(id);
         }
 
-        let (result, content): (R, Vec2) = self.clipped(limit, light, stack, add);
+        Some(OpenReveal {
+            m_id: id,
+            m_open: open,
+            m_gap: gap,
+            m_limit: limit,
+            m_outer: outer,
+            m_clip: self.beginClip(limit, light, stack),
+        })
+    }
+
+    pub fn endReveal(&mut self, open: OpenReveal) {
+        let content: Vec2 = self.endClip(open.m_clip);
         if let Some((_, flow)) = self.m_flows.last_mut() {
             flow.exit();
         }
 
-        let settled: f32 = if open {
+        let settled: f32 = if open.m_open {
             content.y + self.m_unsettled
         } else {
             0.0
         };
-        self.m_unsettled = outer + settled + gap - limit.unwrap_or(content.y).min(content.y);
-        self.state::<Opened>(id).0 = content.y;
-        Some(result)
+        self.m_unsettled = open.m_outer + settled + open.m_gap - open.m_limit.unwrap_or(content.y).min(content.y);
+        self.state::<Opened>(open.m_id).0 = content.y;
     }
 
     // draws content in a vertical scope at most the limit tall, clipped there and faded by the light
@@ -74,39 +105,17 @@ impl Ui<'_> {
         stack: Stack,
         add: impl FnOnce(&mut Self) -> R,
     ) -> (R, Vec2) {
-        if let Some(height) = limit {
-            let mut clip: Rect = self.available();
-            clip.h = height;
-
-            self.painter().pushClip(clip);
-        }
-
-        let previous: f32 = self.m_gui.m_painter.alpha();
-        self.m_gui.m_painter.setAlpha(previous * light);
-
-        let (result, _, content): (R, Rect, Vec2) = self.scopeLimited(stack, None, limit, add);
-
-        self.flushItem();
-
-        self.m_gui.m_painter.setAlpha(previous);
-        if limit.is_some() {
-            self.m_gui.m_painter.popClip();
-        }
-        (result, content)
+        let open: OpenClip = self.beginClip(limit, light, stack);
+        let result: R = add(self);
+        (result, self.endClip(open))
     }
 
     // draws the content at the light times the alpha it is in
     pub fn faded<R>(&mut self, light: f32, add: impl FnOnce(&mut Self) -> R) -> R {
-        self.flushItem();
-
-        let previous: f32 = self.m_gui.m_painter.alpha();
-        self.m_gui.m_painter.setAlpha(previous * light);
-
+        let open: OpenFade = self.beginFade(light);
         let result: R = add(self);
 
-        self.flushItem();
-
-        self.m_gui.m_painter.setAlpha(previous);
+        self.endFade(open);
         result
     }
 }

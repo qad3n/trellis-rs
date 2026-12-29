@@ -17,7 +17,7 @@ mod text;
 mod theme;
 mod widgets;
 
-pub use context::{Exit, Gui, Id, OpenBox, OpenFade, OpenInset, OpenStack, Shared, Storage, Ui};
+pub use context::{Exit, Gui, Id, OpenBox, OpenFade, OpenInset, OpenReveal, OpenStack, Shared, Storage, Ui};
 pub use dock::{Dock, Home, View};
 pub use error::GuiError;
 pub use host::Cursor;
@@ -37,6 +37,6 @@ pub use theme::{
 pub use trellis_render::{PixelCanvas, Sprite};
 pub use widgets::{
     Action, Board, BoardView, Cell, Choice, Choices, Column, FilePicker, FileTag, Fit, Hint, KeyChord, Level, List,
-    Marks, Number, PickMode, Picked, Place, Rainbow, Reorder, Rolled, RowAction, Scale, Scroll, SelectItem,
+    Marks, Number, OpenSection, PickMode, Picked, Place, Rainbow, Reorder, Rolled, RowAction, Scale, Scroll, SelectItem,
     SelectStyle, Selection, Shell, ShellAction, Sort, Status, Tab, TabBar, Table, Tag, Tone, Tree, Unit,
 };

@@ -1,4 +1,4 @@
-use super::open::{OpenBox, OpenFade, OpenInset, OpenStack, OpenSunk};
+use super::open::{OpenBox, OpenFade, OpenInset, OpenStack};
 use super::{Id, Ui};
 use crate::headless::Role;
 use crate::host::Cursor;
@@ -427,15 +427,6 @@ impl Ui<'_> {
         let open: OpenBox = self.beginBox(slot);
         let result: R = add(self);
         (result, self.endGroup(open))
-    }
-
-    // a sunk box behind the rows of an open section
-    pub(crate) fn sunk<R>(&mut self, add: impl FnOnce(&mut Self) -> R) -> R {
-        let open: OpenSunk = self.beginSunk();
-        let result: R = add(self);
-
-        self.endSunk(open);
-        result
     }
 
     // content pushed in from the left by one indent step
