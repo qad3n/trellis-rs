@@ -65,3 +65,18 @@ fn saveAsksBeforeItWritesOverAFile() {
 
     assert_eq!(pick(PickMode::Save, &place.0, &steps).1, Some(place.0.join("old.toml")));
 }
+
+#[test]
+fn aDeepPathKeepsOneLineAndStepsUp() {
+    let place: Place = Place::new("trail");
+    let deep: PathBuf = (0..12).fold(place.0.clone(), |path, index| path.join(format!("folder number {index}")));
+    std::fs::create_dir_all(&deep).unwrap();
+    std::fs::write(deep.join("old.toml"), "").unwrap();
+
+    let (_, chosen): (FilePicker, Option<PathBuf>) =
+        pick(PickMode::Open, &deep, &["wait:3", "click:old.toml", "click:Open"]);
+    assert_eq!(chosen, Some(deep.join("old.toml")));
+
+    let (picker, _): (FilePicker, Option<PathBuf>) = pick(PickMode::Open, &deep, &["wait:3", "click:..."]);
+    assert!(deep.starts_with(picker.dir()) && picker.dir() != deep);
+}

@@ -23,7 +23,7 @@ impl<'f> Ui<'f> {
     fn press(&mut self, text: &str, icon: Option<Sprite>) -> Response<'_, 'f> {
         let id: Id = self.makeId(("button", text));
         let theme: Theme = *self.theme();
-        let width: f32 = content(self, text, icon.is_some()) + inset(&theme, text) * 2.0;
+        let width: f32 = buttonWidth(self, text, icon.is_some());
         let rect: Rect = self.place(Vec2::new(width, theme.sizes.control));
         // a button sits a little further from the next row
         if self.region().axis() == Axis::Vertical {
@@ -33,6 +33,11 @@ impl<'f> Ui<'f> {
         let state: ItemState = self.interact(id, rect, Sense::click().focusable());
         self.add(state, Look::Button { text: text.to_string(), icon })
     }
+}
+
+pub(crate) fn buttonWidth(ui: &mut Ui<'_>, text: &str, icon: bool) -> f32 {
+    let theme: Theme = *ui.theme();
+    content(ui, text, icon) + inset(&theme, text) * 2.0
 }
 
 // room between the edge and the content, a lone icon sits square in the button
