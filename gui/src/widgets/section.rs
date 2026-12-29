@@ -198,7 +198,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, [title, trailing]: [&str; 2], 
     let left: f32 = caret.right() + theme.spacing.snug;
     let past: f32 = noteRoom(ui, rect, trailing);
     let room: Rect = Rect::new(left, rect.y, (rect.right() - past - left).max(0.0), rect.h);
-    ui.caption(room, title, TextStyle::Compact, Align::Start, ink);
+    ui.caption(room, title, TextStyle::Strong, Align::Start, ink);
     if past > 0.0 {
         let end: Rect = Rect::new(rect.right() - past + skin.section.pad, rect.y, past - skin.section.pad, rect.h);
         ui.caption(end, trailing, TextStyle::Compact, Align::End, dim);
