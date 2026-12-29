@@ -90,7 +90,8 @@ pub(crate) fn show<'f>(
         theme.sizes.control
     };
     let size: Vec2 = Vec2::new(width.max(saved.m_want), height);
-    let rect: Rect = place(anchor, size, ui.screen(), side, &skin);
+    let screen: Rect = ui.screen();
+    let rect: Rect = place(anchor, size, screen, side, &skin);
     let layer: Layer = ui.m_gui.m_painter.layer().max(Layer::Popups);
 
     ui.m_gui.m_popupRects.push(rect);
@@ -105,6 +106,9 @@ pub(crate) fn show<'f>(
     let content: Vec2 = ui.layer(layer, |ui| {
         let depth: u32 = ui.m_gui.m_painter.depth() + 1;
         let previous: u32 = ui.m_gui.m_painter.setDepth(depth);
+
+        // a submenu shows outside its parent
+        ui.m_gui.m_painter.pushOpenClip(screen);
         let content: Vec2 = ui.surface(id, ui.exit(Part::Popups, Exit::Cut), |ui| {
             ui.sheetScope(Part::Popups, id, rect, from, |ui| {
                 let painter: &mut Painter = ui.painter();
@@ -122,6 +126,8 @@ pub(crate) fn show<'f>(
         });
         ui.block(rect);
         ui.flushItem();
+
+        ui.m_gui.m_painter.popClip();
 
         ui.m_gui.m_painter.setDepth(previous);
         content

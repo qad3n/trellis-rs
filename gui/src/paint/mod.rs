@@ -182,6 +182,9 @@ impl Painter {
         self.m_clips[self.layer() as usize].push(clipped);
     }
 
+    // a clip that ignores the ones around it
+    pub(crate) fn pushOpenClip(&mut self, rect: Rect) { self.m_clips[self.layer() as usize].push(rect); }
+
     pub fn popClip(&mut self) {
         if self.m_clips[self.layer() as usize].pop().is_none() {
             tracing::warn!(layer = ?self.layer(), "clip pop without a push");
