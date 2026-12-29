@@ -379,8 +379,12 @@ mod tests {
 
     #[test]
     fn textOnAnAccentTakesTheOppositeShadeInEveryStyle() {
-        let rows: [(Preset, Slot); 3] =
-            [(Preset::Trellis, Slot::Text), (Preset::Site, Slot::Window), (Preset::Paper, Slot::Window)];
+        let rows: [(Preset, Slot); 4] = [
+            (Preset::Trellis, Slot::Text),
+            (Preset::Site, Slot::Window),
+            (Preset::Paper, Slot::Window),
+            (Preset::Skoot, Slot::Window),
+        ];
         for (preset, wanted) in rows {
             let theme: Theme = preset.theme().unwrap();
             assert_eq!(theme.onAccent(), theme.palette.get(wanted), "{}", preset.key());

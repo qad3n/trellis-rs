@@ -1,0 +1,204 @@
+# near black with a woven background, a striped frame and small gradient controls
+
+disabled = 0.45
+
+[look]
+surface_contrast = 1.0
+panel_opacity = 1.0
+block_opacity = 1.0
+
+[palette]
+accent = "#93c539"
+window = "#111111"
+title_bar = "#0c0c0c"
+panel = "#111111"
+container = "#111111"
+widget = "#242424"
+widget_hover = "#2e2e2e"
+widget_pressed = "#1c1c1c"
+border = "#0a0a0a"
+widget_border = "#0a0a0a"
+container_border = "#0a0a0a"
+popup_border = "#303030"
+text = "#d5d5d5"
+muted_text = "#7d7d7d"
+header_title = "#d5d5d5"
+hover_text = "#d5d5d5"
+scroll_thumb = "#414141"
+
+[fonts]
+body = 10.0
+compact = 10.0
+small = 9.0
+popup = 10.0
+heading = 12.0
+mono = 10.0
+
+[sizes]
+row = 19.0
+control = 21.0
+entry = 21.0
+header = 16.0
+scrollbar = 3.0
+field = 158.0
+check = 9.0
+track = 8.0
+bar = 1.0
+
+[controls]
+button = { edge = "#0a0a0a", normal = { top = "#242424", bottom = "#1f1f1f" }, hover = { top = "#2e2e2e", bottom = "#292929" }, active = { top = "#1f1f1f", bottom = "#242424" } }
+primary = { edge = "#0a0a0a", normal = { top = "accent", bottom = "accent 62%" }, hover = { top = "accent", bottom = "accent 74%" }, active = { top = "accent 62%", bottom = "accent" } }
+tab = { edge = "#00000000", normal = { top = "#00000000", ink = "#646464" }, hover = { top = "#00000000", ink = "#b9b9b9" }, active = { top = "#00000000", ink = "#b9b9b9" } }
+active_tab = { edge = "#00000000", ink = "#b9b9b9", normal = { top = "#00000000" }, hover = { top = "#00000000" }, active = { top = "#00000000" } }
+sub_tab = { edge = "#0a0a0a", normal = { top = "#1f1f1f", bottom = "#242424", ink = "#7d7d7d" }, hover = { top = "#292929", bottom = "#2e2e2e", ink = "#b9b9b9" }, active = { top = "#1f1f1f", bottom = "#242424" } }
+active_sub = { edge = "#0a0a0a", ink = "accent", normal = { top = "#292929", bottom = "#2e2e2e" }, hover = { top = "#292929", bottom = "#2e2e2e" }, active = { top = "#292929", bottom = "#2e2e2e" } }
+dropdown = { edge = "#0a0a0a", normal = { top = "#1f1f1f", bottom = "#242424" }, hover = { top = "#292929", bottom = "#2e2e2e" }, active = { top = "#292929", bottom = "#2e2e2e" } }
+dropdown_open = { edge = "#0a0a0a", normal = { top = "#292929", bottom = "#2e2e2e" }, hover = { top = "#292929", bottom = "#2e2e2e" }, active = { top = "#292929", bottom = "#2e2e2e" } }
+field = { edge = "#0a0a0a", normal = { top = "#1f1f1f", bottom = "#242424" }, hover = { top = "#292929", bottom = "#2e2e2e" }, active = { top = "#292929", bottom = "#2e2e2e" } }
+check_off = { edge = "#0a0a0a", normal = { top = "#4c4c4c", bottom = "#333333" }, hover = { top = "#565656", bottom = "#3d3d3d" }, active = { top = "#565656", bottom = "#3d3d3d" } }
+check_on = { edge = "#0a0a0a", normal = { top = "accent", bottom = "accent 53%" }, hover = { top = "accent", bottom = "accent 53%" }, active = { top = "accent", bottom = "accent 53%" } }
+item = { normal = { ink = "#7d7d7d" }, hover = { top = "#181818", edge = "#00000000", ink = "accent" }, active = { top = "#181818", edge = "#00000000", ink = "accent" } }
+track = { edge = "#0a0a0a", normal = { top = "#343434", bottom = "#444444" }, hover = { top = "#3e3e3e", bottom = "#4e4e4e" }, active = { top = "#3e3e3e", bottom = "#4e4e4e" } }
+track_fill = { normal = { top = "accent", bottom = "accent 51%" }, hover = { top = "accent", bottom = "accent 51%" }, active = { top = "accent", bottom = "accent 51%" } }
+
+[style.texture]
+rows = ["0101", "1101", "0101", "0111"]
+colors = ["#0f0f0f", "#141414"]
+
+[style.frame]
+rings = [{ color = "#0a0a0a", width = 1.0 }, { color = "#3c3c3c", width = 1.0 }, { color = "#282828", width = 3.0 }, { color = "#3c3c3c", width = 1.0 }]
+
+[style.crown]
+colors = ["#37b1da", "#c954c0", "#cce336"]
+height = 2.0
+inset = 1.0
+back = "#0c0c0c"
+foot = 1.0
+foot_color = "#0000006e"
+
+[style.relief]
+color = "#020202"
+
+[style.blocks]
+gap = 19.0
+row_gap = 12.0
+block = 240.0
+widest = 540.0
+columns = "filled"
+
+[style.card]
+title = "border"
+text = "small_strong"
+relief = "shadow"
+left = 14.0
+gap = 3.0
+lift = 6.0
+drop = 1.0
+line = "#303030"
+pad_x = 22.0
+pad_y = 20.0
+
+[style.menu]
+width = 660.0
+height = 560.0
+band = 0.0
+handle = 21.0
+pad = 0.0
+tabs = 75.0
+left = 19.0
+top = 15.0
+right = 3.0
+bottom = 18.0
+reserve = 16.0
+dim = 1.0
+panel = "#00000000"
+panel_edge = "#00000000"
+
+[style.side]
+mark = "join"
+above = 2.0
+top = 13.0
+height = 69.0
+gap = 6.0
+edge = "#303030"
+shade = "#000000"
+icon = 40.0
+label = "hidden"
+relief = "shadow"
+
+[style.subs]
+height = 21.0
+gap = 19.0
+accent = 0.0
+
+[style.modal]
+button_height = 21.0
+
+[style.check]
+text = "compact"
+gap = 12.0
+lift = 1.0
+edge = 2.0
+below = 0.0
+
+[style.inline]
+text = "compact"
+height = 13.0
+swatch = 16.0
+
+[style.swatch]
+size = 16.0
+height = 8.0
+fade = 0.68
+edge = "#0a0a0a"
+
+[style.dropdown]
+left = 8.0
+mark = "triangle"
+mark_width = 6.0
+mark_height = 3.0
+mark_right = 4.0
+mark_ink = "#a2a2a2"
+mark_shade = "#0a0a0a"
+
+[style.item]
+left = 0.0
+height = 14.0
+chosen = "ink"
+
+[style.popup]
+gap = 1.0
+pad = 1.5
+fill = "#232323"
+edge = "#0a0a0a"
+
+[style.rows]
+name = "compact"
+place = "above"
+above = 11.0
+indent = 20.0
+width = 158.0
+
+[style.slider]
+thumb = "none"
+value = "end"
+text = "small_strong"
+relief = "outline"
+drop = 3.0
+
+[style.labelled]
+name = "compact"
+label = 13.0
+gap = 0.0
+track = 14.0
+
+[style.touch]
+sink = 0.0
+film = 0.0
+lift = 0.0
+
+[style.accents]
+glow = 0.0
+
+[style.shade]
+factor = 1.0
