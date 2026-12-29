@@ -78,9 +78,10 @@ namespace Trellis
 			textH = MenuHost.measurePopup();
 			popupH = PopupLayout.kPad + textH + PopupLayout.kPad + PopupLayout.kButtonH + PopupLayout.kPad;
 
-			popupX = MenuHost.m_winX + (MenuHost.winW - PopupLayout.kWidth) / 2f;
+			Rect window = MenuHost.zoomed(MenuHost.windowRect);
+			popupX = RectMath.x(window) + (RectMath.w(window) - PopupLayout.kWidth) / 2f;
 
-			popupY = MenuHost.m_winY + (MenuHost.winH - popupH) / 2f;
+			popupY = RectMath.y(window) + (RectMath.h(window) - popupH) / 2f;
 		}
 
 		private static void popupButtons(out Rect okRect, out Rect cancelRect)
@@ -192,7 +193,7 @@ namespace Trellis
 
 			Gui.color = ColorMath.kWhite;
 
-			Theme.drawTint(RectMath.create(MenuHost.m_winX, MenuHost.m_winY, MenuHost.winW, MenuHost.winH), ColorMath.withAlpha(ColorMath.kBlack, FastMath.clamp01(MenuHost.kScrimAlpha * AnimationConfig.DimStrength) * MenuHost.displayFade * popupAlpha));
+			Theme.drawTint(MenuHost.zoomed(MenuHost.windowRect), ColorMath.withAlpha(ColorMath.kBlack, FastMath.clamp01(MenuHost.kScrimAlpha * AnimationConfig.DimStrength) * MenuHost.displayFade * popupAlpha));
 
 			Gui.color = ColorMath.withAlpha(ColorMath.kWhite, MenuHost.displayFade);
 

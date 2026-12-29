@@ -423,7 +423,7 @@ namespace Trellis
 		{
 			int layoutKey = MenuHost.hashBlocks(blocks);
 
-			bool resizeActive = MenuHost.m_drag.active;
+			bool resizeActive = MenuHost.m_resizing;
 
 			int frame = Gui.frameCount;
 			if (frame != MenuHost.m_resizeFrame)

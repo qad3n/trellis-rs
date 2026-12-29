@@ -23,7 +23,6 @@ namespace TrellisSample
 
 		internal static void install()
 		{
-			MenuHost.setTitle("<b>SAMPLE</b>", "Trellis");
 			MenuHost.setTabs(new[] { new TabRow("MAIN", SampleMenu.kMain.draw) });
 			MenuHost.setToggle(key => key == SampleMenu.kToggleKey);
 		}

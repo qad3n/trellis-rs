@@ -14,7 +14,8 @@ namespace TrellisSample
 			if (Input.GetKeyDown(SampleMenu.kToggleKey))
 				MenuHost.toggle();
 
-			MenuHost.update(true);
+			MenuHost.showPage(0, MenuHost.windowRect);
+			MenuHost.update(MenuHost.windowRect, true);
 		}
 
 		private void OnGUI()
