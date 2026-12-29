@@ -4,6 +4,7 @@ use crate::canvas::PixelCanvas;
 use crate::error::RenderError;
 use crate::fallback::{self, Drawn};
 use crate::gpu::Gpu;
+use crate::live::DirtyArea;
 use trellis_core::math::{Color, Rect};
 use trellis_core::{FxHashMap, Vec2};
 
@@ -44,7 +45,7 @@ pub struct Font {
     m_packer: ShelfPacker,
     m_glyphs: FxHashMap<GlyphKey, Glyph>,
     m_spans: Vec<(usize, usize)>,
-    m_dirty: bool,
+    m_dirty: DirtyArea,
 }
 
 impl Font {
@@ -60,7 +61,7 @@ impl Font {
             m_packer: ShelfPacker::new(GLYPH_ATLAS_SIZE, GLYPH_ATLAS_SIZE),
             m_glyphs: FxHashMap::default(),
             m_spans: Vec::new(),
-            m_dirty: false,
+            m_dirty: DirtyArea::default(),
         })
     }
 
@@ -121,6 +122,9 @@ impl Font {
 
                 self.m_canvas = PixelCanvas::new(GLYPH_ATLAS_SIZE, GLYPH_ATLAS_SIZE);
                 self.m_packer = ShelfPacker::new(GLYPH_ATLAS_SIZE, GLYPH_ATLAS_SIZE);
+
+                self.m_dirty.add(0, 0, GLYPH_ATLAS_SIZE, GLYPH_ATLAS_SIZE);
+
                 self.m_packer.allocate(width, height)?
             }
         };
@@ -134,7 +138,8 @@ impl Font {
                 );
             }
         }
-        self.m_dirty = true;
+
+        self.m_dirty.add(position.0, position.1, width, height);
 
         let atlasSize: f32 = GLYPH_ATLAS_SIZE as f32;
         Some(Sprite {
@@ -329,11 +334,10 @@ impl Font {
     }
 
     pub fn flush<T: AsMut<Gpu>>(&mut self, gpu: &mut T) -> Result<(), RenderError> {
-        if !self.m_dirty {
+        let Some(area) = self.m_dirty.take() else {
             return Ok(());
-        }
+        };
 
-        self.m_dirty = false;
-        gpu.as_mut().updateTexture(self.m_texture, &self.m_canvas)
+        gpu.as_mut().updateRegion(self.m_texture, &self.m_canvas, area)
     }
 }
