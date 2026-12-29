@@ -6,9 +6,9 @@ use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 use trellis_gui::host::{App, Commands, Frame, WindowKey, WindowSpec};
 use trellis_gui::{
-    Cell, CheckMark, Column, Dock, FilePicker, Fit, FontSet, Gui, GuiError, HeaderShape, Home, Level, List, PickMode,
-    Preset, Rainbow, Response, RowAction, Scale, Scroll, Size, Slot, Sort, Space, Stack, Status, Tab, TabBar, TabMark,
-    Table, TextStyle, Theme, ThumbShape, Tree, Ui, View,
+    Cell, CheckMark, Column, Dock, FilePicker, Fit, FontSet, Gui, GuiError, HeaderShape, Home, Key, Level, List,
+    PickMode, Preset, Rainbow, Response, RowAction, Scale, Scroll, Shortcut, Size, Slot, Sort, Space, Stack, Status,
+    Tab, TabBar, TabMark, Table, TextStyle, Theme, ThumbShape, Tree, Ui, View,
 };
 use trellis_render::{Gpu, PixelCanvas, Sprite, TextureId};
 
@@ -473,6 +473,10 @@ impl Demo {
                 if ui.menuItem("Save layout", "").tip("Keep this arrangement for the next run").clicked() {
                     self.saveLayout(ui, dock);
                 }
+        if ui.eventsMut().take(Shortcut::command(Key::Char('s'))) {
+            self.saveTheme(ui);
+        }
+
                 ui.separator();
                 ui.menuCheck(&mut self.m_floating, "Floating window", "").tip("Show the floating window");
                 for row in &PAGES {
