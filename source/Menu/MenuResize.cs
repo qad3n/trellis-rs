@@ -62,6 +62,7 @@ namespace Trellis
 
 			float designH = MenuHost.designH;
 
+			MenuHost.holdTop();
 			MenuHost.clampSize(designW, designH);
 
 			bool wide = MenuHost.winW >= designW;
@@ -77,6 +78,9 @@ namespace Trellis
 
 			MenuHost.m_keptY.fit(ref MenuHost.m_winY, 0f, maxY, held);
 		}
+
+		internal static Vector2 overlayRoom => VectorMath.v2(MenuHost.kBaseWidth, MenuHost.baseHeight);
+		internal static Vector2 scaledRoom => VectorMath.v2(MenuHost.designW, MenuHost.designH);
 
 		internal static void clampOverlay(ref float winX, ref float winY, ref float winW, ref float winH, float minW, float minH) => LayoutMath.clampWindow(ref winX, ref winY, ref winW, ref winH, minW, minH, MenuHost.kBaseWidth, MenuHost.baseHeight);
 		internal static void clampScaled(ref float winX, ref float winY, ref float winW, ref float winH, float minW, float minH) => LayoutMath.clampWindow(ref winX, ref winY, ref winW, ref winH, minW, minH, MenuHost.designW, MenuHost.designH);
@@ -114,6 +118,17 @@ namespace Trellis
 			MenuHost.m_keptW.fit(ref MenuHost.winW, MenuHost.minW, designW, held);
 
 			MenuHost.m_keptH.fit(ref MenuHost.winH, MenuHost.minH, designH, held);
+		}
+
+		// bottom stay while top held past screen
+		private static void holdTop()
+		{
+			bool past = (MenuHost.m_drag.m_resizeEdges & WindowChrome.kEdgeTop) != 0 && MenuHost.m_winY < 0f;
+			if (!past)
+				return;
+
+			MenuHost.winH += MenuHost.m_winY;
+			MenuHost.m_winY = 0f;
 		}
 
 		private static void snapWindow()

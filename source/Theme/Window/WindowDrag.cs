@@ -42,6 +42,13 @@ namespace Trellis
 		internal readonly Vector2 movePosition(Vector2 mouse) => VectorMath.v2(mouse.x - m_grab.x, mouse.y - m_grab.y);
 		internal readonly Rect resize(Vector2 mouse, float minW, float minH) => WindowChrome.resize(m_start, m_resizeEdges, VectorMath.sub(mouse, m_grab), minW, minH);
 
+		// held edge stop at screen
+		internal readonly Rect resize(Vector2 mouse, float minW, float minH, Vector2 room)
+		{
+			Rect resized = resize(mouse, minW, minH);
+			return RectMath.minMax(FastMath.max(0f, RectMath.x(resized)), FastMath.max(0f, RectMath.y(resized)), FastMath.min(room.x, RectMath.xMax(resized)), FastMath.min(room.y, RectMath.yMax(resized)));
+		}
+
 		private void beginMove(Vector2 mouse, Rect window)
 		{
 			m_dragging = true;
