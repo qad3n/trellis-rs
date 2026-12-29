@@ -131,6 +131,8 @@ pub(crate) struct Region {
     pub(crate) m_form: bool,
     // the least height the first line of text takes, so a plain value in a form field centres on its label
     pub(crate) m_lead: f32,
+    // text stays on one line and is cut
+    pub(crate) m_single: bool,
     m_axis: Axis,
     m_gap: f32,
     m_align: Align,
@@ -182,6 +184,7 @@ impl Region {
             m_label: 0.0,
             m_form: false,
             m_lead: 0.0,
+            m_single: false,
             m_axis: axis,
             m_gap: gap,
             m_align: align,

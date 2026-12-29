@@ -49,13 +49,15 @@ impl<'f> Ui<'f> {
     fn written(&mut self, text: &str, style: TextStyle, slot: Slot, align: Align) -> Response<'_, 'f> {
         let id: Id = self.makeId(("text", text));
         let single: Vec2 = self.measure(style, text);
-        let wrap: Option<f32> = self.breakAt(single.x);
+        let cut: bool = self.region().m_single;
+        let wrap: Option<f32> = self.breakAt(single.x).filter(|_| !cut);
         let desired: Vec2 = match wrap {
             Some(width) => {
                 let size: f32 = style.size(&self.theme().fonts);
                 self.fonts().measureWrapped(style.face(), size, text, width)
             }
 
+            None if cut => Vec2::new(single.x.min(self.available().w), single.y),
             None => single,
         };
         let lead: f32 = if wrap.is_none() {

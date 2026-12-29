@@ -3,7 +3,7 @@ use super::glyph::{self, Facing};
 use super::selection::Selection;
 use crate::context::{Id, Ui};
 use crate::headless::Role;
-use crate::host::{Cursor, Modifiers};
+use crate::host::{Cursor, Modifiers, PointerButton};
 use crate::input::{Key, Shortcut};
 use crate::layout::Size;
 use crate::paint::{Mark, Painter};
@@ -21,11 +21,19 @@ pub struct Column {
     pub m_tip: String,
     pub m_width: f32,
     pub m_sortable: bool,
+    // a double click opens an editor
+    pub m_editable: bool,
 }
 
 impl Column {
     pub fn new(title: &str, tip: &str, width: f32) -> Self {
-        Self { m_title: title.to_string(), m_tip: tip.to_string(), m_width: width, m_sortable: true }
+        Self { m_title: title.to_string(), m_tip: tip.to_string(), m_width: width, m_sortable: true, m_editable: true }
+    }
+
+    // a column that only shows its values
+    pub fn withoutEditor(mut self) -> Self {
+        self.m_editable = false;
+        self
     }
 }
 
@@ -53,6 +61,17 @@ pub struct Cell {
     pub m_column: usize,
     pub m_editing: bool,
     pub m_fresh: bool,
+}
+
+// text of the cell being edited, written back once it is done
+#[derive(Clone, Debug, Default)]
+struct Draft(String);
+
+// column widths when a header edge was grabbed and where
+#[derive(Clone, Debug, Default)]
+struct Grip {
+    m_widths: Vec<f32>,
+    m_from: f32,
 }
 
 // columns, sort, selection and the cell being edited of one table, owned by its screen
@@ -93,16 +112,39 @@ fn order(count: usize, sort: Option<Sort>, mut compare: impl FnMut(usize, usize,
     rows
 }
 
+// widths that fit the room, the last columns give way first and none goes under the least
+fn fitted(widths: &mut [f32], room: f32, least: f32) {
+    let mut over: f32 = widths.iter().sum::<f32>() - room;
+    for width in widths.iter_mut().rev() {
+        let given: f32 = over.clamp(0.0, (*width - least).max(0.0));
+        *width -= given;
+        over -= given;
+    }
+}
+
+// widths once one column is dragged to a width, the columns after it make room
+fn dragged(widths: &[f32], index: usize, want: f32, room: f32, least: f32) -> Vec<f32> {
+    let before: f32 = widths[..index].iter().sum();
+    let after: usize = widths.len() - index - 1;
+    let most: f32 = room - before - least * after as f32;
+    let width: f32 = want.min(most).max(least);
+    let mut next: Vec<f32> = widths.to_vec();
+    next[index] = width;
+
+    fitted(&mut next[index + 1..], room - before - width, least);
+    next
+}
+
 // the column under an x, the last one past the right edge
-fn columnAt(columns: &[Column], left: f32, x: f32) -> usize {
+fn columnAt(widths: &[f32], left: f32, x: f32) -> usize {
     let mut edge: f32 = left;
-    for (index, column) in columns.iter().enumerate() {
-        edge += column.m_width;
+    for (index, width) in widths.iter().enumerate() {
+        edge += width;
         if x < edge {
             return index;
         }
     }
-    columns.len().saturating_sub(1)
+    widths.len().saturating_sub(1)
 }
 
 impl<'f> Ui<'f> {
@@ -122,14 +164,17 @@ impl<'f> Ui<'f> {
         let width: f32 = self.available().w;
         let size: Size = std::mem::take(&mut self.region().m_next);
         let header: Rect = self.place(Vec2::new(width, theme.sizes.row));
-        self.headings(table, header);
+        let widths: Vec<f32> = self.headings(table, header);
 
         self.size(size);
 
+        let mut reveal: Option<usize> = None;
         if self.focused() == Some(id) {
             let steps: f64 = self.keySteps(Key::Down, Key::Up);
             if steps != 0.0 {
                 table.m_selection.step(steps as isize, rows, false, table.m_multi);
+
+                reveal = table.m_selection.cursor();
             }
         }
 
@@ -148,25 +193,32 @@ impl<'f> Ui<'f> {
         let mut started: bool = false;
         let multi: bool = table.m_multi;
         let view: ItemState = self
-            .rows(rows, height, None, Id::new, |ui, index| {
+            .rows(rows, height, reveal, Id::new, |ui, index| {
                 let width: f32 = ui.available().w;
                 let rect: Rect = ui.place(Vec2::new(width, height));
                 let mark: Mark = ui.painter().reserve();
                 let mut x: f32 = rect.x;
-                for (column, spec) in columns.iter().enumerate() {
-                    let area: Rect = Rect::new(x, rect.y, spec.m_width, height);
+                for (column, wide) in widths.iter().enumerate() {
+                    let area: Rect = Rect::new(x, rect.y, *wide, height);
                     let open: bool = *editing == Some((index, column));
                     let info: Cell = Cell { m_row: index, m_column: column, m_editing: open, m_fresh: open && fresh };
 
                     ui.painter().pushClip(area);
-                    let done: bool =
-                        ui.id(column, |ui| ui.inside("cell", super::padded(&theme, area), |ui| cell(ui, info)).0);
+                    let done: bool = ui.id(column, |ui| {
+                        let room: Rect = super::padded(&theme, area);
+                        ui.inside("cell", room, |ui| {
+                            ui.region().m_lead = height;
+                            ui.region().m_single = true;
+                            cell(ui, info)
+                        })
+                        .0
+                    });
                     ui.painter().popClip();
 
                     if open && done {
                         *editing = None;
                     }
-                    x += spec.m_width;
+                    x += wide;
                 }
 
                 let rowId: Id = ui.makeId("row");
@@ -175,13 +227,17 @@ impl<'f> Ui<'f> {
                     selection.click(index, mods, multi);
                 }
 
-                if state.m_clicked && editing.is_none() {
+                // an open editor loses the keyboard and ends
+                if state.m_pressed && ui.events().button(PointerButton::Primary).m_pressed {
                     ui.m_gui.m_focus.set(Some(id), false);
                 }
 
                 if let Some(pointer) = pointer.filter(|_| state.m_doubleClicked) {
-                    *editing = Some((index, columnAt(columns, rect.x, pointer.x)));
-                    started = true;
+                    let column: usize = columnAt(&widths, rect.x, pointer.x);
+                    if columns[column].m_editable {
+                        *editing = Some((index, column));
+                        started = true;
+                    }
                 }
 
                 let fills: [Color; 2] = ui.rowFills(&state, selection.contains(index));
@@ -198,21 +254,53 @@ impl<'f> Ui<'f> {
         let whole: Rect = Rect::new(header.x, header.y, header.w, header.h + view.m_rect.h);
         let mut state: ItemState = self.interact(id, whole, Sense::hover().focusable());
         state.m_changed = (table.m_selection.clone(), table.m_sort) != before;
+
+        super::focusRing(self, &state);
         self.add(state, Look::None)
     }
 
-    fn headings(&mut self, table: &mut Table, rect: Rect) {
+    // a field for the text of a cell being edited, enter or a click away keeps it and escape drops it, true once
+    // the edit is over
+    pub fn cellText(&mut self, cell: Cell, text: &mut String) -> bool {
+        let id: Id = self.makeId("editor");
+        if cell.m_fresh {
+            self.state::<Draft>(id).0 = text.clone();
+        }
+
+        let mut draft: String = std::mem::take(&mut self.state::<Draft>(id).0);
+        let field: Response<'_, 'f> = self.fill().input(&mut draft, "");
+        let (field, focused, submitted): (Id, bool, bool) = (field.id(), field.focused(), field.submitted());
+        if cell.m_fresh {
+            self.setFocus(Some(field));
+        }
+
+        let done: bool = submitted || (!cell.m_fresh && !focused);
+        if done {
+            *text = draft;
+        } else {
+            self.state::<Draft>(id).0 = draft;
+        }
+        done
+    }
+
+    // the header, returns the widths the columns show at
+    fn headings(&mut self, table: &mut Table, rect: Rect) -> Vec<f32> {
         let skin: Style = self.theme().style;
         let theme: Theme = *self.theme();
         let grip: f32 = theme.sizes.grip;
         let size: f32 = theme.fonts.compact;
         let painter: &mut Painter = self.painter();
         painter.rect(rect, theme.palette.get(Slot::TitleBar));
-        painter.hline(rect.x, rect.right(), rect.bottom(), theme.sizes.border, theme.palette.get(Slot::Border));
+        painter.underline(rect, theme.sizes.border, theme.palette.get(Slot::Border));
+
+        let least: f32 = theme.sizes.column;
+        let grab: Id = self.makeId("widths");
+        let mut widths: Vec<f32> = table.m_columns.iter().map(|column| column.m_width).collect();
+        fitted(&mut widths, rect.w, least);
 
         let mut x: f32 = rect.x;
         for index in 0..table.m_columns.len() {
-            let width: f32 = table.m_columns[index].m_width;
+            let width: f32 = widths[index];
             let cell: Rect = Rect::new(x, rect.y, width, rect.h);
             let edge: Rect = Rect::new(cell.right() - grip * 0.5, rect.y, grip, rect.h);
             let gripId: Id = self.makeId(("grip", index));
@@ -221,9 +309,20 @@ impl<'f> Ui<'f> {
                 self.setCursor(Cursor::ResizeColumn);
             }
 
+            let at: f32 = self.events().pointer().map_or(0.0, |point| point.x);
+            if resize.m_pressed && self.events().button(PointerButton::Primary).m_pressed {
+                *self.state::<Grip>(grab) = Grip { m_widths: widths.clone(), m_from: at };
+            }
+
             if resize.m_dragged {
-                let delta: f32 = self.events().delta().x;
-                table.m_columns[index].m_width = (width + delta).max(theme.sizes.column);
+                let grip: Grip = self.state::<Grip>(grab).clone();
+                let next: Vec<f32> =
+                    dragged(&grip.m_widths, index, grip.m_widths[index] + at - grip.m_from, rect.w, least);
+                for (column, width) in table.m_columns.iter_mut().zip(next) {
+                    column.m_width = width;
+                }
+
+                self.repaint();
             }
 
             let headId: Id = self.makeId(("head", index));
@@ -263,8 +362,9 @@ impl<'f> Ui<'f> {
 
             self.add(head, Look::None).note(Role::Header, &title, sorted.is_some()).tip(&tip);
 
-            x += table.m_columns[index].m_width;
+            x += width;
         }
+        widths
     }
 }
 
@@ -291,8 +391,24 @@ mod tests {
     #[test]
     fn pointerPicksTheColumnUnderIt() {
         let columns: Vec<Column> = vec![Column::new("a", "", 10.0), Column::new("b", "", 20.0)];
-        assert_eq!(columnAt(&columns, 5.0, 6.0), 0);
-        assert_eq!(columnAt(&columns, 5.0, 16.0), 1);
-        assert_eq!(columnAt(&columns, 5.0, 90.0), 1);
+        let widths: Vec<f32> = columns.iter().map(|column| column.m_width).collect();
+        assert_eq!(columnAt(&widths, 5.0, 6.0), 0);
+        assert_eq!(columnAt(&widths, 5.0, 16.0), 1);
+        assert_eq!(columnAt(&widths, 5.0, 90.0), 1);
+    }
+
+    #[test]
+    fn aWideColumnTakesRoomFromTheOnesAfterIt() {
+        assert_eq!(dragged(&[50.0, 30.0, 20.0], 0, 60.0, 100.0, 10.0), [60.0, 30.0, 10.0]);
+        assert_eq!(dragged(&[50.0, 30.0, 20.0], 0, 500.0, 100.0, 10.0), [80.0, 10.0, 10.0]);
+        assert_eq!(dragged(&[50.0, 30.0, 20.0], 1, 1.0, 100.0, 10.0), [50.0, 10.0, 20.0]);
+    }
+
+    #[test]
+    fn columnsFitANarrowTable() {
+        let mut widths: [f32; 3] = [50.0, 30.0, 20.0];
+        fitted(&mut widths, 70.0, 15.0);
+
+        assert_eq!(widths, [40.0, 15.0, 15.0]);
     }
 }

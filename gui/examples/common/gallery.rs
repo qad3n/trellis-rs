@@ -6,9 +6,9 @@ use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 use trellis_gui::host::{App, Commands, Frame, WindowKey, WindowSpec};
 use trellis_gui::{
-    Cell, CheckMark, Column, Dock, FilePicker, Fit, FontSet, Gui, GuiError, HeaderShape, Home, Id, Level, List,
-    PickMode, Preset, Rainbow, Response, RowAction, Scale, Scroll, Size, Slot, Sort, Space, Stack, Status, Tab, TabBar,
-    TabMark, Table, TextStyle, Theme, ThumbShape, Tree, Ui, View,
+    Cell, CheckMark, Column, Dock, FilePicker, Fit, FontSet, Gui, GuiError, HeaderShape, Home, Level, List, PickMode,
+    Preset, Rainbow, Response, RowAction, Scale, Scroll, Size, Slot, Sort, Space, Stack, Status, Tab, TabBar, TabMark,
+    Table, TextStyle, Theme, ThumbShape, Tree, Ui, View,
 };
 use trellis_render::{Gpu, PixelCanvas, Sprite, TextureId};
 
@@ -1011,14 +1011,7 @@ fn compare(records: &[Record], column: usize, left: usize, right: usize) -> Orde
 // one table cell, the name column edits in place and returns true once the edit is done
 fn tableCell(ui: &mut Ui<'_>, cell: Cell, record: &mut Record) -> bool {
     match cell.m_column {
-        0 if cell.m_editing => {
-            let response: Response<'_, '_> = ui.input(&mut record.m_name, "Name");
-            let (id, focused, submitted): (Id, bool, bool) = (response.id(), response.focused(), response.submitted());
-            if cell.m_fresh {
-                ui.setFocus(Some(id));
-            }
-            submitted || (!cell.m_fresh && !focused)
-        }
+        0 if cell.m_editing => ui.cellText(cell, &mut record.m_name),
 
         0 => {
             ui.label(&record.m_name);
