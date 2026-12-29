@@ -177,6 +177,9 @@ impl<'f> Ui<'f> {
         let text: f32 = self.fonts().measureWrapped(style.face(), size, sentence, inner).y;
         let height: f32 = skin.empty.top + text + spare + skin.empty.pad;
         let line: Rect = self.place(Vec2::new(width, height));
+
+        self.space(Space::Xl);
+
         let rect: Rect = Rect::new(line.center().x - width * 0.5, line.y, width, height);
 
         let id: Id = self.makeId(("empty", sentence));

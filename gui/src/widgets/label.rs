@@ -1,7 +1,7 @@
 use super::{Item, Look};
 use crate::context::{Id, Ui};
 use crate::host::Cursor;
-use crate::layout::{Align, Stack};
+use crate::layout::{Align, Region, Stack};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::{Face, Layout, TextStyle};
 use crate::theme::{Slot, Style};
@@ -21,19 +21,32 @@ pub(crate) struct Text {
 impl<'f> Ui<'f> {
     pub fn label(&mut self, text: &str) -> Response<'_, 'f> { self.text(text, TextStyle::Body, Slot::Text) }
 
-    pub fn heading(&mut self, text: &str) -> Response<'_, 'f> { self.text(text, TextStyle::Heading, Slot::Text) }
+    // a title closer to what it heads than to what came before
+    pub fn heading(&mut self, text: &str) -> Response<'_, 'f> {
+        self.flushItem();
+
+        let (above, below): (f32, f32) = (self.theme().spacing.lg, self.theme().spacing.snug);
+        let region: &mut Region = self.region();
+        let gap: f32 = region.gap();
+        if region.begun() {
+            region.advance((above - gap).max(0.0));
+        }
+
+        let below: f32 = (below - gap).min(0.0);
+        self.written(text, TextStyle::Heading, Slot::Text, Align::Start, below)
+    }
 
     // small grey text for hints under a field or an empty page
     pub fn muted(&mut self, text: &str) -> Response<'_, 'f> { self.text(text, TextStyle::Small, Slot::MutedText) }
 
     // text in any style and colour, wrapped when it is wider than the room left
     pub fn text(&mut self, text: &str, style: TextStyle, slot: Slot) -> Response<'_, 'f> {
-        self.written(text, style, slot, Align::Start)
+        self.written(text, style, slot, Align::Start, 0.0)
     }
 
     // text whose wrapped lines each sit in the middle
     pub(crate) fn centred(&mut self, text: &str, style: TextStyle, slot: Slot) {
-        self.written(text, style, slot, Align::Center);
+        self.written(text, style, slot, Align::Center, 0.0);
     }
 
     // the width text of this width wraps at
@@ -46,7 +59,8 @@ impl<'f> Ui<'f> {
         (!yields && width > room && room > 0.0).then_some(room)
     }
 
-    fn written(&mut self, text: &str, style: TextStyle, slot: Slot, align: Align) -> Response<'_, 'f> {
+    // below moves the next item of a vertical stack
+    fn written(&mut self, text: &str, style: TextStyle, slot: Slot, align: Align, below: f32) -> Response<'_, 'f> {
         let id: Id = self.makeId(("text", text));
         let single: Vec2 = self.measure(style, text);
         let cut: bool = self.region().m_single;
@@ -66,6 +80,10 @@ impl<'f> Ui<'f> {
             0.0
         };
         let rect: Rect = self.place(Vec2::new(desired.x, desired.y.max(lead)));
+        if self.region().begun() {
+            self.region().advance(below);
+        }
+
         let state: ItemState = self.interact(id, rect, Sense::hover());
         let look: Text = Text {
             m_text: text.to_string(),
