@@ -334,9 +334,19 @@ impl<'f> Ui<'f> {
 
     // room for custom drawing such as a map or sprite view, the painter is clipped to the rect
     pub fn canvas(&mut self, desired: Vec2, draw: impl FnOnce(&mut Painter, &ItemState)) -> Response<'_, 'f> {
+        self.canvasWith(desired, Sense::drag(), draw)
+    }
+
+    // a canvas that listens to the given input, such as one that takes keyboard focus
+    pub fn canvasWith(
+        &mut self,
+        desired: Vec2,
+        sense: Sense,
+        draw: impl FnOnce(&mut Painter, &ItemState),
+    ) -> Response<'_, 'f> {
         let id: Id = self.makeId("canvas");
         let rect: Rect = self.place(desired);
-        let state: ItemState = self.interact(id, rect, Sense::drag());
+        let state: ItemState = self.interact(id, rect, sense);
         let painter: &mut Painter = &mut self.m_gui.m_painter;
         painter.pushClip(rect);
 
