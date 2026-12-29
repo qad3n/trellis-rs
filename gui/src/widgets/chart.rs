@@ -149,13 +149,13 @@ impl<'f> Ui<'f> {
             let ink: Color = base.lerp(self.color(Slot::AccentHover), lit);
             self.painter().rect(*part, ink);
 
-            let measured: Vec2 = self.measure(TextStyle::Small, name);
+            let measured: Vec2 = self.measure(TextStyle::SmallStrong, name);
             if measured.x > part.w - theme.spacing.sm * 2.0 {
                 continue;
             }
 
             let text: Color = theme.clearInk(ink);
-            self.painter().text(part.center() - measured * 0.5, Face::Sans, theme.fonts.small, name, text);
+            self.painter().text(part.center() - measured * 0.5, Face::Bold, theme.fonts.small, name, text);
         }
 
         if let (Some(index), Some(pointer)) = (over, pointer)
