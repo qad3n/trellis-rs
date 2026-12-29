@@ -540,3 +540,104 @@ impl Dock {
         self.m_focus = self.holder(view);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use super::*;
+
+    const WIDE: Rect = Rect::new(0.0, 0.0, 1200.0, 800.0);
+    const NARROW: Rect = Rect::new(0.0, 0.0, 300.0, 200.0);
+
+    fn dock() -> Dock {
+        let views: Vec<View> = vec![
+            View::new("page", "Page"),
+            View::new("nav", "Nav").withHome(Home::Left, 240.0),
+            View::new("info", "Info").withHome(Home::Right, 300.0),
+            View::new("log", "Log").withHome(Home::Bottom, 200.0),
+        ];
+        let mut dock: Dock = Dock::new("test", views);
+        dock.m_area = WIDE;
+
+        dock.build();
+        dock
+    }
+
+    fn rects(dock: &Dock) -> Vec<(u32, Rect)> {
+        let (mut stacks, mut spans): (Vec<(u32, Rect)>, Vec<Span>) = (Vec::new(), Vec::new());
+        dock.m_root.layout(dock.m_area, 0.0, &mut stacks, &mut spans);
+
+        stacks.sort_by_key(|(id, _)| *id);
+        stacks
+    }
+
+    fn resize(dock: &mut Dock, area: Rect) {
+        dock.fit(area);
+
+        dock.m_area = area;
+    }
+
+    #[test]
+    fn panelsStartAtTheSizeTheyAskFor() {
+        let [_, log, info, nav]: [(u32, Rect); 4] = rects(&dock()).try_into().unwrap();
+        assert_eq!((nav.1.w, info.1.w, log.1.h), (240.0, 300.0, 200.0));
+    }
+
+    #[test]
+    fn panelsReturnToTheirSizeAfterASmallWindow() {
+        let mut dock: Dock = dock();
+        let (before, saved): (Vec<(u32, Rect)>, String) = (rects(&dock), dock.save().unwrap());
+
+        resize(&mut dock, NARROW);
+
+        assert_eq!(dock.save().unwrap(), saved);
+
+        resize(&mut dock, WIDE);
+
+        assert_eq!(rects(&dock), before);
+    }
+
+    #[test]
+    fn aViewDocksBackWhereItWas() {
+        let mut commands: Commands = Commands::default();
+        for view in ["log", "info", "nav"] {
+            let mut dock: Dock = dock();
+            let before: Vec<(u32, Rect)> = rects(&dock);
+
+            dock.popOut(view, &mut commands);
+
+            let window: WindowKey = dock.windows()[0];
+            assert!(dock.closed(window, &mut commands));
+
+            assert_eq!(rects(&dock), before, "{view}");
+        }
+    }
+
+    #[test]
+    fn theDocksOwnWindowTakesThePoppedOnesAlong() {
+        let mut commands: Commands = Commands::default();
+        let own: WindowKey = commands.open(WindowSpec::default());
+        let mut dock: Dock = dock();
+        dock.m_window = Some(own);
+
+        dock.popOut("log", &mut commands);
+
+        assert!(!dock.closed(own, &mut commands));
+
+        assert_eq!(commands.m_close, dock.windows());
+    }
+
+    #[test]
+    fn aLayoutWithoutAnAreaGivesNewPanelsTheirSize() {
+        let mut dock: Dock = dock();
+        let text: String =
+            "format = 3\n[root]\nkind = \"stack\"\nid = 1\ntabs = [\"page\"]\ncentral = true\n".to_string();
+        dock.load(&text).unwrap();
+
+        let mut widths: Vec<f32> = rects(&dock).iter().map(|(_, rect)| rect.w).collect();
+        widths.sort_by(f32::total_cmp);
+
+        assert_eq!(widths[..2], [240.0, 300.0]);
+    }
+}
