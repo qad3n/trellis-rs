@@ -9,6 +9,9 @@ namespace Trellis
 			internal const float kHeight = 8f;
 			internal const float kMinFill = 1f;
 			internal const float kBusyFraction = 0.3f;
+			internal const float kRest = 0.5f;
+			// seconds there and back
+			internal const float kSweep = 1.8f;
 			internal const int kFillSalt = 0x9B0F;
 		}
 
@@ -16,27 +19,38 @@ namespace Trellis
 
 		internal static void drawProgress(string key, Rect area, float ratio, bool indeterminate)
 		{
+			float from = indeterminate ? Widgets.busyStart : 0f;
+			float to = indeterminate ? from + BarLayout.kBusyFraction : Widgets.shownRatio(key, area, ratio);
+			if (Theme.skin.m_graded)
+			{
+				Theme.drawTrack(area, from, to, 0f, false);
+				return;
+			}
+
 			Theme.drawBlock(area);
 
-			Rect fill = indeterminate ? Widgets.busyRect(area) : Widgets.fillRect(key, area, ratio);
+			float w = RectMath.w(area);
+			Rect fill = RectMath.create(RectMath.x(area) + w * from, RectMath.y(area), w * (to - from), RectMath.h(area));
 			if (RectMath.w(fill) < BarLayout.kMinFill)
 				return;
 
 			Theme.drawBox(fill, Theme.m_accent, ColorMath.kTransparent, Theme.cornerR, 0f);
 		}
 
-		private static Rect fillRect(string key, Rect area, float ratio)
+		private static float shownRatio(string key, Rect area, float ratio)
 		{
 			int id = unchecked(key.GetHashCode() * Widgets.kKeyMix) ^ BarLayout.kFillSalt;
-
-			float shown = MenuAnimation.displayed(id, FastMath.clamp01(ratio), false, RectMath.w(area));
-			return RectMath.create(RectMath.x(area), RectMath.y(area), RectMath.w(area) * shown, RectMath.h(area));
+			return MenuAnimation.displayed(id, FastMath.clamp01(ratio), false, RectMath.w(area));
 		}
 
-		private static Rect busyRect(Rect area)
+		private static float busyStart
 		{
-			float segmentW = RectMath.w(area) * BarLayout.kBusyFraction;
-			return RectMath.create(RectMath.centerX(area) - segmentW * 0.5f, RectMath.y(area), segmentW, RectMath.h(area));
+			get
+			{
+				bool moving = MenuAnimation.enabled && !AnimationConfig.ReducedMotion;
+				float share = moving ? EasingMath.pulseSine(Gui.unscaledTime, 1f / BarLayout.kSweep) : BarLayout.kRest;
+				return (1f - BarLayout.kBusyFraction) * share;
+			}
 		}
 	}
 }
