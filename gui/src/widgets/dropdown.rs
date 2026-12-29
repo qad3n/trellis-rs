@@ -2,7 +2,7 @@ use super::menu::Row;
 use super::popup::{self, Side};
 use super::{Item, Look};
 use crate::context::{Id, Ui};
-use crate::input::Key;
+use crate::input::{Key, Shortcut};
 use crate::layout::{Align, Size};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
@@ -14,9 +14,15 @@ use trellis_core::math::Rect;
 const SEARCH_FROM: usize = 10;
 pub(crate) const CARET: &str = "  v";
 
-// the search text of an open dropdown
+// search text and keyboard row of an open dropdown
 #[derive(Clone, Debug, Default)]
-struct Query(String);
+struct Query {
+    m_text: String,
+    m_row: usize,
+    // the keyboard moved the row
+    m_keyed: bool,
+    m_fresh: bool,
+}
 
 // indices of options whose text holds the query, ignoring case
 fn filtered(options: &[&str], query: &str) -> Vec<usize> {
@@ -35,7 +41,7 @@ impl<'f> Ui<'f> {
         if state.m_clicked {
             open = !open;
 
-            self.state::<Query>(id).0.clear();
+            *self.state::<Query>(id) = Query { m_row: *selected, m_fresh: true, ..Query::default() };
         }
 
         let count: usize = options.len();
@@ -50,27 +56,58 @@ impl<'f> Ui<'f> {
         let shown: usize = *selected;
         let mut picked: Option<usize> = None;
         popup::show(self, id, rect, Side::Below, rect.w, |ui| {
-            let mut query: String = std::mem::take(&mut ui.state::<Query>(id).0);
+            let mut query: Query = std::mem::take(ui.state::<Query>(id));
+            let before: usize = filtered(options, &query.m_text).len();
+            let mut reveal: bool = ui.dropdownKeys(&mut query, before) || query.m_fresh;
+            let entered: bool = ui.eventsMut().take(Shortcut::plain(Key::Enter));
+
+            // escape leaves search and list at once
+            let escaped: bool = ui.eventsMut().take(Shortcut::plain(Key::Escape));
             if count > SEARCH_FROM {
-                ui.input(&mut query, "Search").tip("Type to narrow the list");
+                let search: Response<'_, '_> = ui.input(&mut query.m_text, "Search").tip("Type to narrow the list");
+                let (field, typed): (Id, bool) = (search.id(), search.changed());
+                if typed {
+                    query.m_row = 0;
+                    query.m_keyed = true;
+                    reveal = true;
+                }
+
+                if query.m_fresh {
+                    ui.setFocus(Some(field));
+                }
             }
+            query.m_fresh = false;
 
-            let rows: Vec<usize> = filtered(options, &query);
-
-            ui.state::<Query>(id).0 = query;
+            let rows: Vec<usize> = filtered(options, &query.m_text);
+            if entered {
+                picked = rows.get(query.m_row).copied();
+            }
 
             let row: f32 = ui.theme().sizes.row;
             let height: f32 = (rows.len() as f32 * row).min(ui.theme().sizes.popup);
-            ui.size(Size::Fixed(height)).scrollRows(rows.len(), row, |ui, index| {
+            let show: Option<usize> = reveal.then_some(query.m_row);
+            ui.size(Size::Fixed(height)).rows(rows.len(), row, show, Id::new, |ui, index| {
                 let option: usize = rows[index];
                 let rect: Rect = ui.rowRect(options[option], "", false);
                 let rowId: Id = ui.makeId(option);
-                let choice: ItemState = ui.interact(rowId, rect, Sense::click());
+                let mut choice: ItemState = ui.interact(rowId, rect, Sense::click());
                 if choice.m_clicked {
                     picked = Some(option);
                 }
+
+                if choice.m_hovered && ui.events().delta() != Vec2::ZERO {
+                    query.m_row = index;
+                    query.m_keyed = false;
+                }
+                choice.m_hovered |= query.m_keyed && query.m_row == index;
+
                 ui.add(choice, Look::Row(Row::item(options[option], "", Some(option == shown))));
             });
+            *ui.state::<Query>(id) = query;
+
+            if escaped {
+                ui.eventsMut().give(Shortcut::plain(Key::Escape));
+            }
         });
 
         if let Some(option) = picked {
@@ -87,6 +124,18 @@ impl<'f> Ui<'f> {
         let text: String = options.get(*selected).map_or(String::new(), |option| option.to_string());
         let open: bool = popup::opened(self, id);
         self.add(state, Look::Dropdown { text, open })
+    }
+
+    // moves the keyboard row of an open list, true when it moved
+    fn dropdownKeys(&mut self, query: &mut Query, count: usize) -> bool {
+        let steps: f64 = self.keySteps(Key::Down, Key::Up);
+        if steps == 0.0 || count == 0 {
+            return false;
+        }
+
+        query.m_row = (query.m_row as f64 + steps).clamp(0.0, (count - 1) as f64) as usize;
+        query.m_keyed = true;
+        true
     }
 }
 
