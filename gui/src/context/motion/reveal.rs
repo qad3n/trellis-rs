@@ -35,6 +35,16 @@ impl Ui<'_> {
             return None;
         }
 
+        // the gap before it grows along
+        self.flushItem();
+
+        let missing: f32 = self.region().squeeze(1.0 - paid);
+        let gap: f32 = if open {
+            missing
+        } else {
+            missing - self.region().gap()
+        };
+
         let limit: Option<f32> = (paid < 1.0).then_some(full * paid);
         let outer: f32 = std::mem::take(&mut self.m_unsettled);
         if let Some((_, flow)) = self.m_flows.last_mut() {
@@ -51,7 +61,7 @@ impl Ui<'_> {
         } else {
             0.0
         };
-        self.m_unsettled = outer + settled - limit.unwrap_or(content.y).min(content.y);
+        self.m_unsettled = outer + settled + gap - limit.unwrap_or(content.y).min(content.y);
         self.state::<Opened>(id).0 = content.y;
         Some(result)
     }

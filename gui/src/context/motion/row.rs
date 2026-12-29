@@ -23,6 +23,8 @@ impl Ui<'_> {
     pub(super) fn drawRow<R>(&mut self, row: Id, add: impl FnOnce(&mut Self) -> R) -> R {
         let place: Rect = self.available();
         let entry: Entry = self.enter(row, place);
+        self.m_unsettled += self.region().squeeze(1.0 - entry.m_paid);
+
         let limit: Option<f32> = (entry.m_paid < 1.0).then_some(entry.m_full * entry.m_paid);
         let shifted: bool = entry.m_offset != 0.0;
         if shifted {

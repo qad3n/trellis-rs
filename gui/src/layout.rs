@@ -456,6 +456,20 @@ impl Region {
         }
     }
 
+    // takes back a share of the gap before the next item, returns how much
+    pub(crate) fn squeeze(&mut self, share: f32) -> f32 {
+        if self.m_count == 0 || self.m_grid.is_some() || self.m_wrap.is_some() {
+            return 0.0;
+        }
+
+        let taken: f32 = self.m_gap * share;
+        self.advance(-taken);
+        taken
+    }
+
+    // empty stacks take no room ahead of a heading
+    pub(crate) fn begun(&self) -> bool { self.m_count > 0 && self.m_axis == Axis::Vertical && self.m_grid.is_none() }
+
     // size of everything placed so far, main then cross folded into x and y
     pub(crate) fn content(&self) -> Vec2 {
         let Some(grid) = &self.m_grid else {
