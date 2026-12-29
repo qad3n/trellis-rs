@@ -318,10 +318,6 @@ impl<'f> Ui<'f> {
             offset.y = limit.y;
         }
 
-        if let Some(span) = show {
-            offset.y = reveal(offset.y, view.h, span).clamp(0.0, limit.y);
-        }
-
         // wheel, keys and track pages ease to the target while a thumb drag follows the hand
         let still: bool = !self.prefs().allows(Part::Scroll);
         let shown: Vec2 = Vec2::new(
@@ -338,28 +334,46 @@ impl<'f> Ui<'f> {
         self.painter().pushClip(view);
 
         let content: Vec2 = add(self, region, view);
+        let limit: Vec2 = (content - view.size()).max(Vec2::ZERO);
+        if follow && wasEnd {
+            offset.y = limit.y;
+        }
+
+        if let Some(span) = show {
+            offset.y = reveal(offset.y, view.h, span).clamp(0.0, limit.y);
+        }
+
         let inside: Rect = Rect::fromPosSize(region.pos(), content);
         if let Some(target) = self.m_gui.m_reveal.filter(|target| inside.contains(target.pos())) {
             let top: f32 = target.y - region.y;
-            offset.y = reveal(offset.y, view.h, top..top + target.h).clamp(0.0, (content.y - view.h).max(0.0));
-            self.m_gui.m_reveal = None;
+            // clear of the bands that fade both ends
+            let band: f32 = skin.scroll.band.min(((view.h - target.h) * 0.5).max(0.0));
+            offset.y = reveal(offset.y, view.h, top - band..top + target.h + band).clamp(0.0, limit.y);
+
+            // where it comes to rest for the scroll view around this one
+            let rest: Rect = Rect::new(target.x, view.y + top - offset.y, target.w, target.h);
+            self.m_gui.m_reveal = Some(rest);
         }
         self.edges(view, shown, (content - view.size()).max(Vec2::ZERO));
 
         self.painter().popClip();
 
-        if hover.m_hovered {
+        let sideways: bool = self.events().mods().m_shift || !axes.vertical();
+        // nothing to scroll leaves the wheel to the view around it
+        let moves: bool = if sideways {
+            limit.x > 0.0
+        } else {
+            limit.y > 0.0
+        };
+        if hover.m_hovered && moves {
             let wheel: Vec2 = self.eventsMut().takeWheel();
-            let sideways: bool = self.events().mods().m_shift || !axes.vertical();
-            let delta: Vec2 = if sideways {
+            offset -= if sideways {
                 Vec2::new(wheel.y + wheel.x, 0.0)
             } else {
                 wheel
             };
-            offset -= delta;
         }
 
-        let limit: Vec2 = (content - view.size()).max(Vec2::ZERO);
         if showY {
             let track: Rect = Rect::new(rect.right() - bar, view.y, bar, view.h);
             let bar: Bar = Bar { m_id: idY, m_track: track, m_upright: true, m_light: lightY };
