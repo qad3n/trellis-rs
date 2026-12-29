@@ -25,7 +25,7 @@ impl<'f> Ui<'f> {
     // a box that ticks on click with its label to the right
     pub fn checkbox(&mut self, value: &mut bool, text: &str) -> Response<'_, 'f> {
         let id: Id = self.makeId(("checkbox", text));
-        let mut state: ItemState = self.choice(id, text);
+        let mut state: ItemState = self.choice(id, text, slotSize(self.theme()));
         if state.m_clicked {
             *value = !*value;
             state.m_changed = true;
@@ -36,7 +36,7 @@ impl<'f> Ui<'f> {
     // one of a set of choices, picking it sets the value to this option
     pub fn radio<T: PartialEq + Copy>(&mut self, value: &mut T, option: T, text: &str) -> Response<'_, 'f> {
         let id: Id = self.makeId(("radio", text));
-        let mut state: ItemState = self.choice(id, text);
+        let mut state: ItemState = self.choice(id, text, Vec2::splat(self.theme().sizes.check));
         if state.m_clicked && *value != option {
             *value = option;
             state.m_changed = true;
@@ -44,11 +44,10 @@ impl<'f> Ui<'f> {
         self.add(state, Look::Check { text: text.to_string(), on: *value == option, mark: Choice::Radio })
     }
 
-    pub(super) fn choice(&mut self, id: Id, text: &str) -> ItemState {
+    pub(super) fn choice(&mut self, id: Id, text: &str, slot: Vec2) -> ItemState {
         let skin: Style = self.theme().style;
         let theme: Theme = *self.theme();
         let line: Option<f32> = self.region().line();
-        let slot: Vec2 = slotSize(&theme);
         let left: f32 = slot.x + theme.spacing.sm;
         let room: f32 = line.unwrap_or_else(|| self.available().w) - left;
         let single: Vec2 = self.measure(TextStyle::Strong, text);
@@ -150,5 +149,8 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, on: bool, mark: Ch
 
     let lit: f32 = super::ring(ui, state);
     let accent: Color = theme.palette.get(Slot::Accent).faded(lit);
-    ui.painter().border(square.inset(-theme.sizes.bar), 0.0, theme.sizes.border, accent);
+    let ringed: Rect = square.inset(-theme.sizes.bar);
+    let round: bool = mark == Choice::Radio || slot.x > slot.y;
+    let radius: f32 = if round { ringed.h * 0.5 } else { 0.0 };
+    ui.painter().border(ringed, radius, theme.sizes.border, accent);
 }
