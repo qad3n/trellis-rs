@@ -25,6 +25,8 @@ pub(crate) struct PopupState {
     pub(crate) m_child: Option<Id>,
     m_size: Vec2,
     m_want: f32,
+    // how far rows taller than the screen moved up
+    m_scroll: f32,
 }
 
 pub(crate) fn opened(ui: &mut Ui<'_>, id: Id) -> bool { ui.state::<PopupState>(id).m_open }
@@ -67,6 +69,15 @@ pub(crate) fn place(anchor: Rect, size: Vec2, screen: Rect, side: Side, skin: &S
     Rect::fromPosSize(Vec2::new(x, y), size).keptInside(&screen)
 }
 
+// the height a popup may take, one taller than the screen stays below its anchor where most of the screen is
+fn room(anchor: Rect, height: f32, screen: Rect, side: Side, skin: &Style) -> f32 {
+    let below: f32 = screen.bottom() - anchor.bottom() - skin.popup.gap;
+    if side == Side::Below && height > screen.h && below > screen.h * 0.5 {
+        return below;
+    }
+    screen.h
+}
+
 // draws an open popup by its anchor, closing it on escape, a press outside every popup or a menu action
 pub(crate) fn show<'f>(
     ui: &mut Ui<'f>,
@@ -82,6 +93,14 @@ pub(crate) fn show<'f>(
         return false;
     }
 
+    // an anchor scrolled out of sight takes its popup along
+    let sight: Rect = ui.m_gui.m_painter.clip().unwrap_or(ui.screen()).intersection(&ui.screen());
+    let covered: bool = anchor.h > 0.0 && sight.intersection(&anchor).h <= 0.0;
+    if covered {
+        set(ui, id, false);
+        return false;
+    }
+
     let theme: Theme = *ui.theme();
     let pad: Vec2 = Vec2::new(theme.sizes.border, theme.sizes.border.max(theme.rounding.popup));
     let height: f32 = if saved.m_size.y > 0.0 {
@@ -91,7 +110,10 @@ pub(crate) fn show<'f>(
     };
     let size: Vec2 = Vec2::new(width.max(saved.m_want), height);
     let screen: Rect = ui.screen();
-    let rect: Rect = place(anchor, size, screen, side, &skin);
+    let shown: Vec2 = Vec2::new(size.x, height.min(room(anchor, height, screen, side, &skin)));
+    let rect: Rect = place(anchor, shown, screen, side, &skin);
+    let limit: f32 = (height - shown.y).max(0.0);
+    let scroll: f32 = saved.m_scroll.clamp(0.0, limit);
     let layer: Layer = ui.m_gui.m_painter.layer().max(Layer::Popups);
 
     ui.m_gui.m_popupRects.push(rect);
@@ -118,7 +140,8 @@ pub(crate) fn show<'f>(
 
                 painter.pushClip(rect);
 
-                let body: Rect = Rect::fromPosSize(rect.pos() + pad, (rect.size() - pad * 2.0).max(Vec2::ZERO));
+                let top: Vec2 = rect.pos() + pad - Vec2::new(0.0, scroll);
+                let body: Rect = Rect::fromPosSize(top, (size - pad * 2.0).max(Vec2::ZERO));
                 let rows: Stack = Stack::vertical().withGap(Space::None);
                 let (_, content): ((), Vec2) = ui.stackAt("popup", body, rows, add);
 
@@ -128,6 +151,20 @@ pub(crate) fn show<'f>(
         });
         ui.block(rect);
         ui.flushItem();
+
+        let mut next: f32 = scroll;
+        if let Some(target) = ui.m_gui.m_reveal.take().filter(|_| limit > 0.0) {
+            next = next.min(next + target.y - rect.y).max(next + target.bottom() - rect.bottom());
+        }
+
+        let over: bool = ui.events().pointer().is_some_and(|point| rect.contains(point));
+        if over && limit > 0.0 {
+            next -= ui.eventsMut().takeWheel().y;
+        }
+        ui.state::<PopupState>(id).m_scroll = next.clamp(0.0, limit);
+        if next != scroll {
+            ui.repaint();
+        }
 
         ui.m_gui.m_painter.popClip();
 
