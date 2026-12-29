@@ -3,7 +3,7 @@ use crate::error::GuiError;
 use crate::host::{Commands, WindowKey, WindowSpec};
 use saved::{FORMAT, Saved};
 pub use tree::Home;
-use tree::{Drop, Node, Side, Span, Stack};
+use tree::{Drop, Node, Side, Span, Spot, Stack};
 use trellis_core::math::Rect;
 use trellis_render::Sprite;
 
@@ -86,6 +86,21 @@ enum Action {
     Land(String, Drop),
 }
 
+// a tab in hand and the place it came from
+#[derive(Clone, Debug)]
+struct Carry {
+    m_view: String,
+    m_stack: u32,
+    m_index: usize,
+}
+
+// ratios and area last arranged by hand, so a small window never shrinks panels for good
+#[derive(Clone, Debug)]
+struct Arranged {
+    m_ratios: Vec<f32>,
+    m_area: Rect,
+}
+
 // the tabs, splits and system windows one editor window arranges its views in
 pub struct Dock {
     m_id: Id,
@@ -93,11 +108,14 @@ pub struct Dock {
     m_root: Node,
     m_windows: Vec<(WindowKey, String)>,
     m_pending: Vec<String>,
-    m_last: Vec<(String, u32)>,
+    m_last: Vec<Spot>,
     m_next: u32,
     m_area: Rect,
     m_sized: bool,
-    m_drag: Option<String>,
+    m_arranged: Option<Arranged>,
+    // window the dock itself draws in
+    m_window: Option<WindowKey>,
+    m_drag: Option<Carry>,
     m_focus: Option<u32>,
     m_stacks: Vec<(u32, Rect)>,
     m_spans: Vec<Span>,
@@ -116,6 +134,8 @@ impl Dock {
             m_next: 1,
             m_area: Rect::new(0.0, 0.0, defaults::AREA_WIDTH, defaults::AREA_HEIGHT),
             m_sized: false,
+            m_arranged: None,
+            m_window: None,
             m_drag: None,
             m_focus: None,
             m_stacks: Vec::new(),
@@ -139,7 +159,7 @@ impl Dock {
         for id in &gone {
             self.detach(id, commands);
 
-            self.m_last.retain(|(name, _)| name != id);
+            self.m_last.retain(|spot| spot.m_view != *id);
         }
 
         self.m_views = views;
@@ -209,25 +229,33 @@ impl Dock {
         }
     }
 
-    // a popped out window was closed by the system, its view docks back, false when the window was not one
-    pub fn closed(&mut self, window: WindowKey) -> bool {
+    // tells the dock a system window is gone, a popped out view docks back and the dock's own window takes the
+    // popped out ones along, false when the window was not a popped out one
+    pub fn closed(&mut self, window: WindowKey, commands: &mut Commands) -> bool {
+        if self.m_window == Some(window) {
+            self.windows().into_iter().for_each(|key| commands.close(key));
+        }
+
         let Some(index) = self.m_windows.iter().position(|(key, _)| *key == window) else {
             return false;
         };
 
         let (_, view): (WindowKey, String) = self.m_windows.remove(index);
         self.place(&view);
+
+        commands.redrawAll();
         true
     }
 
     pub fn save(&self) -> Result<String, GuiError> {
+        let (root, area): (Node, Rect) = self.arranged();
         let mut windows: Vec<String> = self.m_windows.iter().map(|(_, view)| view.clone()).collect();
         windows.extend(self.m_pending.iter().cloned());
         let hidden: Vec<String> =
             self.m_views.iter().filter(|view| !self.shown(&view.m_id)).map(|view| view.m_id.clone()).collect();
-        let area: Option<[f32; 4]> = saved::rect([self.m_area.x, self.m_area.y, self.m_area.w, self.m_area.h])
-            .map(|area| [area.x, area.y, area.w, area.h]);
-        Saved { format: FORMAT, area, windows, hidden, root: self.m_root.clone() }.toToml()
+        let area: Option<[f32; 4]> =
+            saved::rect([area.x, area.y, area.w, area.h]).map(|area| [area.x, area.y, area.w, area.h]);
+        Saved { format: FORMAT, area, windows, hidden, root }.toToml()
     }
 
     // takes a saved layout, unknown views drop with a log line and new views go home, a bad layout leaves the dock as it was
@@ -238,11 +266,12 @@ impl Dock {
 
         self.m_root = saved.root;
         // the first frame anchors side panels from this area to the real one
-        self.m_area = saved.area.and_then(saved::rect).unwrap_or_default();
+        self.m_area = saved.area.and_then(saved::rect).unwrap_or(self.m_area);
         self.m_pending = saved.windows;
 
         self.m_last.clear();
 
+        self.m_arranged = None;
         self.m_drag = None;
         self.m_focus = None;
         self.m_sized = true;
@@ -285,6 +314,7 @@ impl Dock {
 
         self.m_last.clear();
 
+        self.m_arranged = None;
         self.m_drag = None;
 
         let mut centre: Stack = Stack::new(self.nextId(), Some(Home::Centre));
@@ -293,10 +323,9 @@ impl Dock {
         self.m_root = Node::Stack(centre);
 
         let area: Rect = self.m_area;
-        let left: f32 = self.homeSize(Home::Left).unwrap_or(0.0);
         let shapes: [(Home, Side, f32); 3] = [
             (Home::Bottom, Side::Bottom, area.h),
-            (Home::Right, Side::Right, area.w - left),
+            (Home::Right, Side::Right, area.w),
             (Home::Left, Side::Left, area.w),
         ];
         for (home, side, extent) in shapes {
@@ -307,7 +336,7 @@ impl Dock {
             let mut stack: Stack = Stack::new(self.nextId(), Some(home));
             stack.tabs = self.members(home);
 
-            self.m_root.wrap(side, stack, size / extent.max(1.0));
+            self.m_root.wrap(side, stack, size / extent.max(1.0), area);
         }
     }
 
@@ -340,16 +369,30 @@ impl Dock {
             return;
         };
 
-        let last: Option<u32> = self.m_last.iter().find(|(name, _)| name == view).map(|(_, id)| *id);
+        self.m_arranged = None;
 
-        self.m_last.retain(|(name, _)| name != view);
+        let left: Option<usize> = self.m_last.iter().position(|spot| spot.m_view == view);
+        let last: Option<Spot> = left.map(|index| self.m_last.remove(index));
 
         // a page never lands back in a side panel's home stack, so the centre is where pages open
         let kept = |stack: &Stack| home != Home::Centre || stack.home.is_none_or(|own| own == Home::Centre);
-        let target: Option<u32> = last.filter(|id| self.stack(*id).is_some_and(kept)).or_else(|| match home {
+        if let Some(spot) = &last {
+            if self.stack(spot.m_stack).is_some_and(kept)
+                && let Some(stack) = self.stackMut(spot.m_stack)
+            {
+                stack.insert(view, spot.m_index);
+                return;
+            }
+
+            if self.nest(view, home, spot) {
+                return;
+            }
+        }
+
+        let target: Option<u32> = match home {
             Home::Centre => self.m_root.central(),
             _ => self.m_root.find(&|stack| stack.home == Some(home)).map(|stack| stack.id),
-        });
+        };
         if let Some(stack) = target.and_then(|id| self.stackMut(id)) {
             stack.add(view);
             return;
@@ -364,17 +407,59 @@ impl Dock {
         stack.add(view);
 
         let share: f32 = self.share(view, side);
-        self.m_root.wrap(side, stack, share);
+        self.m_root.wrap(side, stack, share, self.m_area);
+    }
+
+    // brings back a stack that left with its last view, false when its neighbours are gone too
+    fn nest(&mut self, view: &str, home: Home, spot: &Spot) -> bool {
+        let Some(nook) = &spot.m_nook else {
+            return false;
+        };
+
+        let foreign: bool = home == Home::Centre && nook.m_home.is_some_and(|own| own != Home::Centre);
+        if foreign || self.stack(spot.m_stack).is_some() {
+            return false;
+        }
+
+        let mut stack: Stack = Stack::new(spot.m_stack, nook.m_home);
+        stack.add(view);
+        self.m_root.nest(nook, stack, self.m_area).is_ok()
+    }
+
+    // the tree as last arranged by hand and the area it had
+    fn arranged(&self) -> (Node, Rect) {
+        let mut root: Node = self.m_root.clone();
+        let Some(arranged) = &self.m_arranged else {
+            return (root, self.m_area);
+        };
+
+        for (index, ratio) in arranged.m_ratios.iter().enumerate() {
+            root.setRatio(index, *ratio);
+        }
+        (root, arranged.m_area)
+    }
+
+    // fits the panels to a new area, always from the last arrangement
+    fn fit(&mut self, area: Rect) {
+        let (mut root, from): (Node, Rect) = self.arranged();
+        if self.m_arranged.is_none() {
+            self.m_arranged = Some(Arranged { m_ratios: root.ratios(), m_area: from });
+        }
+
+        root.anchor(from, area);
+
+        self.m_root = root;
     }
 
     // takes a view out of wherever it is and remembers its stack for a later open
     fn detach(&mut self, view: &str, commands: &mut Commands) {
-        if let Some(id) = self.m_root.holder(view) {
-            self.m_last.retain(|(name, _)| name != view);
-            self.m_last.push((view.to_string(), id));
+        if let Some(spot) = self.m_root.spot(view, self.m_area) {
+            self.m_last.retain(|spot| spot.m_view != view);
+            self.m_last.push(spot);
         }
 
-        if self.m_root.remove(view) {
+        if self.m_root.remove(view, self.m_area) {
+            self.m_arranged = None;
             return;
         }
 
@@ -447,7 +532,7 @@ impl Dock {
                 stack.add(view);
 
                 let share: f32 = self.edgeShare(view, side);
-                self.m_root.wrap(side, stack, share);
+                self.m_root.wrap(side, stack, share, self.m_area);
             }
 
             Drop::Outside => {}

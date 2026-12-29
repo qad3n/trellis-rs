@@ -216,6 +216,8 @@ pub struct Input {
     m_text: String,
     m_preedit: Option<String>,
     m_focused: bool,
+    // keys or text came in, also ones a widget took
+    m_typed: bool,
 }
 
 impl Input {
@@ -271,6 +273,7 @@ impl Input {
         self.m_text.push_str(&raw.m_commit);
 
         self.m_preedit = raw.m_preedit.clone();
+        self.m_typed = !raw.m_keys.is_empty() || !self.m_text.is_empty();
     }
 
     pub fn pointer(&self) -> Option<Vec2> { self.m_pointer }
@@ -281,6 +284,12 @@ impl Input {
 
     // the wheel movement, cleared so an outer scroll area does not move as well
     pub fn takeWheel(&mut self) -> Vec2 { std::mem::take(&mut self.m_wheel) }
+
+    // true when anything but the pointer's place came in this frame
+    pub(crate) fn busy(&self) -> bool {
+        let used = |button: &Button| button.m_down || button.m_pressed || button.m_released;
+        self.m_buttons.iter().any(used) || self.m_typed || self.m_wheel != Vec2::ZERO
+    }
 
     pub fn mods(&self) -> Modifiers { self.m_mods }
 

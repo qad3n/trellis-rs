@@ -1,5 +1,5 @@
 use super::tree::{self, Cut, Span};
-use super::{Action, Dock, View, geometry};
+use super::{Action, Carry, Dock, View, geometry};
 use crate::context::{Id, Ui};
 use crate::headless::Role;
 use crate::host::{Commands, Cursor, Modifiers, PointerButton, WindowKey};
@@ -19,6 +19,7 @@ mod text {
     pub const CLOSE: &str = "Close";
     pub const RESET: &str = "Reset layout";
     pub const SPLIT: &str = "Drag to resize the panels on both sides";
+    pub const WINDOW_KEYS: &str = "Ctrl+W or a middle click closes this view";
     pub const KEYS: &str = "Ctrl+Tab shows the next tab, Ctrl+W or a middle click closes this one, drag to move it";
 }
 
@@ -124,7 +125,15 @@ fn strip(ui: &mut Ui<'_>, source: &Source<'_>, tabs: Tabs<'_>, rect: Rect, actio
 
         ui.paintTab(&state, &tab, selected, Some(&close));
 
-        let tip: Cow<'_, str> = keyedTip(&state, &view.m_tip, text::KEYS);
+        let tip: Cow<'_, str> = keyedTip(
+            &state,
+            &view.m_tip,
+            if popped {
+                text::WINDOW_KEYS
+            } else {
+                text::KEYS
+            },
+        );
         ui.add(state, Look::None)
             .note(Role::Tab, &view.m_title, selected)
             .tip(&tip)
@@ -175,9 +184,13 @@ impl Dock {
         if let Some(index) = self.m_windows.iter().position(|(key, _)| *key == window) {
             self.showPopped(ui, index, &mut body);
 
+            self.shareInput(ui);
+
             self.apply(ui);
             return None;
         }
+
+        self.m_window = Some(window);
 
         ui.abut();
 
@@ -186,7 +199,7 @@ impl Dock {
         let resized: bool = self.m_area != area;
         let real: bool = area.w > 0.0 && area.h > 0.0;
         if self.m_sized && resized && real {
-            self.m_root.anchor(self.m_area, area);
+            self.fit(area);
         }
 
         self.m_area = area;
@@ -222,8 +235,17 @@ impl Dock {
 
         self.drawDrag(ui);
 
+        self.shareInput(ui);
+
         self.apply(ui);
         empty
+    }
+
+    // views may show values another window changes
+    fn shareInput(&self, ui: &mut Ui<'_>) {
+        if !self.m_windows.is_empty() && ui.events().busy() {
+            ui.commands().redrawAll();
+        }
     }
 
     // the view menu half: every view with a check that shows or hides it, then a reset
@@ -263,8 +285,11 @@ impl Dock {
         ui.painter().rect(rect, theme.palette.get(Slot::Panel));
 
         let stack: &tree::Stack = self.m_root.stack(id)?;
-        let source: Source<'_> =
-            Source { m_dock: self.m_id, m_views: &self.m_views, m_carried: self.m_drag.as_deref() };
+        let source: Source<'_> = Source {
+            m_dock: self.m_id,
+            m_views: &self.m_views,
+            m_carried: self.m_drag.as_ref().map(|carry| carry.m_view.as_str()),
+        };
         let strip: Strip = strip(ui, &source, stack.tabs(id, false), band, &mut self.m_actions);
         let empty: Option<Rect> = match stack.current() {
             Some(view) => {
@@ -275,7 +300,9 @@ impl Dock {
             None => stack.central.then_some(inner),
         };
 
-        let dragged: Option<String> = strip.m_drag.and_then(|index| stack.tabs.get(index).cloned());
+        let dragged: Option<Carry> = strip.m_drag.and_then(|index| {
+            stack.tabs.get(index).map(|view| Carry { m_view: view.clone(), m_stack: id, m_index: index })
+        });
         self.take(ui, id, &strip, dragged);
         empty
     }
@@ -290,6 +317,10 @@ impl Dock {
         ui.painter().rect(screen, theme.palette.get(Slot::Panel));
 
         let view: &String = &self.m_windows[index].1;
+        if ui.eventsMut().take(Shortcut::new(Key::Char('w'), Modifiers::CTRL)) {
+            self.m_actions.push(Action::Close(view.clone()));
+        }
+
         let source: Source<'_> = Source { m_dock: self.m_id, m_views: &self.m_views, m_carried: None };
         strip(
             ui,
@@ -302,7 +333,7 @@ impl Dock {
     }
 
     // applies a tab click or a drag start from a strip
-    fn take(&mut self, ui: &mut Ui<'_>, id: u32, strip: &Strip, dragged: Option<String>) {
+    fn take(&mut self, ui: &mut Ui<'_>, id: u32, strip: &Strip, dragged: Option<Carry>) {
         if let Some(index) = strip.m_select {
             if let Some(stack) = self.stackMut(id) {
                 stack.active = index;
@@ -316,7 +347,7 @@ impl Dock {
             self.m_drag = dragged;
         }
 
-        let carried: Option<String> = strip.m_slot.and(self.m_drag.clone());
+        let carried: Option<String> = strip.m_slot.and(self.m_drag.as_ref()).map(|carry| carry.m_view.clone());
         let Some((view, slot)) = carried.zip(strip.m_slot) else {
             return;
         };
@@ -366,8 +397,10 @@ impl Dock {
             };
 
             let extent: f32 = span.m_cut.extent(span.m_area.size());
-            let ratio: f32 = geometry::held(geometry::ratioAt(&span, pointer), extent, theme.sizes.pane);
+            let ratio: f32 = geometry::held(geometry::ratioAt(&span, pointer), extent, span.m_least);
             self.m_root.setRatio(span.m_index, ratio);
+
+            self.m_arranged = None;
 
             ui.repaint();
         }

@@ -8,7 +8,7 @@ mod limits {
     pub const MAX_RATIO: f32 = 0.95;
     // share of a stack's short distance to an edge that splits instead of joining
     pub const SPLIT_ZONE: f32 = 0.25;
-    // a split too small for both least sizes shares its room evenly
+    // share of each side when a ratio is broken
     pub const EVEN: f32 = 0.5;
 }
 
@@ -21,14 +21,17 @@ pub fn fitRatio(ratio: f32) -> f32 {
     }
 }
 
-// keeps both sides of a split at least the given size when the room allows it
-pub fn held(ratio: f32, extent: f32, least: f32) -> f32 {
-    if extent <= least * 2.0 {
-        return limits::EVEN;
+// keeps both sides of a split at their least size when the room allows it
+pub fn held(ratio: f32, extent: f32, [before, after]: [f32; 2]) -> f32 {
+    let needed: f32 = before + after;
+    if needed <= 0.0 {
+        return ratio;
     }
 
-    let edge: f32 = least / extent;
-    ratio.clamp(edge, 1.0 - edge)
+    if extent <= needed {
+        return before / needed;
+    }
+    ratio.clamp(before / extent, 1.0 - after / extent)
 }
 
 // the grab strip of a split handle centred on its cut
@@ -164,7 +167,13 @@ mod tests {
 
     #[test]
     fn handlesTurnPointersIntoRatios() {
-        let span: Span = Span { m_index: 0, m_cut: Cut::Rows, m_area: Rect::new(0.0, 100.0, 50.0, 200.0), m_at: 0.0 };
+        let span: Span = Span {
+            m_index: 0,
+            m_cut: Cut::Rows,
+            m_area: Rect::new(0.0, 100.0, 50.0, 200.0),
+            m_at: 0.0,
+            m_least: [0.0; 2],
+        };
         assert_eq!(ratioAt(&span, Vec2::new(0.0, 150.0)), 0.25);
         assert_eq!(sideRect(Rect::new(0.0, 0.0, 100.0, 50.0), Side::Right, 0.5), Rect::new(50.0, 0.0, 50.0, 50.0));
     }

@@ -1066,8 +1066,8 @@ impl App for Gallery {
         gui.frame(window, frame, |ui| demo.draw(ui, dock));
     }
 
-    fn closed(&mut self, window: WindowKey, _commands: &mut Commands) {
-        self.m_dock.closed(window);
+    fn closed(&mut self, window: WindowKey, commands: &mut Commands) {
+        self.m_dock.closed(window, commands);
 
         self.m_guis.retain(|(key, _)| *key != window);
     }

@@ -16,8 +16,7 @@ mod look {
 impl Dock {
     // while a tab is dragged the landing spot lights up, letting go lands it there and escape cancels
     pub(crate) fn drawDrag(&mut self, ui: &mut Ui<'_>) {
-        let drag: Option<String> = self.m_drag.take();
-        let Some(view) = drag.as_deref() else {
+        let Some(carry) = self.m_drag.take() else {
             return;
         };
 
@@ -25,10 +24,16 @@ impl Dock {
         let cancelled: bool = ui.eventsMut().take(Shortcut::plain(Key::Escape));
         let lost: bool = !primary.m_down && !primary.m_released;
         let Some(pointer) = ui.events().pointer().filter(|_| !cancelled && !lost) else {
+            // a tab moved along its strip goes back
+            if let Some(stack) = self.stackMut(carry.m_stack) {
+                stack.shift(&carry.m_view, carry.m_index);
+            }
+
             ui.repaint();
             return;
         };
 
+        let view: &str = &carry.m_view;
         let theme: Theme = *ui.theme();
         let drop: Drop = self.target(view, pointer, &theme);
         let landing: Option<Rect> = self.landing(drop, view);
@@ -39,7 +44,7 @@ impl Dock {
             return;
         }
 
-        self.m_drag = drag;
+        self.m_drag = Some(carry);
 
         ui.repaint();
     }
@@ -62,6 +67,8 @@ impl Dock {
     fn landing(&self, drop: Drop, view: &str) -> Option<Rect> {
         let stackRect = |id: u32| self.m_stacks.iter().find(|(known, _)| *known == id).map(|(_, rect)| *rect);
         match drop {
+            // already there
+            Drop::Join(id) if self.holder(view) == Some(id) => None,
             Drop::Join(id) => stackRect(id),
             Drop::Split(id, side) => stackRect(id).map(|rect| geometry::sideRect(rect, side, look::HALF)),
             Drop::Edge(side) => Some(geometry::sideRect(self.m_area, side, self.edgeShare(view, side))),
@@ -94,9 +101,11 @@ impl Dock {
             painter.popUnsnapped();
         });
 
+        let screen: Rect = ui.screen();
         let painter: &mut Painter = ui.painter();
         let pad: f32 = theme.spacing.sm;
-        let rect: Rect = Rect::fromPosSize(pointer + Vec2::splat(pad), size + Vec2::splat(pad * 2.0));
+        let rect: Rect =
+            Rect::fromPosSize(pointer + Vec2::splat(pad), size + Vec2::splat(pad * 2.0)).keptInside(&screen);
         painter.rect(rect, theme.palette.get(Slot::TitleBar));
         painter.border(rect, 0.0, theme.sizes.border, accent);
         painter.text(rect.pos() + Vec2::splat(pad), Face::Sans, theme.fonts.body, title, theme.palette.get(Slot::Text));
