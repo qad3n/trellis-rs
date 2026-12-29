@@ -1,6 +1,7 @@
 use super::Look;
 use super::button::buttonWidth;
 use super::list::{Decor, FileTag, List};
+use super::modal::CANCEL;
 use super::paths::{checkName, crumbs, matches, withExtension};
 use crate::context::{Id, Ui};
 use crate::layout::{Size, Stack};
@@ -390,7 +391,7 @@ impl<'f> Ui<'f> {
                     keep = picker.m_error.is_some();
                 }
 
-                if ui.button("Cancel").tip("Do not make a folder").clicked() {
+                if ui.button(CANCEL).tip("Do not make a folder").clicked() {
                     keep = false;
 
                     picker.m_listed = None;
@@ -482,19 +483,14 @@ impl<'f> Ui<'f> {
         }
 
         let mode: &Words = words(picker.m_mode);
-        self.row(|ui| {
-            if !picker.m_filter.is_empty() {
-                let shown: &str = if folders { "Folders and" } else { "Showing" };
-                ui.muted(&format!("{shown} {}", picker.m_filter.join(", ")));
-            }
+        if !picker.m_filter.is_empty() {
+            let shown: &str = if folders { "Folders and" } else { "Showing" };
+            self.muted(&format!("{shown} {}", picker.m_filter.join(", ")));
+        }
 
-            ui.spacer();
-            if ui.button("Cancel").tip("Close without picking anything").clicked() {
-                picker.m_cancelled = true;
-            }
-
-            confirmed |= ui.button(mode.m_verb).primary().tip(mode.m_tip).clicked();
-        });
+        let [first, second]: [Rect; 2] = self.answers(&[mode.m_verb, CANCEL]);
+        confirmed |= self.answer(mode.m_verb, first).primary().tip(mode.m_tip).clicked();
+        picker.m_cancelled |= self.answer(CANCEL, second).tip("Close without picking anything").clicked();
 
         if !confirmed {
             return false;

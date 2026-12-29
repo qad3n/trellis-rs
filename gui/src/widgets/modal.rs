@@ -10,7 +10,7 @@ use crate::theme::{Slot, Space, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect, spring};
 
-const CANCEL: &str = "Cancel";
+pub(super) const CANCEL: &str = "Cancel";
 const CANCEL_TIP: &str = "Close without changes, same as Escape";
 const CLOSE: &str = "Close";
 const CLOSE_TIP: &str = "Close, same as Enter or Escape";
@@ -148,7 +148,7 @@ impl<'f> Ui<'f> {
     }
 
     // a centred line of equal buttons
-    fn answers(&mut self, texts: &[&str]) -> [Rect; 2] {
+    pub(super) fn answers(&mut self, texts: &[&str]) -> [Rect; 2] {
         let skin: Style = self.theme().style;
         let pad: f32 = self.theme().spacing.sm;
         let widest: f32 = texts.iter().map(|text| self.measure(TextStyle::Body, text).x).fold(0.0, f32::max);
@@ -161,7 +161,7 @@ impl<'f> Ui<'f> {
         [0.0, width + skin.modal.button_gap].map(|offset| Rect::new(left + offset, line.y, width, line.h))
     }
 
-    fn answer(&mut self, text: &str, rect: Rect) -> Response<'_, 'f> {
+    pub(super) fn answer(&mut self, text: &str, rect: Rect) -> Response<'_, 'f> {
         let id: Id = self.makeId(("button", text));
         let state: ItemState = self.interact(id, rect, Sense::click().focusable());
         self.add(state, Look::Button { text: text.to_string(), icon: None })
