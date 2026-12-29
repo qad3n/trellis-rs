@@ -20,6 +20,7 @@ pub use entry::Rolled;
 pub(crate) use field::Field;
 pub use files::{FilePicker, PickMode};
 pub use image::Fit;
+pub(crate) use image::fitRect;
 pub(crate) use inline::Flag;
 pub(crate) use keybind::Pick;
 pub(crate) use label::Text;

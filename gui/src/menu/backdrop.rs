@@ -2,8 +2,9 @@ use crate::context::Ui;
 use crate::paint::Painter;
 use crate::pictures::Source;
 use crate::theme::Slot;
-use crate::widgets::Fit;
+use crate::widgets::{Fit, fitRect};
 use trellis_core::math::{Color, Rect};
+use trellis_render::Sprite;
 
 mod layout {
     pub const DIM: f32 = 0.35;
@@ -16,11 +17,12 @@ pub struct Backdrop {
     m_source: Source,
     m_fit: Fit,
     m_dim: f32,
+    m_tint: Color,
 }
 
 impl Backdrop {
     pub fn new(source: impl Into<Source>) -> Self {
-        Self { m_source: source.into(), m_fit: Fit::Cover, m_dim: layout::DIM }
+        Self { m_source: source.into(), m_fit: Fit::Cover, m_dim: layout::DIM, m_tint: Color::WHITE }
     }
 
     pub fn withFit(mut self, fit: Fit) -> Self {
@@ -34,14 +36,20 @@ impl Backdrop {
         self
     }
 
+    // colour the picture is multiplied with
+    pub fn withTint(mut self, tint: Color) -> Self {
+        self.m_tint = tint;
+        self
+    }
+
     pub(crate) fn draw(&self, ui: &mut Ui<'_>, rect: Rect) {
+        let sprite: Option<Sprite> = ui.sprite(self.m_source.clone());
+
         ui.painter().pushClip(rect);
 
-        ui.sealed(true, |ui| {
-            ui.inside("backdrop", rect, |ui| {
-                ui.image(self.m_source.clone(), rect.size(), self.m_fit);
-            })
-        });
+        if let Some(sprite) = &sprite {
+            ui.painter().sprite(sprite, fitRect(sprite.m_size, rect, self.m_fit), self.m_tint);
+        }
 
         let veil: Color = ui.color(Slot::Veil);
         let painter: &mut Painter = ui.painter();

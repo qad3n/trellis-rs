@@ -142,6 +142,10 @@ impl Menu {
 
     pub fn setMeta(&mut self, meta: &str) { self.m_meta = meta.to_string(); }
 
+    pub fn setMotion(&mut self, opening: MenuMotion, closing: MenuMotion) {
+        (self.m_opening, self.m_closing) = (opening, closing);
+    }
+
     pub fn setBackdrop(&mut self, backdrop: Option<Backdrop>) { self.m_backdrop = backdrop; }
 
     pub fn opened(&self) -> bool { self.m_open }
