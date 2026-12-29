@@ -73,7 +73,6 @@ radius = 0.0
 
 [style.crown]
 colors = ["accent"]
-inset = 1.0
 height = 3.0
 foot = 1.0
 foot_color = "#000000"
@@ -168,11 +167,15 @@ above = 15.0
 header = "rule"
 
 [style.shell]
+margin = 0.0
 panel = "#00000000"
 panel_edge = "#00000000"
 
 [style.slider]
 thumb = "square"
+
+[style.stripe]
+inset = 0.0
 
 [style.table]
 head = "#353534"

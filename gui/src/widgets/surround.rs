@@ -78,9 +78,9 @@ impl Ui<'_> {
         let theme: Theme = *self.theme();
         let painter: &mut Painter = self.painter();
         if theme.style.frame.rings.is_empty() {
-            crown(painter, &theme, rect);
-
             painter.border(rect, radius, theme.sizes.border, theme.palette.get(Slot::Border));
+
+            crown(painter, &theme, rect);
             return;
         }
 

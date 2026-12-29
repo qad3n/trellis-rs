@@ -84,6 +84,9 @@ impl Ui<'_> {
 
         self.backing(screen, 0.0);
 
+        // bars cover window outline
+        self.surround(screen, 0.0);
+
         let painter: &mut Painter = self.painter();
         super::titleBand(painter, &theme, band, 0.0, theme.glow());
 
@@ -127,8 +130,6 @@ impl Ui<'_> {
         let muted: Color = theme.palette.get(Slot::MutedText);
         self.caption(line, shell.m_footer[0], TextStyle::Small, Align::Start, muted);
         self.caption(line, shell.m_footer[1], TextStyle::Small, Align::End, muted);
-
-        self.surround(screen, 0.0);
 
         if !shell.m_action.is_empty() {
             action.m_action = self.shellFooterButton(shell, line);
