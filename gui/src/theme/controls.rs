@@ -156,6 +156,21 @@ mod tests {
         assert_eq!(theme.chrome(Control::Field), flat.chrome(Control::Field));
     }
 
+    // text fields stay flat and tabs and items have no fill
+    #[test]
+    fn skootSkinsEveryControl() {
+        let theme: Theme = Preset::Skoot.theme().unwrap();
+        for row in &CONTROLS {
+            assert_ne!(*theme.controls.get(row.m_control), Skin::default(), "{} has no skin in skoot", row.m_key);
+        }
+
+        let flat: [Control; 4] = [Control::Tab, Control::ActiveTab, Control::Item, Control::Field];
+        for row in CONTROLS.iter().filter(|row| !flat.contains(&row.m_control)) {
+            let normal: Paint = theme.chrome(row.m_control).m_normal;
+            assert_ne!(normal.m_fill, normal.m_foot, "{} is flat in skoot", row.m_key);
+        }
+    }
+
     #[test]
     fn skinsRoundTripAndStrangersAreRefused() {
         let theme: Theme = Theme::parse(FILE).unwrap();

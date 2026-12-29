@@ -228,12 +228,36 @@ fn aShutMenuDrawsNothing() {
 }
 
 #[test]
+fn aJoinedStripSwitchesOnClosedTabsAndMovesOnTheOpenOne() {
+    let run = |steps: &[&str]| styled(Preset::Skoot.theme().unwrap(), false, steps);
+    let (seen, capture): (Seen, Capture) = run(&["click:Subs"]);
+    let before: Rect = seen.m_menu.rect();
+    let drag = |label: &str| {
+        let from: Vec2 = rect(&capture, label).center();
+        let step: String = format!("drag:{},{}>{},{}", from.x, before.y + 15.0, from.x + 60.0, before.y + 55.0);
+        run(&["click:Subs", &step]).0
+    };
+
+    let moved: Seen = drag("First");
+    assert_eq!(moved.m_menu.rect(), before.translated(Vec2::new(60.0, 40.0)));
+    assert_eq!(moved.m_menu.sub(1), 0);
+
+    let kept: Seen = drag("Second");
+    assert_eq!(kept.m_menu.rect(), before);
+    assert_eq!(kept.m_menu.sub(1), 1);
+}
+
+#[test]
 fn everyStyleKeepsTheMenuWorking() {
     for preset in Preset::all() {
         let run = |steps: &[&str]| styled(preset.theme().unwrap(), false, steps);
         let key: &str = preset.key();
 
-        let (seen, capture): (Seen, Capture) = run(&["click:Subs", "click:SECOND"]);
+        // joined strip keeps case of names
+        let (_, capture): (Seen, Capture) = run(&["click:Subs"]);
+        let second: &Widget =
+            capture.m_tree.m_widgets.iter().find(|item| item.m_label.eq_ignore_ascii_case("second")).unwrap();
+        let (seen, capture): (Seen, Capture) = run(&["click:Subs", &format!("click:{}", second.m_label)]);
         assert_eq!((seen.m_menu.tab(), seen.m_menu.sub(1)), (1, 1), "{key}");
 
         assert!(capture.m_tree.find("Other 0", 0).is_some(), "{key}");

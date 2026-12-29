@@ -172,7 +172,7 @@ fn tabScrollsToTheWidgetItReaches() {
 #[test]
 fn aDoubleClickTakesTheWholeText() {
     let mut name: String = "hello world".to_string();
-    drive(&["at:60,20", "at:60,20", "wait:3", "type:x"], |ui| {
+    drive(&["at:60,10", "at:60,10", "wait:3", "type:x"], |ui| {
         ui.input(&mut name, "");
     });
     assert_eq!(name, "x");

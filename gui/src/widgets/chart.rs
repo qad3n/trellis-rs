@@ -3,7 +3,7 @@ use crate::headless::Role;
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::{Face, TextStyle};
-use crate::theme::{Slot, Theme};
+use crate::theme::{Control, Paint, Slot, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 
@@ -115,8 +115,10 @@ impl<'f> Ui<'f> {
             let top: f32 = level(*value, (low, high), area);
             let bar: Rect = Rect::new(left, top.min(zero), slot * theme.style.chart.bar, (top - zero).abs());
             let lit: f32 = self.light(id.with(i), over == Some(i));
-            let ink: Color = self.color(Slot::Accent).lerp(self.color(Slot::AccentHover), lit);
-            self.painter().rect(bar, ink);
+            let fill: Paint = theme.chrome(Control::TrackFill).m_normal;
+            let bright: Color = self.color(Slot::AccentHover);
+            let inks: [Color; 2] = [fill.m_fill, fill.m_foot].map(|ink| ink.lerp(bright, lit));
+            self.painter().blended(bar, 0.0, 0.0, inks, Color::CLEAR);
 
             let shown: String = self.fit(Face::Sans, theme.fonts.small, name, slot);
             let width: f32 = self.measure(TextStyle::Small, &shown).x;
@@ -195,6 +197,10 @@ impl<'f> Ui<'f> {
 fn backdrop(painter: &mut Painter, theme: &Theme, rect: Rect) {
     painter.roundRect(rect, theme.rounding.widget, theme.blockFill());
     painter.border(rect, theme.rounding.widget, theme.sizes.border, theme.blockEdge());
+
+    if let Some(line) = theme.style.card.line {
+        super::innerLine(painter, theme, rect, theme.rounding.widget, line.color(&theme.palette));
+    }
 }
 
 fn reading(name: &str, value: &str) -> String {
