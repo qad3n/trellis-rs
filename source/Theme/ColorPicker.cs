@@ -29,7 +29,7 @@ namespace Trellis
 			internal const float kSpeedGap = 6f;
 			internal const float kSpeedLabel = 56f;
 			internal const float kSpeedValue = 48f;
-			internal const float kSwatchSize = 22f;
+			internal const float kSwatchSize = MenuHost.kSwatchW;
 			internal const float kSwatchY = 1f;
 			internal const float kLabelW = 110f;
 			internal const float kRowH = 30f;
@@ -264,7 +264,7 @@ namespace Trellis
 
 			float offsetY = MenuHost.m_blockOffset.y;
 
-			float swatchX = w - MenuHost.kSwatchW;
+			float swatchX = w - Layout.kSwatchSize;
 
 			float labelW = FastMath.max(Layout.kLabelW, swatchX - Layout.kSwatchGap);
 			float swatchY = y + Layout.kSwatchY;
@@ -278,6 +278,7 @@ namespace Trellis
 				ColorPicker.openPopup(id, RectMath.create(swatchX, swatchY, Layout.kSwatchSize, Layout.kSwatchSize));
 
 			y += Layout.kRowH;
+
 			Widgets.endRow(ref y, ref row);
 		}
 
@@ -323,6 +324,7 @@ namespace Trellis
 
 			Rect popupRect = ColorPicker.popupRect(viewRect, scrollOffset, ColorPicker.popupHeight(ColorPicker.m_activeId));
 			ColorPicker.m_lastRect = popupRect;
+
 			ColorPicker.readInput(state, popupRect, new Rects(popupRect), ColorPicker.checkRect(popupRect), ColorPicker.trackRect(popupRect));
 		}
 
@@ -368,6 +370,7 @@ namespace Trellis
 				ColorPicker.svCursor(rects.m_sv, state, guiAlpha);
 
 				Gui.color = ColorMath.withAlpha(ColorMath.kWhite, guiAlpha);
+
 				Gui.drawSnapped(rects.m_hue, ColorPicker.m_hueTexture);
 
 				ColorPicker.drawBorder(rects.m_hue, ColorMath.withAlpha(Theme.Surfaces.m_overlay0, guiAlpha));
@@ -394,6 +397,7 @@ namespace Trellis
 				MenuAnimation.snapClose(ColorPicker.m_activeAnim);
 
 			ColorPicker.releaseInput();
+
 			ColorPicker.m_activeId = null;
 			ColorPicker.m_activeAnim = null;
 			ColorPicker.m_fadingId = null;
@@ -485,6 +489,7 @@ namespace Trellis
 
 			State created = new State(id);
 			ColorMath.toHsv(color, out created.m_hue, out created.m_sat, out created.m_value);
+
 			created.m_alpha = color.a;
 			created.m_lastColor = color;
 			ColorPicker.kStates[id] = created;
@@ -497,6 +502,7 @@ namespace Trellis
 				return;
 
 			ColorMath.toHsv(color, out state.m_hue, out state.m_sat, out state.m_value);
+
 			state.m_alpha = color.a;
 			state.m_lastColor = color;
 		}
@@ -510,6 +516,7 @@ namespace Trellis
 			ColorPicker.m_blockOffset = MenuHost.m_blockOffset;
 			ColorPicker.m_popupEntered = false;
 			ColorPicker.m_justOpened = true;
+
 			ColorPicker.resetDrags();
 
 			MenuAnimation.noteOpened(ColorPicker.m_activeAnim);
@@ -524,6 +531,7 @@ namespace Trellis
 				ColorPicker.m_fadingId = ColorPicker.m_activeId;
 
 			ColorPicker.releaseInput();
+
 			ColorPicker.m_activeId = null;
 		}
 
@@ -539,6 +547,7 @@ namespace Trellis
 
 			ColorPicker.m_popupEntered = false;
 			ColorPicker.m_justOpened = false;
+
 			ColorPicker.resetDrags();
 		}
 
@@ -653,16 +662,19 @@ namespace Trellis
 					if (RectMath.contains(rects.m_sv, mouse))
 					{
 						ColorPicker.m_dragSv = true;
+
 						ColorPicker.dragSv(state, rects.m_sv, mouse);
 					}
 					else if (RectMath.contains(rects.m_hue, mouse))
 					{
 						ColorPicker.m_dragHue = true;
+
 						ColorPicker.dragHue(state, rects.m_hue, mouse);
 					}
 					else if (RectMath.contains(rects.m_alpha, mouse))
 					{
 						ColorPicker.m_dragAlpha = true;
+
 						ColorPicker.dragAlpha(state, rects.m_alpha, mouse);
 					}
 					else if (RectMath.contains(checkRect, mouse))
@@ -670,6 +682,7 @@ namespace Trellis
 					else if (ColorPicker.rainbowOn(ColorPicker.m_activeId) && RectMath.contains(trackRect, mouse) && !Widgets.sliderEditing(state.m_speedSlider))
 					{
 						ColorPicker.m_dragSpeed = true;
+
 						ColorPicker.dragSpeed(trackRect, mouse);
 					}
 				}
@@ -733,8 +746,11 @@ namespace Trellis
 			Color prev = Gui.color;
 
 			Gui.color = ColorMath.withAlpha(pureHue, guiAlpha);
+
 			Gui.drawSnapped(svRect, Gui.whiteTexture);
+
 			Gui.color = ColorMath.withAlpha(ColorMath.kWhite, guiAlpha);
+
 			Gui.drawSnapped(svRect, ColorPicker.m_satOverlay);
 			Gui.drawSnapped(svRect, ColorPicker.m_valueOverlay);
 
@@ -748,7 +764,9 @@ namespace Trellis
 			Color prev = Gui.color;
 
 			ColorPicker.drawChecker(alphaRect, guiAlpha);
+
 			Gui.color = ColorMath.withAlpha(opaque, guiAlpha);
+
 			Gui.drawSnapped(alphaRect, ColorPicker.m_alphaOverlay);
 
 			ColorPicker.drawBorder(alphaRect, ColorMath.withAlpha(Theme.Surfaces.m_overlay0, guiAlpha));
@@ -761,8 +779,11 @@ namespace Trellis
 			Color prev = Gui.color;
 
 			ColorPicker.drawChecker(previewRect, guiAlpha);
+
 			Gui.color = ColorMath.withAlpha(current, current.a * guiAlpha);
+
 			Gui.drawSnapped(previewRect, Gui.whiteTexture);
+
 			Gui.color = prev;
 
 			ColorPicker.drawBorder(previewRect, ColorMath.withAlpha(Theme.Surfaces.m_overlay0, guiAlpha));
@@ -771,6 +792,7 @@ namespace Trellis
 		private static void drawChecker(Rect rect, float guiAlpha)
 		{
 			Gui.color = ColorMath.withAlpha(ColorMath.kWhite, guiAlpha);
+
 			Gui.drawSnapped(rect, ColorPicker.m_checkerTexture);
 		}
 
@@ -784,9 +806,17 @@ namespace Trellis
 			// native focus lookup one frame stale
 			bool focused = InputFocus.activeName == controlName;
 
+			string before = state.m_cachedHex;
 			string hex = ColorPicker.hexFor(state, current);
-			if (!focused && state.m_hexInput != hex)
+			if (!focused)
 				state.m_hexInput = hex;
+			else if (hex != before && !ColorPicker.typedAs(state.m_hexInput, hex))
+			{
+				// colour changed outside field
+				state.m_hexInput = hex;
+
+				FieldEditor.moveEnd(hex);
+			}
 
 			if (focused)
 				ColorPicker.filterHex();
@@ -816,6 +846,14 @@ namespace Trellis
 				FieldEditor.moveEnd(sanitized);
 
 			ColorPicker.applyHex(state);
+		}
+
+		private static bool typedAs(string input, string hex)
+		{
+			if (input.Length < HexField.kRgbLength)
+				return false;
+
+			return hex.StartsWith(input, StringComparison.OrdinalIgnoreCase) || input.StartsWith(hex, StringComparison.OrdinalIgnoreCase);
 		}
 
 		// unity GUI.TextField insert character verbatim
@@ -895,7 +933,9 @@ namespace Trellis
 				Gui.drawTexture(snapped, ColorPicker.checkerTexture);
 
 			Gui.color = ColorMath.modulate(prev, color);
+
 			Gui.drawTexture(snapped, Gui.whiteTexture);
+
 			Gui.color = prev;
 
 			ColorPicker.drawBorder(snapped, ColorMath.modulate(prev, Theme.Surfaces.m_overlay0));
@@ -923,9 +963,11 @@ namespace Trellis
 			Color prev = Gui.color;
 
 			Gui.color = color;
+
 			Gui.drawStroke(across, Gui.whiteTexture);
 			Gui.drawStroke(RectMath.minMax(RectMath.x(down), RectMath.y(down), RectMath.xMax(down), RectMath.y(across)), Gui.whiteTexture);
 			Gui.drawStroke(RectMath.minMax(RectMath.x(down), RectMath.yMax(across), RectMath.xMax(down), RectMath.yMax(down)), Gui.whiteTexture);
+
 			Gui.color = prev;
 		}
 
@@ -956,7 +998,9 @@ namespace Trellis
 			Color prev = Gui.color;
 
 			Gui.color = color;
+
 			Gui.drawStroke(rect, Gui.whiteTexture);
+
 			Gui.color = prev;
 		}
 
