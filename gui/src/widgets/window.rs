@@ -12,7 +12,7 @@ use crate::text::TextStyle;
 use crate::theme::style::WindowStyle;
 use crate::theme::{Slot, Style, Theme};
 use trellis_core::Vec2;
-use trellis_core::math::{Color, Rect};
+use trellis_core::math::{Color, Rect, spring};
 
 // where a floating window sits, kept by id
 #[derive(Clone, Copy, Debug, Default)]
@@ -76,9 +76,9 @@ impl<'f> Ui<'f> {
             return self.add(ItemState::new(id, rect, true), Look::None);
         }
 
-        // a window lights over its size as it opens and cuts out from its last look when closed
+        // opens and closes over its size
         let state: ItemState = self.floating(id, rect, |ui| {
-            ui.surface(id, ui.exit(Part::Window, Exit::Cut), |ui| {
+            ui.surface(id, ui.exit(Part::Window, Exit::Frame(spring::extent(rect.w, rect.h))), |ui| {
                 ui.sheetScope(Part::Window, id, rect, None, |ui| ui.windowBody(id, rect, title, open, add))
             })
         });

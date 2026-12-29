@@ -5,12 +5,14 @@ use trellis_core::Vec2;
 use trellis_core::math::{Rect, spring};
 
 // how a surface leaves once it stops drawing, by what took it away
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Exit {
     // the person took it away
     Cut,
     // the system let it go
     Release,
+    // window or sheet of this size
+    Frame(f32),
     // gone at once
     Snap,
 }
@@ -72,6 +74,7 @@ impl Ui<'_> {
             let profile: Profile = match exit {
                 Exit::Cut | Exit::Snap => clock.light(),
                 Exit::Release => clock.release(snapshot.extent()),
+                Exit::Frame(extent) => clock.frameLight(extent),
             };
             light.vent(0.0, profile, &clock);
 

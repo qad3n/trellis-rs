@@ -6,7 +6,7 @@ use crate::motion::Part;
 use crate::paint::{Layer, Painter};
 use crate::theme::{Space, Style, Theme};
 use trellis_core::Vec2;
-use trellis_core::math::Rect;
+use trellis_core::math::{Rect, spring};
 
 // where a popup opens against its anchor
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -140,7 +140,7 @@ pub(crate) fn show<'f>(
 
         // a submenu shows outside its parent
         ui.m_gui.m_painter.pushOpenClip(screen);
-        let content: Vec2 = ui.surface(id, ui.exit(Part::Popups, Exit::Cut), |ui| {
+        let content: Vec2 = ui.surface(id, ui.exit(Part::Popups, Exit::Frame(spring::extent(rect.w, rect.h))), |ui| {
             ui.sheetScope(Part::Popups, id, rect, from, |ui| {
                 let painter: &mut Painter = ui.painter();
                 super::sheet(painter, &theme, rect);

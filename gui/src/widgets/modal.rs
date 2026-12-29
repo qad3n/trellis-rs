@@ -70,7 +70,7 @@ impl<'f> Ui<'f> {
         let content: Vec2 = self.layer(Layer::Modals, |ui| {
             ui.block(screen);
             ui.holdFocus(id, Hold::Form);
-            ui.surface(id, ui.exit(Part::Popups, Exit::Cut), |ui| {
+            ui.surface(id, ui.exit(Part::Popups, Exit::Frame(spring::extent(rect.w, rect.h))), |ui| {
                 ui.scrim(id, rect);
                 ui.sheetScope(Part::Popups, id, rect, None, |ui| {
                     ui.dialogBody(rect, title, primary, ready, add, &mut answer)
