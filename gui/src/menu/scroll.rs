@@ -141,7 +141,7 @@ impl Scroller {
         let theme: Theme = *ui.theme();
         let offset: f32 = self.m_offset.sample(ui.clock()).clamp(0.0, limit);
         let backdrop: Color = theme.pageFill().over(theme.palette.get(Slot::Window));
-        let width: f32 = view.w - reserve(&theme) + skin.scroll.taper * 2.0;
+        let width: f32 = view.w - reserve(&theme, true) + skin.scroll.taper * 2.0;
         for (hidden, top) in [(offset, true), (limit - offset, false)] {
             let strength: f32 = (hidden / skin.scroll.band).clamp(0.0, 1.0) * light * light;
             if strength <= 0.0 {
@@ -159,13 +159,18 @@ impl Scroller {
     }
 }
 
-// offset on whole device pixels
 // room for the bar beside the content
-pub(crate) fn reserve(theme: &Theme) -> f32 {
+pub(crate) fn reserve(theme: &Theme, scrolls: bool) -> f32 {
     let menu: MenuStyle = theme.style.menu;
-    menu.reserve.unwrap_or(theme.sizes.scrollbar + menu.margin)
+    let usual: f32 = if scrolls {
+        theme.sizes.scrollbar + menu.margin
+    } else {
+        0.0
+    };
+    menu.reserve.unwrap_or(usual)
 }
 
+// offset on whole device pixels
 pub(crate) fn whole(offset: f32, scale: f32) -> f32 { grid::roundHalfUp(offset * scale) / scale }
 
 fn length(track: f32, limit: f32, skin: &Style) -> f32 { (track * track / (limit + track)).max(skin.scroll.least) }

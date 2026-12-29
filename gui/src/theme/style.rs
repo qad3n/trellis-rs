@@ -379,7 +379,7 @@ sections! {
         top: Option<f32> = None,
         right: Option<f32> = None,
         bottom: Option<f32> = None,
-        // room beside the page for its scroll bar
+        // room kept beside the page for its scroll bar
         reserve: Option<f32> = None,
         panel: Option<Tint> = None,
         panel_edge: Option<Tint> = None,

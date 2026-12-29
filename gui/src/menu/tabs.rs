@@ -234,7 +234,7 @@ impl Menu {
         let width: f32 = if tab.m_ownsScroll {
             view.w
         } else {
-            view.w - reserve(ui.theme())
+            view.w - reserve(ui.theme(), limit > 0.0)
         };
         let region: Rect = Rect::new(view.x, view.y - offset, width, view.h + limit);
         let sub: usize = state.m_sub;
