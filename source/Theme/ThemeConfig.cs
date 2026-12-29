@@ -47,11 +47,14 @@ namespace Trellis
 		}
 
 		private const float kDefaultDim = 0.35f;
-		private const float kBlockOpacity = 0.92f;
-		private const float kPanelOpacity = 0.92f;
-		private const float kDefaultContrast = 0.85f;
+		private const float kBlockOpacity = 1f;
+		private const float kPanelOpacity = 1f;
+		private const float kDefaultContrast = 1f;
 		private const string kDefaultTint = "00AAFF";
 		private const int kHashMix = 397;
+
+		[Config]
+		public static ThemeStyle Style = ThemeStyle.Skoot;
 
 		[Config]
 		public static float SurfaceTint;
@@ -120,6 +123,7 @@ namespace Trellis
 		{
 			int hash = ThemeConfig.TacticalHeaders ? 1 : 0;
 
+			hash = ThemeConfig.mixInt(hash, (int)ThemeConfig.Style);
 			hash = ThemeConfig.mixInt(hash, (int)ThemeConfig.BackgroundMode);
 			hash = ThemeConfig.mixInt(hash, (int)ThemeConfig.TintSource);
 			hash = ThemeConfig.mixFloat(hash, ThemeConfig.SurfaceTint);
