@@ -52,7 +52,7 @@ enum Shape {
     Sprite { sprite: Sprite, rect: Rect, tint: Color },
     // a picture file turned into a sprite at flush where the gpu is at hand
     Picture { picture: Picture, rect: Rect, tint: Color },
-    Gradient { rect: Rect, colors: [Color; 4] },
+    Gradient { rect: Rect, radius: f32, colors: [Color; 4] },
 }
 
 #[derive(Clone, Debug)]
@@ -353,15 +353,19 @@ impl Painter {
     }
 
     // a rect whose corner colours blend across it, corners clockwise from the top left
-    pub fn gradient(&mut self, rect: Rect, colors: [Color; 4]) {
-        let snapped: Rect = self.snap(rect);
-        if snapped.w <= 0.0 || snapped.h <= 0.0 {
+    pub fn gradient(&mut self, rect: Rect, colors: [Color; 4]) { self.roundGradient(rect, 0.0, colors); }
+
+    // the same with round corners
+    pub fn roundGradient(&mut self, rect: Rect, radius: f32, colors: [Color; 4]) {
+        let metrics: BoxMetrics = self.metrics(rect, radius, 0.0);
+        if metrics.empty() {
             return;
         }
 
-        let rect: Rect = self.deviceRect(snapped);
+        let rect: Rect = self.deviceRect(metrics.m_outer);
+        let radius: f32 = metrics.m_radius * self.m_scale;
         let colors: [Color; 4] = colors.map(|color| self.faded(color));
-        self.push(Shape::Gradient { rect, colors });
+        self.push(Shape::Gradient { rect, radius, colors });
     }
 
     pub fn text(&mut self, position: Vec2, face: Face, size: f32, text: &str, color: Color) {
@@ -630,7 +634,8 @@ fn draw(list: &mut DrawList, fonts: &mut FontSet, shape: &Shape) {
         }
 
         Shape::Sprite { sprite, rect, tint } => list.sprite(sprite, *rect, *tint),
-        Shape::Gradient { rect, colors } => list.gradient(*rect, *colors),
+        Shape::Gradient { rect, radius, colors } if *radius > 0.0 => list.roundGradient(*rect, *radius, *colors),
+        Shape::Gradient { rect, colors, .. } => list.gradient(*rect, *colors),
     }
 }
 

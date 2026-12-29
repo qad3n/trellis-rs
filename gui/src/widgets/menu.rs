@@ -230,17 +230,17 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, row: &Row) {
     let theme: Theme = *ui.theme();
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
-    let ink: Color = theme.palette.get(Slot::Text);
     let hovered: bool = (state.m_hovered && state.m_enabled) || row.m_open;
     let lit: f32 = ui.lightOf(Part::Hover, state.m_id.with(super::lights::HOVER), hovered);
     let chosen: f32 = ui.toggled(state.m_id.with(super::lights::ON), row.m_check == Some(true));
     let hover: Paint = theme.chrome(Control::Item).paint(lit, false);
+    let ink: Color = hover.ink(theme.palette.get(Slot::Text));
     let mark: Rect = Rect::new(rect.x, rect.y, theme.sizes.bar, rect.h);
 
     let painter: &mut Painter = ui.painter();
     painter.rect(rect, theme.faint().faded(chosen));
 
-    super::frame(painter, &theme, rect, hover.m_fill, hover.m_border);
+    super::body(painter, &theme, rect, &hover);
 
     painter.stroke(mark, theme.palette.get(Slot::Accent).faded(chosen));
 

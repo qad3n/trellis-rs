@@ -78,13 +78,14 @@ pub(crate) fn press(ui: &mut Ui<'_>, id: Id, rect: Rect, label: &str, control: C
     let held: bool = widgets::held(&state);
     let body: Paint = widgets::chrome(ui, &state, control);
     let pressed: f32 = ui.light(id.with(lights::PRESS), held);
-    let ink: Color = if control == Control::Primary {
+    let plain: Color = if control == Control::Primary {
         theme.onAccent()
     } else {
         theme.palette.get(row.m_slot)
     };
+    let ink: Color = body.ink(plain);
 
-    widgets::frame(ui.painter(), &theme, rect, body.m_fill, body.m_border);
+    widgets::body(ui.painter(), &theme, rect, &body);
 
     let shift: f32 = widgets::sink(held, &theme.style);
     let [before, after]: [f32; 2] = (row.m_pads)(&theme.style);

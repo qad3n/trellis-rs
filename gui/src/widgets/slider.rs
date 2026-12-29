@@ -131,7 +131,7 @@ pub(crate) fn paintTrack(ui: &mut Ui<'_>, state: &ItemState, bar: Rect, ratio: f
     if round {
         painter.disc(knob.center(), side * 0.5, body.m_fill);
     } else {
-        super::frame(painter, &theme, knob, body.m_fill, body.m_border);
+        super::body(painter, &theme, knob, &body);
     }
 
     let ring: f32 = super::ring(ui, state);

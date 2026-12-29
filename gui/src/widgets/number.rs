@@ -252,9 +252,9 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, editing: bool) {
     let state: &ItemState = &item.m_state;
     let hover: f32 = super::hovered(ui, state);
     let body: Paint = theme.chrome(Control::Field).paint(hover, super::held(state));
-    let ink: Color = theme.palette.get(if editing { Slot::MutedText } else { Slot::Text });
+    let ink: Color = body.ink(theme.palette.get(if editing { Slot::MutedText } else { Slot::Text }));
 
-    super::frame(ui.painter(), &theme, state.m_rect, body.m_fill, body.m_border);
+    super::body(ui.painter(), &theme, state.m_rect, &body);
 
     ui.caption(state.m_rect, text, TextStyle::Compact, Align::Center, ink);
 

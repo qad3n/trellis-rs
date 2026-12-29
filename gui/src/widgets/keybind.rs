@@ -221,7 +221,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, pick: &Pick) {
         Control::Dropdown
     };
     let body: Paint = super::chrome(ui, state, control);
-    super::frame(ui.painter(), &theme, rect, body.m_fill, body.m_border);
+    super::body(ui.painter(), &theme, rect, &body);
 
     let shift: f32 = if super::held(state) {
         skin.keybind.drop
@@ -230,7 +230,8 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, pick: &Pick) {
     };
     let left: f32 = rect.x + skin.keybind.left;
     let label: Rect = Rect::new(left, rect.y + shift, (rect.right() - left).max(0.0), rect.h);
-    ui.caption(label, &pick.m_text, skin.keybind.text, Align::Start, theme.palette.get(Slot::Text));
+    let ink: Color = body.ink(theme.palette.get(Slot::Text));
+    ui.caption(label, &pick.m_text, skin.keybind.text, Align::Start, ink);
 
     let lit: f32 = ui.light(state.m_id.with(super::lights::ON), capturing);
     let tint: Color = if pick.m_wash == Wash::Clash {

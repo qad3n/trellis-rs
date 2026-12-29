@@ -25,20 +25,45 @@ pub enum Control {
     CheckOn,
     Thumb,
     Item,
+    Track,
+    TrackFill,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Paint {
     pub m_fill: Color,
+    // fill at bottom edge
+    pub m_foot: Color,
     pub m_border: Color,
+    // label colour in place of the widget's own
+    pub m_ink: Option<Color>,
 }
 
 impl Paint {
-    const fn new(fill: Color, border: Color) -> Self { Self { m_fill: fill, m_border: border } }
+    const fn new(fill: Color, border: Color) -> Self {
+        Self { m_fill: fill, m_foot: fill, m_border: border, m_ink: None }
+    }
 
     pub fn lerp(self, other: Self, share: f32) -> Self {
-        Self::new(self.m_fill.lerpVisible(other.m_fill, share), self.m_border.lerpVisible(other.m_border, share))
+        let ink: Option<Color> = match (self.m_ink, other.m_ink) {
+            (Some(ink), Some(over)) => Some(ink.lerpVisible(over, share)),
+            (ink, over) => {
+                if share < 0.5 {
+                    ink
+                } else {
+                    over
+                }
+            }
+        };
+        Self {
+            m_fill: self.m_fill.lerpVisible(other.m_fill, share),
+            m_foot: self.m_foot.lerpVisible(other.m_foot, share),
+            m_border: self.m_border.lerpVisible(other.m_border, share),
+            m_ink: ink,
+        }
     }
+
+    pub fn ink(&self, plain: Color) -> Color { self.m_ink.unwrap_or(plain) }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -60,7 +85,12 @@ impl Chrome {
 }
 
 impl Theme {
+    // box colours of a control with what the theme sets for it on top
     pub fn chrome(&self, control: Control) -> Chrome {
+        self.controls.get(control).over(self.derived(control), &self.palette)
+    }
+
+    fn derived(&self, control: Control) -> Chrome {
         let get = |slot: Slot| self.palette.get(slot);
         let plain = |fill: Color| Paint::new(fill, Color::CLEAR);
         let flat = |normal: Color, hover: Color, active: Color| Chrome {
@@ -148,6 +178,13 @@ impl Theme {
                 let lit: Paint = Paint::new(self.accentAt(self.style.accents.hover), dim);
                 Chrome { m_normal: plain(Color::CLEAR), m_hover: lit, m_active: lit }
             }
+
+            Control::Track => {
+                let track: Color = get(Slot::SliderTrack);
+                flat(track, track, track)
+            }
+
+            Control::TrackFill => flat(accent, accent, accent),
         }
     }
 

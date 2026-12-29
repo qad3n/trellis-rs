@@ -1,5 +1,6 @@
 use crate::error::GuiError;
 pub use chrome::{Chrome, Control, Paint};
+pub use controls::{Coat, Controls, Skin};
 pub use few::Few;
 pub use look::Look;
 pub use motion::{Dwell, Load, Solver, Tokens};
@@ -12,6 +13,7 @@ pub use style::Style;
 pub use tint::Tint;
 
 mod chrome;
+mod controls;
 mod few;
 mod look;
 mod motion;
@@ -235,6 +237,7 @@ pub struct Theme {
     pub rounding: Rounding,
     pub fonts: Fonts,
     pub motion: Tokens,
+    pub controls: Controls,
     pub style: Style,
     pub disabled: f32,
 }
@@ -249,6 +252,7 @@ impl Default for Theme {
             rounding: Rounding::default(),
             fonts: Fonts::default(),
             motion: Tokens::default(),
+            controls: Controls::default(),
             style: Style::default(),
             disabled: 0.35,
         }

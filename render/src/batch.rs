@@ -187,6 +187,17 @@ impl DrawList {
         self.shape(Shape::rounded(dest, radius, 0.0), color);
     }
 
+    // a rounded rect whose corner colours blend across it, corners clockwise from the top left
+    pub fn roundGradient(&mut self, dest: Rect, radius: f32, colors: [Color; 4]) {
+        let first: usize = self.m_shapeVertices.len();
+
+        self.shape(Shape::rounded(dest, radius, 0.0), colors[0]);
+
+        for (vertex, color) in self.m_shapeVertices[first..].iter_mut().zip(colors) {
+            vertex.color = color.toRgba8();
+        }
+    }
+
     // a border drawn inside the rect edge with round corners
     pub fn roundBorder(&mut self, dest: Rect, radius: f32, thickness: f32, color: Color) {
         if thickness <= 0.0 {

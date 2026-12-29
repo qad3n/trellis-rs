@@ -84,7 +84,7 @@ pub(crate) fn mark(ui: &mut Ui<'_>, id: Id, slot: Rect, on: bool, hovered: bool)
     let ink: Color = theme.onAccent();
     let painter: &mut Painter = ui.painter();
     if theme.style.check.mark == CheckMark::Switch && slot.w > slot.h {
-        painter.framed(slot, slot.h * 0.5, theme.sizes.border, body.m_fill, body.m_border);
+        painter.blended(slot, slot.h * 0.5, theme.sizes.border, [body.m_fill, body.m_foot], body.m_border);
 
         let radius: f32 = slot.h * 0.5 - theme.style.check.knob;
         let travel: f32 = slot.w - slot.h;
@@ -93,7 +93,7 @@ pub(crate) fn mark(ui: &mut Ui<'_>, id: Id, slot: Rect, on: bool, hovered: bool)
         return;
     }
 
-    super::frame(painter, &theme, slot, body.m_fill, body.m_border);
+    super::body(painter, &theme, slot, &body);
     if theme.style.check.mark == CheckMark::Tick {
         glyph::tick(painter, slot, theme.sizes.border * theme.style.glyph.stroke, ink.faded(lit));
     }

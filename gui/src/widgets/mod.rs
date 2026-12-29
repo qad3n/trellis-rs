@@ -353,6 +353,12 @@ pub(crate) fn frame(painter: &mut Painter, theme: &Theme, rect: Rect, fill: Colo
     painter.framed(rect, theme.rounding.widget, theme.sizes.border, fill, edge);
 }
 
+// the box of a control in one of its states
+pub(crate) fn body(painter: &mut Painter, theme: &Theme, rect: Rect, paint: &Paint) {
+    let blend: [Color; 2] = [paint.m_fill, paint.m_foot];
+    painter.blended(rect, theme.rounding.widget, theme.sizes.border, blend, paint.m_border);
+}
+
 // a container box with the theme rounding and border
 pub(crate) fn block(painter: &mut Painter, theme: &Theme, rect: Rect) {
     let edge: Color = theme.palette.get(Slot::ContainerBorder);

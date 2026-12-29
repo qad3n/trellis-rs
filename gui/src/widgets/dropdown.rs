@@ -8,7 +8,7 @@ use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
 use crate::theme::{Control, Paint, Slot, Style, Theme};
 use trellis_core::Vec2;
-use trellis_core::math::Rect;
+use trellis_core::math::{Color, Rect};
 
 // lists longer than this get a search field at the top of the popup
 const SEARCH_FROM: usize = 10;
@@ -150,13 +150,14 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, open: bool) {
         Control::Dropdown
     };
     let body: Paint = super::chrome(ui, state, control);
-    super::frame(ui.painter(), &theme, rect, body.m_fill, body.m_border);
+    super::body(ui.painter(), &theme, rect, &body);
 
     let held: bool = super::held(state);
     let shift: f32 = super::sink(held, &skin);
     let room: f32 = (rect.w - skin.dropdown.left - skin.dropdown.right).max(0.0);
     let label: Rect = Rect::new(rect.x + skin.dropdown.left, rect.y + shift, room, rect.h);
-    ui.caption(label, &format!("{text}{CARET}"), TextStyle::Compact, Align::Start, theme.palette.get(Slot::Text));
+    let ink: Color = body.ink(theme.palette.get(Slot::Text));
+    ui.caption(label, &format!("{text}{CARET}"), TextStyle::Compact, Align::Start, ink);
 
     super::pressTint(ui, rect, state.m_id, held);
     super::focusRing(ui, state);

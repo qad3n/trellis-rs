@@ -252,7 +252,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, entry: &Entry) {
     let rect: Rect = state.m_rect;
     let lit: f32 = super::hovered(ui, state);
     let hover: Paint = theme.chrome(Control::Item).paint(lit, false);
-    super::frame(ui.painter(), &theme, rect, hover.m_fill, hover.m_border);
+    super::body(ui.painter(), &theme, rect, &hover);
 
     let mut left: f32 = rect.x + skin.multi.pad;
     let mut style: TextStyle = skin.multi.text;
@@ -267,7 +267,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, entry: &Entry) {
         gap = skin.multi.note;
     }
 
-    let (ink, muted): (Color, Color) = (theme.palette.get(Slot::Text), theme.palette.get(Slot::MutedText));
+    let (ink, muted): (Color, Color) = (hover.ink(theme.palette.get(Slot::Text)), theme.palette.get(Slot::MutedText));
     let previous: f32 = ui.painter().alpha();
     let share: f32 = if entry.m_dim { skin.multi.dim } else { 1.0 };
     ui.painter().setAlpha(previous * share);

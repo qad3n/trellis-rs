@@ -100,7 +100,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, nav: &Nav) {
         Control::Tab
     };
     let body: Paint = super::chrome(ui, state, control);
-    super::frame(ui.painter(), &theme, rect, body.m_fill, body.m_border);
+    super::body(ui.painter(), &theme, rect, &body);
 
     let gap: f32 = theme.spacing.sm;
     let held: bool = super::held(state);

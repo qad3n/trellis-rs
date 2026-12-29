@@ -38,6 +38,18 @@ impl Painter {
         self.border(rect, radius, thickness, edge.over(fill));
     }
 
+    // a box whose fill blends from top to foot under its border
+    pub fn blended(&mut self, rect: Rect, radius: f32, thickness: f32, [top, foot]: [Color; 2], edge: Color) {
+        if top == foot {
+            self.framed(rect, radius, thickness, top, edge);
+            return;
+        }
+
+        self.roundGradient(rect, radius, [top, top, foot, foot]);
+
+        self.border(rect, radius, thickness, edge);
+    }
+
     // a light film over a whole box
     pub(crate) fn tint(&mut self, rect: Rect, radius: f32, color: Color) {
         let metrics: BoxMetrics = self.metrics(rect, radius, 0.0);
