@@ -67,6 +67,10 @@ namespace Trellis
 
 		private static void drawTooltip()
 		{
+			// cut labels report on repaint only
+			if (!Gui.repainting)
+				return;
+
 			float now = Gui.unscaledTime;
 
 			bool pending = MenuHost.tooltipPending;
@@ -75,6 +79,7 @@ namespace Trellis
 				if (MenuHost.m_frameTooltip.m_owner != MenuHost.m_activeTooltip.m_owner)
 				{
 					MenuHost.m_tooltipLight = MotionValue.at(0f);
+
 					MenuHost.restartDwell(now);
 				}
 
@@ -133,6 +138,7 @@ namespace Trellis
 			float textY = tooltipY + Tooltip.kPadY;
 			MenuHost.drawSection(textX, textY, textSize, active.m_text, Theme.tooltipLabel);
 			MenuHost.drawSection(textX, textY + textSize.y + gap, previewSize, active.m_preview, Theme.tooltipPreview);
+
 			Gui.color = prev;
 		}
 
@@ -173,6 +179,7 @@ namespace Trellis
 
 			GUIContent content = Theme.kScratchContent;
 			content.text = text;
+
 			Gui.label(RectMath.create(x, y, size.x, size.y), content, style);
 		}
 
