@@ -17,7 +17,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Instant;
 use trellis_core::math::Rect;
-use trellis_core::{FxHashMap, FxHashSet};
+use trellis_core::{FxHashMap, FxHashSet, Vec2};
 use trellis_render::Gpu;
 
 mod limits {
@@ -34,6 +34,8 @@ mod limits {
 #[derive(Debug, Default)]
 pub(crate) struct Tip {
     pub(crate) m_id: Option<Id>,
+    // pointer when it came to rest
+    pub(crate) m_at: Vec2,
     pub(crate) m_since: f64,
     pub(crate) m_hovered: bool,
     pub(crate) m_show: Option<(String, Rect, Layer)>,

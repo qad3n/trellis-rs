@@ -520,9 +520,12 @@ impl<'f> Ui<'f> {
         }
 
         let now: f64 = self.m_gui.m_time;
+        let radius: f32 = self.m_gui.m_theme.motion.fixation.radius;
+        let pointer: Vec2 = self.m_gui.m_input.pointer().unwrap_or_default();
         let tip: &mut Tip = &mut self.m_gui.m_tip;
-        if tip.m_id != Some(state.m_id) {
+        if tip.m_id != Some(state.m_id) || tip.m_at.distance(pointer) > radius {
             tip.m_id = Some(state.m_id);
+            tip.m_at = pointer;
             tip.m_since = now;
         }
         tip.m_hovered = true;
