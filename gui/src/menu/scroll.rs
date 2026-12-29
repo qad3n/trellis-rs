@@ -79,7 +79,8 @@ impl Scroller {
         let clock: Clock = ui.clock().of(Part::Scroll);
         let limit: f32 = self.limit(view.h);
         let track: Rect = Rect::new(view.right() - theme.sizes.scrollbar, view.y, theme.sizes.scrollbar, view.h);
-        let presence: f32 = Fade::release(&mut self.m_presence, limit > 0.0, spring::extent(track.w, track.h), &clock);
+        let extent: f32 = spring::extent(track.w, track.h);
+        let presence: f32 = Fade::release(&mut self.m_presence, limit > 0.0, extent, ui.clock());
 
         ui.m_gui.m_moving |= !self.rest();
 
@@ -109,7 +110,8 @@ impl Scroller {
         }
 
         let over: bool = state.m_hovered && point >= thumb.y && point < thumb.bottom();
-        let lit: f32 = Fade::cut(&mut self.m_hover, over || self.m_grab.is_some(), &clock);
+        let hover: Clock = ui.clock().of(Part::Hover);
+        let lit: f32 = Fade::cut(&mut self.m_hover, over || self.m_grab.is_some(), &hover);
         ui.faded(presence, |ui| paint(ui, track, thumb, lit));
     }
 

@@ -2,6 +2,7 @@ use crate::context::{Id, Ui};
 use crate::headless::Role;
 use crate::host::PointerButton;
 use crate::layout::Align;
+use crate::motion::Part;
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
@@ -115,7 +116,7 @@ pub(crate) fn press(ui: &mut Ui<'_>, id: Id, rect: Rect, face: Face<'_>, control
     let state: ItemState = ui.interact(id, rect, Sense::click().focusable());
     let held: bool = widgets::held(&state);
     let body: Paint = widgets::chrome(ui, &state, control);
-    let pressed: f32 = ui.light(id.with(lights::PRESS), held);
+    let pressed: f32 = ui.lightOf(Part::Press, id.with(lights::PRESS), held);
     let plain: Color = if control == Control::Primary {
         theme.onAccent()
     } else {

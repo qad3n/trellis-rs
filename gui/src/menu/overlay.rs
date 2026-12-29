@@ -1,6 +1,6 @@
 use crate::context::{Id, Ui};
 use crate::layout::Align;
-use crate::motion::Fade;
+use crate::motion::{Fade, Part};
 use crate::paint::{BoxMetrics, Layer, Painter};
 use crate::text::TextStyle;
 use crate::theme::{Slot, Style, Theme};
@@ -17,7 +17,7 @@ impl Ui<'_> {
         let screen: Rect = self.screen();
         let rect: Rect = self.painter().snap(centred(screen, outer(&theme, body), &skin));
         let extent: f32 = spring::extent(rect.w, rect.h);
-        let light: f32 = self.motion(id, 0.0, |light, clock| Fade::frame(light, open, extent, clock));
+        let light: f32 = self.motionOf(Part::Window, id, 0.0, |light, clock| Fade::frame(light, open, extent, clock));
         if light <= 0.0 && !open {
             return None;
         }

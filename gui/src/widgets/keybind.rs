@@ -4,6 +4,7 @@ use crate::context::{Id, Ui};
 use crate::host::PointerButton;
 use crate::input::{Bind, Key, Tap};
 use crate::layout::Align;
+use crate::motion::Part;
 use crate::response::{ItemState, Response, Sense};
 use crate::theme::{Control, Paint, Slot, Style, Theme};
 use trellis_core::Vec2;
@@ -232,7 +233,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, pick: &Pick) {
     let ink: Color = body.ink(theme.palette.get(Slot::Text));
     ui.caption(label, &pick.m_text, skin.keybind.text, Align::Start, ink);
 
-    let lit: f32 = ui.light(state.m_id.with(super::lights::ON), capturing);
+    let lit: f32 = ui.lightOf(Part::Hover, state.m_id.with(super::lights::ON), capturing);
     let tint: Color = if pick.m_wash == Wash::Clash {
         theme.palette.get(Slot::Warning).faded(skin.keybind.clash)
     } else {

@@ -1,7 +1,7 @@
 use super::{Item, KeyChord, Look, check};
 use crate::context::{Id, Ui};
 use crate::layout::{Align, Axis, Memory, Region, Size};
-use crate::motion::Fade;
+use crate::motion::{Fade, Part};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::Face;
 use crate::theme::{Slot, Style, Theme};
@@ -39,7 +39,8 @@ impl<'f> Ui<'f> {
         let id: Id = self.makeId(("toggle", text));
         let on: bool = *value;
         let seed: f32 = if on { 1.0 } else { 0.0 };
-        let light: f32 = self.motion(id.with("reveal"), seed, |light, clock| Fade::cut(light, on, clock));
+        let light: f32 =
+            self.motionOf(Part::Sections, id.with("reveal"), seed, |light, clock| Fade::cut(light, on, clock));
         let side: Option<Side> = (on || light > 0.0).then_some(Side { m_live: on, m_light: light });
         self.flanked(id, value, text, side, add)
     }

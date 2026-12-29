@@ -72,7 +72,8 @@ impl Menu {
         ui.m_popups.m_close = closing;
         self.m_floating = ui.m_gui.m_popupRects.len() > popups;
 
-        let dark: f32 = Fade::cut(&mut self.m_shade, self.m_floating, &clock) * ui.prefs().m_dim.min(1.0);
+        let popping: Clock = ui.clock().of(Part::Popups);
+        let dark: f32 = Fade::cut(&mut self.m_shade, self.m_floating, &popping) * ui.prefs().m_dim;
 
         ui.m_gui.m_moving |= !self.m_shade.rest() || !self.m_switch.rest();
 
