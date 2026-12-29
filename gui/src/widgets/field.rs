@@ -300,6 +300,12 @@ pub(crate) fn edit(ui: &mut Ui<'_>, id: Id, rect: Rect, text: &mut String, spec:
     (state, result)
 }
 
+// top and height of the caret in a one line field, clear of the accent rule
+fn clearBand(rect: Rect, inset: f32, rule: f32) -> (f32, f32) {
+    let inset: f32 = inset.max(rule);
+    (rect.y + inset, (rect.h - inset * 2.0).max(0.0))
+}
+
 // the nearest scroll that shows the span
 fn follow(scroll: f32, at: f32, extent: f32, view: f32, content: f32) -> f32 {
     let scroll: f32 = scroll.clamp(0.0, (content - view).max(0.0));
@@ -351,11 +357,12 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, field: &Field) {
     let accent: Color = theme.palette.get(Slot::Accent);
     let ink: Color = theme.palette.get(Slot::Text);
     let top = |row: usize| start.y + row as f32 * line - scroll.y;
+    let rule: f32 = theme.sizes.border + theme.sizes.bar;
     let band = |row: usize| {
         if spec.multiline() {
-            (top(row), line)
+            (top(row), line.min(rect.bottom() - rule - theme.sizes.border - top(row)).max(0.0))
         } else {
-            (rect.y + skin.field.inset, rect.h - skin.field.inset * 2.0)
+            clearBand(rect, skin.field.inset, rule + theme.sizes.border)
         }
     };
 
@@ -422,6 +429,14 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, field: &Field) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn theCaretEndsAboveTheAccentRule() {
+        let (rect, bar): (Rect, f32) = (Rect::new(0.0, 10.0, 80.0, 26.0), 2.0);
+        let (top, tall): (f32, f32) = clearBand(rect, 3.0, bar + 2.0);
+        assert!(top + tall < rect.bottom() - bar - 1.0);
+        assert_eq!(top - rect.y, rect.bottom() - top - tall);
+    }
 
     #[test]
     fn scrollFollowsTheCaretAndStaysInsideTheContent() {
