@@ -45,6 +45,23 @@ fn aShortListLeavesTheWheelToThePage() {
 }
 
 #[test]
+fn aColumnTallerThanItsScrollStaysInReach() {
+    let mut pressed: Vec<usize> = Vec::new();
+    drive(&["at:100,60", "wheel:-2000", "wait:60", "click:Row 39"], |ui| {
+        ui.fill().scroll(Scroll::Vertical, |ui| {
+            ui.columns(&[Size::Fill, Size::Fill], |ui, column| {
+                for (index, name) in names(40).iter().enumerate() {
+                    if column == 0 && ui.button(name).clicked() {
+                        pressed.push(index);
+                    }
+                }
+            });
+        });
+    });
+    assert_eq!(pressed.last(), Some(&39));
+}
+
+#[test]
 fn aRowJustAddedShows() {
     let mut list: List = List::new();
     let mut rows: Vec<String> = names(12);

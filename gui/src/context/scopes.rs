@@ -2,7 +2,7 @@ use super::{Id, Ui};
 use crate::headless::Role;
 use crate::host::Cursor;
 use crate::layout::{Align, Axis, Memory, Region, Size, Stack, split};
-use crate::paint::{Layer, Mark};
+use crate::paint::{Layer, Mark, Painter};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
 use crate::theme::shape::LabelPlace;
@@ -146,6 +146,12 @@ impl Ui<'_> {
             Vec::new()
         };
         let widths: Vec<f32> = split(outer.w, &sizes, gap);
+        // columns as tall as their content reach past the room left
+        let painter: &Painter = &self.m_gui.m_painter;
+        let sight: Rect = match painter.clip().filter(|_| size == Size::Auto) {
+            Some(clip) => clip.translated(-painter.origin()),
+            None => outer,
+        };
 
         let mut x: f32 = outer.x;
         let mut height: f32 = 0.0;
@@ -156,7 +162,7 @@ impl Ui<'_> {
             self.m_regions.push(Region::new(column, rect, Axis::Vertical, gap, Align::Stretch, None, memory));
 
             // content wider than its column is cut at the edge instead of drawing over the next one
-            self.m_gui.m_painter.pushClip(rect);
+            self.m_gui.m_painter.pushClip(Rect::new(x, sight.y, width, sight.h));
 
             add(self, index);
 
