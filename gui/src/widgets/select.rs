@@ -1,6 +1,7 @@
 use super::{Look, Note, Tag, check};
 use crate::context::{Id, Ui};
 use crate::headless::Role;
+use crate::input::{Key, Shortcut};
 use crate::layout::{Align, Size, Stack};
 use crate::response::{ItemState, Sense};
 use crate::theme::{Slot, Space, Style, Theme};
@@ -60,6 +61,10 @@ pub enum Picked {
     Toggle(usize),
 }
 
+// row the keyboard sits on
+#[derive(Clone, Copy, Debug, Default)]
+struct Cursor(Option<usize>);
+
 // the first of the widths that fits when they fill the room from its right end
 fn fitting(widths: &[f32], gap: f32, room: f32) -> usize {
     let mut left: f32 = room;
@@ -103,8 +108,15 @@ impl Ui<'_> {
         let list: Id = self.makeId("select");
         let inner: Rect =
             Rect::new(outer.x + skin.select.inset, outer.y + skin.select.inset, outer.w - skin.select.inset, tall);
-        let reveal: Option<usize> = style.m_reveal.filter(|index| *index < count);
         let mut picked: Option<Picked> = None;
+        let mut cursor: Cursor = *self.state::<Cursor>(list);
+        let focused: bool = self.focused() == Some(list);
+        let moved: Option<usize> = if focused {
+            self.selectKeys(&mut cursor, selected, count, &mut picked)
+        } else {
+            None
+        };
+        let reveal: Option<usize> = moved.or(style.m_reveal).filter(|index| *index < count);
         self.together(|ui| {
             ui.stackAt("select list", inner, Stack::vertical().withGap(Space::None), |ui| {
                 ui.size(Size::Fixed(tall)).rows(
@@ -114,7 +126,14 @@ impl Ui<'_> {
                     |index| list.with(index),
                     |ui, index| {
                         let chosen: bool = selected == Some(index);
-                        picked = ui.selectRow(index, chosen, style, &item(index)).or(picked);
+                        let at: bool = focused && cursor.0 == Some(index);
+                        let clicked: Option<Picked> = ui.selectRow(index, (chosen, at), style, &item(index));
+                        if clicked.is_some() {
+                            cursor.0 = Some(index);
+
+                            ui.m_gui.m_focus.set(Some(list), false);
+                        }
+                        picked = clicked.or(picked);
                     },
                 );
             });
@@ -122,10 +141,47 @@ impl Ui<'_> {
         // over the bands that fade the last rows
         let edge: Color = theme.palette.get(Slot::WidgetBorder);
         self.painter().border(back, theme.rounding.widget, theme.sizes.border, edge);
+
+        *self.state::<Cursor>(list) = cursor;
+
+        let state: ItemState = self.interact(list, back, Sense::hover().focusable());
+        if cursor.0.is_none() {
+            super::focusRing(self, &state);
+        }
+        self.add(state, Look::None);
         picked
     }
 
-    fn selectRow(&mut self, index: usize, chosen: bool, style: &SelectStyle<'_>, item: &SelectItem) -> Option<Picked> {
+    // arrows walk the rows, enter picks one and space flips it, returns the row to show
+    fn selectKeys(
+        &mut self,
+        cursor: &mut Cursor,
+        selected: Option<usize>,
+        count: usize,
+        picked: &mut Option<Picked>,
+    ) -> Option<usize> {
+        let steps: f64 = self.keySteps(Key::Down, Key::Up);
+        if steps != 0.0 {
+            let next: f64 = cursor.0.or(selected).map_or(0.0, |row| row as f64 + steps);
+            cursor.0 = Some(next.clamp(0.0, (count - 1) as f64) as usize);
+        }
+
+        let row: usize = cursor.0.or(selected).filter(|row| *row < count)?;
+        if self.eventsMut().take(Shortcut::plain(Key::Enter)) {
+            *picked = Some(Picked::Select(row));
+        } else if self.eventsMut().take(Shortcut::plain(Key::Space)) {
+            *picked = Some(Picked::Toggle(row));
+        }
+        (steps != 0.0).then_some(row)
+    }
+
+    fn selectRow(
+        &mut self,
+        index: usize,
+        (chosen, at): (bool, bool),
+        style: &SelectStyle<'_>,
+        item: &SelectItem,
+    ) -> Option<Picked> {
         let skin: Style = self.theme().style;
         let theme: Theme = *self.theme();
         let room: Rect = self.available();
@@ -134,8 +190,8 @@ impl Ui<'_> {
         let side: f32 = theme.sizes.check;
         let square: Rect = Rect::new(rect.x + skin.select.pad, rect.y + (rect.h - side) * 0.5, side, side);
         let zone: Rect = Rect::new(rect.x, rect.y, skin.select.pad + side + skin.select.split * 0.5, rect.h);
-        let flip: ItemState = self.interact(id.with("flip"), zone, Sense::click().focusable());
-        let state: ItemState = self.interact(id, rect, Sense::click().focusable());
+        let flip: ItemState = self.interact(id.with("flip"), zone, Sense::click());
+        let state: ItemState = self.interact(id, rect, Sense::click());
 
         let lit: f32 = super::hovered(self, &state);
         self.painter().rect(rect, theme.faint().faded(lit));
@@ -152,7 +208,7 @@ impl Ui<'_> {
         let text: Rect = Rect::new(left, rect.y, rect.right() - skin.select.pad - left, rect.h);
         self.faded(share, |ui| ui.selectText(text, style, item));
 
-        super::focusRing(self, &state);
+        super::focusRing(self, &ItemState { m_focused: at, ..state });
 
         self.add(flip, Look::None).said(Role::Check, &item.m_title, if item.m_enabled { "on" } else { "off" });
 
