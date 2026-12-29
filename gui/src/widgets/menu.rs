@@ -96,6 +96,19 @@ impl<'f> Ui<'f> {
         }
     }
 
+    // a push button that opens a menu below it
+    pub fn menuButton(&mut self, text: &str, tip: &str, add: impl FnOnce(&mut Self)) {
+        let response: Response<'_, 'f> = self.button(text).tip(tip);
+        let (id, anchor, clicked): (Id, Rect, bool) = (response.id().with("menu"), response.rect(), response.clicked());
+        if clicked {
+            let open: bool = popup::opened(self, id);
+            popup::set(self, id, !open);
+        }
+
+        let width: f32 = self.theme().sizes.field;
+        popup::show(self, id, anchor, Side::Below, width, add);
+    }
+
     // one action in a menu with its shortcut shown on the right, picking it closes the menus
     pub fn menuItem(&mut self, text: &str, shortcut: &str) -> Response<'_, 'f> {
         let state: ItemState = self.action(text, shortcut, false);

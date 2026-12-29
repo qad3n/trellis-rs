@@ -1,7 +1,6 @@
 use super::Look;
 use super::button::buttonWidth;
 use super::image::Fit;
-use super::popup::{self, Side};
 use super::selection::Selection;
 use crate::context::{Id, Ui};
 use crate::headless::Role;
@@ -381,15 +380,7 @@ impl<'f> Ui<'f> {
 
     // the folded row actions behind one button
     fn moreActions(&mut self, list: &mut List, actions: &[ActionRow]) {
-        let response: Response<'_, 'f> = self.button(MORE).tip("Copy, rename or remove the selected rows");
-        let (id, anchor, clicked): (Id, Rect, bool) = (response.id().with("more"), response.rect(), response.clicked());
-        if clicked {
-            let open: bool = popup::opened(self, id);
-            popup::set(self, id, !open);
-        }
-
-        let width: f32 = self.theme().sizes.field;
-        popup::show(self, id, anchor, Side::Below, width, |ui| ui.actionItems(list, actions));
+        self.menuButton(MORE, "Copy, rename or remove the selected rows", |ui| ui.actionItems(list, actions));
     }
 
     fn listKeys(&mut self, list: &mut List, count: usize, label: &impl Fn(usize) -> String) {
