@@ -453,8 +453,12 @@ impl Dock {
 
     // takes a view out of wherever it is and remembers its stack for a later open
     fn detach(&mut self, view: &str, commands: &mut Commands) {
-        if let Some(spot) = self.m_root.spot(view, self.m_area) {
+        if let Some(mut spot) = self.m_root.spot(view, self.m_area) {
             self.m_last.retain(|spot| spot.m_view != view);
+
+            if let Some(nook) = &mut spot.m_nook {
+                Node::recall(nook, &self.m_last);
+            }
             self.m_last.push(spot);
         }
 
@@ -611,6 +615,32 @@ mod tests {
             assert!(dock.closed(window, &mut commands));
 
             assert_eq!(rects(&dock), before, "{view}");
+        }
+    }
+
+    #[test]
+    fn viewsDockBackInAnyOrder() {
+        let mut commands: Commands = Commands::default();
+        for out in [["log", "info", "nav"], ["info", "nav", "log"], ["nav", "log", "info"]] {
+            for back in [[0, 1, 2], [2, 1, 0], [1, 2, 0], [0, 2, 1]] {
+                let mut dock: Dock = dock();
+                let before: Vec<(u32, Rect)> = rects(&dock);
+                for view in out {
+                    dock.popOut(view, &mut commands);
+                }
+
+                for index in back {
+                    dock.m_windows.retain(|(_, name)| name != out[index]);
+
+                    dock.place(out[index]);
+                }
+
+                let after: Vec<(u32, Rect)> = rects(&dock);
+                for ((id, old), (_, new)) in before.iter().zip(&after) {
+                    let off: f32 = (old.x - new.x).abs() + (old.y - new.y).abs() + (old.w - new.w).abs();
+                    assert!(off < 1.0, "{out:?} {back:?} stack {id}: {old:?} {new:?}");
+                }
+            }
         }
     }
 

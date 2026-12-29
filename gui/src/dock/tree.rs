@@ -267,6 +267,16 @@ impl Node {
         ids
     }
 
+    // stacks that are out and sat among these neighbours count as neighbours too
+    pub fn recall(nook: &mut Nook, away: &[Spot]) {
+        for spot in away {
+            let within = |near: &Nook| near.m_beside.iter().all(|id| nook.m_beside.contains(id));
+            if spot.m_nook.as_ref().is_some_and(within) {
+                nook.m_beside.push(spot.m_stack);
+            }
+        }
+    }
+
     // where a view sits now
     pub fn spot(&self, view: &str, area: Rect) -> Option<Spot> {
         let stack: &Stack = self.find(&|stack| stack.holds(view))?;
