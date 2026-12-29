@@ -18,13 +18,13 @@
 		public static bool Enabled = true;
 
 		[Config]
-		public static float Speed = 1f;
+		public static float Speed = 1.4f;
 
 		[Config]
 		public static bool ReducedMotion;
 
 		[Config]
-		public static float MotionAmount = 1f;
+		public static float MotionAmount = 0.7f;
 
 		[Config]
 		public static float DimStrength = 1f;
@@ -39,7 +39,7 @@
 		public static bool TabTransitions = true;
 
 		[Config]
-		public static bool StaggerBlocks = true;
+		public static bool StaggerBlocks;
 
 		[Config]
 		public static bool ContainerShuffle = true;
