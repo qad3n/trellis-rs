@@ -1,8 +1,9 @@
 #![allow(clippy::unwrap_used)]
 
 use std::cell::Cell;
+use trellis_core::math::Rect;
 use trellis_gui::headless::{Capture, Script, Shot, runUi};
-use trellis_gui::{Choices, Scroll, Ui};
+use trellis_gui::{Choices, Response, Scroll, Ui};
 
 const LONG: [&str; 14] = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "Zulu"];
 
@@ -165,4 +166,24 @@ fn aDoubleClickTakesTheWholeText() {
         ui.input(&mut name, "");
     });
     assert_eq!(name, "x");
+}
+
+#[test]
+fn aRevealedItemScrollsSidewaysIntoView() {
+    let capture: Capture = drive(&["wait:4"], |ui| {
+        ui.scroll(Scroll::Vertical, |ui| {
+            ui.scroll(Scroll::Horizontal, |ui| {
+                ui.horizontal(|ui| {
+                    for label in LONG {
+                        let shown: Response<'_, '_> = ui.button(label);
+                        if label == "Zulu" {
+                            shown.scrollTo();
+                        }
+                    }
+                });
+            });
+        });
+    });
+    let last: Rect = capture.m_tree.find("Zulu", 0).unwrap().m_rect;
+    assert!(last.right() <= 500.0, "the last button ends at {}", last.right());
 }

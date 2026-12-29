@@ -351,8 +351,13 @@ impl<'f> Ui<'f> {
             let band: f32 = skin.scroll.band.min(((view.h - target.h) * 0.5).max(0.0));
             offset.y = reveal(offset.y, view.h, top - band..top + target.h + band).clamp(0.0, limit.y);
 
+            let left: f32 = target.x - region.x;
+            if axes.horizontal() {
+                offset.x = reveal(offset.x, view.w, left..left + target.w).clamp(0.0, limit.x);
+            }
+
             // where it comes to rest for the scroll view around this one
-            let rest: Rect = Rect::new(target.x, view.y + top - offset.y, target.w, target.h);
+            let rest: Rect = Rect::new(view.x + left - offset.x, view.y + top - offset.y, target.w, target.h);
             self.m_gui.m_reveal = Some(rest);
         } else {
             self.m_gui.m_reveal = outer;
