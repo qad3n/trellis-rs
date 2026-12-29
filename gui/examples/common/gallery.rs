@@ -6,7 +6,7 @@ use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 use trellis_gui::host::{App, Commands, Frame, WindowKey, WindowSpec};
 use trellis_gui::{
-    Cell, CheckMark, Column, Dock, FilePicker, Fit, FontSet, Gui, GuiError, HeaderShape, Home, Key, Level, List,
+    Align, Cell, CheckMark, Column, Dock, FilePicker, Fit, FontSet, Gui, GuiError, HeaderShape, Home, Key, Level, List,
     PickMode, Preset, Rainbow, Response, RowAction, Scale, Scroll, Shortcut, Size, Slot, Sort, Space, Stack, Status,
     Tab, TabBar, TabMark, Table, TextStyle, Theme, ThumbShape, Tree, Ui, View,
 };
@@ -43,6 +43,7 @@ mod layout {
     pub const SCROLL_ROWS: usize = 10000;
     pub const TABLE_ROWS: usize = 10000;
     pub const VIEW_HEIGHT: f32 = 240.0;
+    pub const PAGE_WIDTH: f32 = 720.0;
     pub const NAME_WIDTH: f32 = 220.0;
     pub const NUMBER_WIDTH: f32 = 120.0;
     pub const CHECKER: u32 = 16;
@@ -532,7 +533,11 @@ impl Demo {
     fn page(&mut self, ui: &mut Ui<'_>) {
         // a scroll place of its own for every page
         ui.id(self.m_page, |ui| {
-            ui.fill().scroll(Scroll::Vertical, |ui| self.pageBody(ui));
+            ui.fill().scroll(Scroll::Vertical, |ui| {
+                let width: f32 = ui.available().w.min(layout::PAGE_WIDTH);
+                let line: Stack = Stack::horizontal().withAlign(Align::Start);
+                ui.stack(line, |ui| ui.size(Size::Fixed(width)).vertical(|ui| self.pageBody(ui)));
+            });
         });
     }
 
@@ -631,9 +636,11 @@ impl Demo {
         }
         ui.label(&format!("Showing the {} tab", TABS[self.m_tabs.m_selected.min(TABS.len() - 1)]));
 
-        if ui.button("Open floating window").tip("A window you can move and resize").clicked() {
-            self.m_floating = true;
-        }
+        ui.row(|ui| {
+            if ui.button("Open floating window").tip("A window you can move and resize").clicked() {
+                self.m_floating = true;
+            }
+        });
 
         ui.label("A virtual list of ten thousand rows");
 
@@ -724,18 +731,20 @@ impl Demo {
 
     fn overlayPage(&mut self, ui: &mut Ui<'_>) {
         ui.heading("Menus and overlays");
-        ui.button("Right click me").tip("Opens a context menu on right click").contextMenu(|ui| {
-            ui.menuItem("Copy", "Ctrl+C").tip("Copy this item");
-            ui.menuItem("Paste", "Ctrl+V").tip("Paste over this item");
-            ui.menu("More", |ui| {
-                ui.menuCheck(&mut self.m_snap, "Snap to grid", "").tip("Flip the snap setting");
-                ui.enabled(false).menuItem("Delete", "Del").tip("Nothing here can be deleted");
+        ui.row(|ui| {
+            ui.button("Right click me").tip("Opens a context menu on right click").contextMenu(|ui| {
+                ui.menuItem("Copy", "Ctrl+C").tip("Copy this item");
+                ui.menuItem("Paste", "Ctrl+V").tip("Paste over this item");
+                ui.menu("More", |ui| {
+                    ui.menuCheck(&mut self.m_snap, "Snap to grid", "").tip("Flip the snap setting");
+                    ui.enabled(false).menuItem("Delete", "Del").tip("Nothing here can be deleted");
+                });
             });
-        });
 
-        if ui.button("Open dialog").tip("A modal dialog that blocks the page").clicked() {
-            self.m_dialog = true;
-        }
+            if ui.button("Open dialog").tip("A modal dialog that blocks the page").clicked() {
+                self.m_dialog = true;
+            }
+        });
 
         ui.row(|ui| {
             let levels: [(Level, &str); 4] = [

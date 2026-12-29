@@ -183,9 +183,11 @@ impl MotionDemo {
             });
         });
 
-        if ui.button("Spawn a toast").tip(look::TOAST_HOLD).clicked() {
-            ui.toast(Level::Info, look::TOAST_HOLD);
-        }
+        ui.row(|ui| {
+            if ui.button("Spawn a toast").tip(look::TOAST_HOLD).clicked() {
+                ui.toast(Level::Info, look::TOAST_HOLD);
+            }
+        });
     }
 }
 
