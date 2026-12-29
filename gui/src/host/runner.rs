@@ -62,14 +62,17 @@ impl<A: App> Host<A> {
             self.open(eventLoop, key, &spec)?;
         }
 
-        for key in std::mem::take(&mut self.m_commands.m_close) {
-            let Some(closed) = self.m_windows.remove(&key) else {
-                continue;
-            };
+        // a closing window can take others along
+        while !self.m_commands.m_close.is_empty() {
+            for key in std::mem::take(&mut self.m_commands.m_close) {
+                let Some(closed) = self.m_windows.remove(&key) else {
+                    continue;
+                };
 
-            self.m_keys.remove(&closed.m_window.id());
+                self.m_keys.remove(&closed.m_window.id());
 
-            self.m_app.closed(key, &mut self.m_commands);
+                self.m_app.closed(key, &mut self.m_commands);
+            }
         }
 
         for key in std::mem::take(&mut self.m_commands.m_redraw) {
