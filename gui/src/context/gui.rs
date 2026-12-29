@@ -72,6 +72,8 @@ pub struct Gui {
     pub(crate) m_wasDisabled: FxHashSet<Id>,
     // every text field seen, so a page can tell typing from its own shortcuts
     pub(crate) m_texts: FxHashSet<Id>,
+    // a keybind took the keys of the frame
+    pub(crate) m_listening: bool,
     pub(crate) m_blockers: Vec<(Plane, Rect)>,
     pub(crate) m_lastBlockers: Vec<(Plane, Rect)>,
     // floating windows from back to front, a press raises one to the end
@@ -140,6 +142,7 @@ impl Gui {
             m_disabled: FxHashSet::default(),
             m_wasDisabled: FxHashSet::default(),
             m_texts: FxHashSet::default(),
+            m_listening: false,
             m_blockers: Vec::new(),
             m_lastBlockers: Vec::new(),
             m_order: Vec::new(),
@@ -244,6 +247,9 @@ impl Gui {
     // a text field has the keyboard
     pub fn typing(&self) -> bool { self.m_focus.m_id.is_some_and(|id| self.m_texts.contains(&id)) }
 
+    // a keybind waits for its keys
+    pub fn listening(&self) -> bool { self.m_listening }
+
     // runs one frame of interface for a window and plays it into the frame's draw list
     pub fn frame<R>(&mut self, window: WindowKey, frame: &mut Frame<'_>, build: impl FnOnce(&mut Ui<'_>) -> R) -> R {
         self.begin(frame);
@@ -298,6 +304,7 @@ impl Gui {
         self.m_clock.sync(now, self.m_theme.motion, prefs, frame.m_snap);
 
         self.m_moving = false;
+        self.m_listening = false;
 
         self.m_fonts.borrow_mut().setScale(scale);
 

@@ -212,6 +212,8 @@ impl<'f> Ui<'f> {
             return;
         }
 
+        self.m_gui.m_listening = true;
+
         let caught: Catch = catch(capture.m_held, self.events().taps());
 
         self.eventsMut().retainKeys(|_| false);
