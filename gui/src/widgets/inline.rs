@@ -15,9 +15,9 @@ mod layout {
     }
 }
 
-// the width the controls beside a toggle took last frame
-#[derive(Clone, Copy, Debug, Default)]
-struct Span(f32);
+// the width the controls beside a toggle took last frame and the height they asked for
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Span(f32, f32);
 
 // how the controls beside a toggle show this frame
 #[derive(Clone, Copy, Debug)]
@@ -109,7 +109,13 @@ impl<'f> Ui<'f> {
         } else {
             0.0
         };
-        let line: f32 = skin.inline.height.unwrap_or(theme.sizes.entry);
+        // a full control at the end of a short line is never cut
+        let beside: f32 = if side.is_some() && span > 0.0 {
+            self.state::<Span>(id).1
+        } else {
+            0.0
+        };
+        let line: f32 = skin.inline.height.unwrap_or(theme.sizes.entry).max(beside.min(theme.sizes.entry));
         let row: Rect = self.place(Vec2::new(width, tall.max(line)));
         let press: Rect = Rect::new(row.x, row.y, lead + written, row.h);
         let mut state: ItemState = self.interact(id, press, Sense::click().focusable());
@@ -161,9 +167,10 @@ impl<'f> Ui<'f> {
         self.m_disabled -= u32::from(!side.m_live);
         self.m_popups.m_close = closing;
 
-        let taken: f32 = closed.map_or(0.0, |region| region.content().x);
-        if taken != span {
-            self.state::<Span>(id).0 = taken;
+        let (taken, tall): (f32, f32) = closed.map_or((0.0, 0.0), |region| (region.content().x, region.asked()));
+        let next: Span = Span(taken, tall);
+        if *self.state::<Span>(id) != next {
+            *self.state::<Span>(id) = next;
 
             self.repaint();
         }

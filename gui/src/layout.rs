@@ -155,6 +155,9 @@ pub(crate) struct Region {
 }
 
 impl Region {
+    // the widest across any item asked for
+    pub(crate) fn asked(&self) -> f32 { self.m_line }
+
     // the height the next text line stretches to, only the first item of a field takes it
     pub(crate) fn lead(&self) -> f32 { if self.m_count == 0 { self.m_lead } else { 0.0 } }
 
