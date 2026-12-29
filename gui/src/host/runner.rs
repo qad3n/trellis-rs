@@ -11,7 +11,7 @@ use winit::dpi::{LogicalPosition, LogicalSize, PhysicalPosition, PhysicalSize};
 use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::monitor::MonitorHandle;
-use winit::window::{CursorIcon, Icon, Window, WindowAttributes, WindowId};
+use winit::window::{CursorIcon, Icon, Window, WindowAttributes, WindowId, WindowLevel};
 
 const VSYNC: bool = true;
 
@@ -292,11 +292,17 @@ impl<A: App> ApplicationHandler for Host<A> {
 
 fn attributes(eventLoop: &ActiveEventLoop, spec: &WindowSpec) -> WindowAttributes {
     let size: LogicalSize<u32> = LogicalSize::new(spec.m_width, spec.m_height);
+    let level: WindowLevel = if spec.m_topmost {
+        WindowLevel::AlwaysOnTop
+    } else {
+        WindowLevel::Normal
+    };
     let mut attributes: WindowAttributes = Window::default_attributes()
         .with_title(spec.m_title.clone())
         .with_inner_size(size)
         .with_decorations(spec.m_decorated)
         .with_resizable(spec.m_resizable)
+        .with_window_level(level)
         .with_window_icon(spec.m_icon.as_ref().and_then(icon));
     // tiling compositors float a window that cannot change size
     if !spec.m_resizable {

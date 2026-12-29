@@ -53,6 +53,7 @@ impl App for Panel {
             m_decorated: false,
             m_resizable: false,
             m_centered: true,
+            m_topmost: false,
             m_icon: None,
         });
     }

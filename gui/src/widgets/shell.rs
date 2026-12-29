@@ -18,6 +18,7 @@ pub struct Shell<'a> {
     m_footer: [&'a str; 2],
     m_action: &'a str,
     m_stripe: bool,
+    m_bare: bool,
 }
 
 // what the window buttons asked for this frame
@@ -58,6 +59,12 @@ impl<'a> Shell<'a> {
         self.m_stripe = true;
         self
     }
+
+    // no minimize or close button
+    pub fn withoutButtons(mut self) -> Self {
+        self.m_bare = true;
+        self
+    }
 }
 
 impl Ui<'_> {
@@ -88,10 +95,13 @@ impl Ui<'_> {
             );
         }
 
-        let left: f32 = band.right() - band.h * 2.0;
-        let mut action: ShellAction = self.shellButtons(band);
+        let (mut action, taken): (ShellAction, f32) = if shell.m_bare {
+            (ShellAction::default(), 0.0)
+        } else {
+            (self.shellButtons(band), band.h * 2.0)
+        };
 
-        self.shellTitle(shell, Rect::new(band.x, band.y, left - band.x, band.h - theme.sizes.bar));
+        self.shellTitle(shell, Rect::new(band.x, band.y, band.w - taken, band.h - theme.sizes.bar));
 
         let written: bool = shell.m_footer.iter().chain([&shell.m_action]).any(|text| !text.is_empty());
         let foot: f32 = if written {

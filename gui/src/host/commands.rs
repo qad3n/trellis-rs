@@ -36,6 +36,8 @@ pub struct WindowSpec {
     pub m_resizable: bool,
     // opens in the middle of the screen where the system allows it
     pub m_centered: bool,
+    // wayland has no such request
+    pub m_topmost: bool,
     pub m_icon: Option<WindowIcon>,
 }
 
@@ -49,6 +51,7 @@ impl Default for WindowSpec {
             m_decorated: true,
             m_resizable: true,
             m_centered: false,
+            m_topmost: false,
             m_icon: None,
         }
     }
