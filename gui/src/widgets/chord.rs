@@ -33,6 +33,8 @@ impl Display for Bind {
         match self {
             Self::Key(Key::Function(number)) => write!(out, "F{number}"),
             Self::Key(Key::Char(letter)) => write!(out, "{}", letter.to_uppercase()),
+            Self::Key(Key::Keypad(sign)) => write!(out, "Keypad {sign}"),
+            Self::Key(Key::Code(code)) => write!(out, "Key {code}"),
             Self::Key(key) => {
                 let name: &str = NAMES.iter().find(|(known, _)| known == key).map_or("", |(_, name)| name);
                 out.write_str(name)

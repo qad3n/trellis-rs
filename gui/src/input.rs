@@ -1,6 +1,6 @@
 use crate::host::{KeyInput, Modifiers, PointerButton, RawInput};
 use trellis_core::Vec2;
-use winit::keyboard::{Key as WindowKey, KeyCode, NamedKey, PhysicalKey};
+use winit::keyboard::{Key as WindowKey, KeyCode, NamedKey, NativeKey, PhysicalKey};
 
 // pointer thresholds in logical pixels and seconds
 mod limits {
@@ -30,6 +30,9 @@ pub enum Key {
     PageDown,
     Function(u8),
     Char(char),
+    Keypad(char),
+    // key only the host can name
+    Code(u16),
 }
 
 const NAMED: [(NamedKey, Key); 27] = [
@@ -82,6 +85,26 @@ const DIGITS: [(KeyCode, char); 10] = [
     (KeyCode::Digit7, '7'),
     (KeyCode::Digit8, '8'),
     (KeyCode::Digit9, '9'),
+];
+
+// keypad keys stay apart from the row above the letters in a chord
+const KEYPAD: [(KeyCode, char); 16] = [
+    (KeyCode::Numpad0, '0'),
+    (KeyCode::Numpad1, '1'),
+    (KeyCode::Numpad2, '2'),
+    (KeyCode::Numpad3, '3'),
+    (KeyCode::Numpad4, '4'),
+    (KeyCode::Numpad5, '5'),
+    (KeyCode::Numpad6, '6'),
+    (KeyCode::Numpad7, '7'),
+    (KeyCode::Numpad8, '8'),
+    (KeyCode::Numpad9, '9'),
+    (KeyCode::NumpadDecimal, '.'),
+    (KeyCode::NumpadDivide, '/'),
+    (KeyCode::NumpadMultiply, '*'),
+    (KeyCode::NumpadSubtract, '-'),
+    (KeyCode::NumpadAdd, '+'),
+    (KeyCode::NumpadEqual, '='),
 ];
 
 // anything a key chord can hold
@@ -347,6 +370,7 @@ fn known(key: &WindowKey) -> Option<Key> {
     match key {
         WindowKey::Named(named) => NAMED.iter().find(|(known, _)| known == named).map(|(_, key)| *key),
         WindowKey::Character(text) => Some(Key::Char(text.chars().next()?.to_lowercase().next()?)),
+        WindowKey::Unidentified(NativeKey::Windows(code)) => Some(Key::Code(*code)),
         _ => None,
     }
 }
@@ -354,12 +378,14 @@ fn known(key: &WindowKey) -> Option<Key> {
 fn extra(button: PointerButton) -> bool { !matches!(button, PointerButton::Primary | PointerButton::Secondary) }
 
 fn tap(input: &KeyInput) -> Option<Tap> {
-    let digit: Option<char> =
-        DIGITS.iter().find(|(code, _)| input.m_code == PhysicalKey::Code(*code)).map(|(_, digit)| *digit);
+    let placed = |row: &[(KeyCode, char)]| {
+        row.iter().find(|(code, _)| input.m_code == PhysicalKey::Code(*code)).map(|(_, sign)| *sign)
+    };
+    let place: Option<Key> = placed(&DIGITS).map(Key::Char).or_else(|| placed(&KEYPAD).map(Key::Keypad));
     let modifier: Option<Bind> =
         MODIFIERS.iter().find(|(named, _)| input.m_key == WindowKey::Named(*named)).map(|(_, bind)| *bind);
-    let bind: Bind = match (digit, modifier) {
-        (Some(digit), _) => Bind::Key(Key::Char(digit)),
+    let bind: Bind = match (place, modifier) {
+        (Some(place), _) => Bind::Key(place),
         (None, Some(modifier)) => modifier,
         (None, None) => Bind::Key(known(&input.m_key)?),
     };

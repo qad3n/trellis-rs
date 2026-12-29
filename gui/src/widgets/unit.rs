@@ -37,6 +37,8 @@ pub enum Unit<'a> {
     Metres,
     Percent,
     Custom(&'a str),
+    // the whole text in place of the number
+    Shown(&'a str),
     // whole metres where the maximum means no limit
     Distance,
 }
@@ -44,7 +46,7 @@ pub enum Unit<'a> {
 impl<'a> Unit<'a> {
     fn suffix(self) -> &'a str {
         match self {
-            Self::Plain => "",
+            Self::Plain | Self::Shown(_) => "",
             Self::Factor => "x",
             Self::Pixels => "px",
             Self::Metres | Self::Distance => "m",
@@ -94,6 +96,10 @@ impl<'a> Gauge<'a> {
     pub(crate) fn text(&self, value: f64) -> String {
         if self.m_unit == Unit::Distance && value >= self.m_max {
             return NO_LIMIT.to_string();
+        }
+
+        if let Unit::Shown(text) = self.m_unit {
+            return text.to_string();
         }
 
         let places: usize = match self.m_unit {

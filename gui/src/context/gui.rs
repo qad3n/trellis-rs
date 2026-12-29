@@ -236,6 +236,14 @@ impl Gui {
     // fixes the clock for headless runs so animations and tooltips are repeatable
     pub fn setClock(&mut self, seconds: Option<f64>) { self.m_fixed = seconds; }
 
+    // some window, popup or notice of the last frame holds the point
+    pub fn covers(&self, point: Vec2) -> bool {
+        self.m_lastBlockers.iter().map(|(_, rect)| rect).chain(&self.m_lastPopupRects).any(|rect| rect.contains(point))
+    }
+
+    // a text field has the keyboard
+    pub fn typing(&self) -> bool { self.m_focus.m_id.is_some_and(|id| self.m_texts.contains(&id)) }
+
     // runs one frame of interface for a window and plays it into the frame's draw list
     pub fn frame<R>(&mut self, window: WindowKey, frame: &mut Frame<'_>, build: impl FnOnce(&mut Ui<'_>) -> R) -> R {
         self.begin(frame);

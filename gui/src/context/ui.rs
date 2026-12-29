@@ -144,7 +144,7 @@ impl<'f> Ui<'f> {
     pub fn focused(&self) -> Option<Id> { self.m_gui.m_focus.m_id }
 
     // true while a text field holds the keyboard, so plain letter shortcuts stay quiet
-    pub fn typing(&self) -> bool { self.m_gui.m_focus.m_id.is_some_and(|id| self.m_gui.m_texts.contains(&id)) }
+    pub fn typing(&self) -> bool { self.m_gui.typing() }
 
     pub fn setFocus(&mut self, id: Option<Id>) { self.m_gui.m_focus.set(id, true); }
 
