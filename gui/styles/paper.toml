@@ -49,6 +49,10 @@ mark = "switch"
 [style.mixes]
 inset = 0.0
 
+[style.fieldset]
+ink = "muted_text"
+edge = "widget_border"
+
 [style.section]
 header = "plain"
 

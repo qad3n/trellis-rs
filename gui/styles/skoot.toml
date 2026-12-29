@@ -169,6 +169,12 @@ mark_right = 4.0
 mark_ink = "#a2a2a2"
 mark_shade = "#0a0a0a"
 
+[style.fieldset]
+text = "small_strong"
+ink = "#d5d5d5"
+edge = "#303030"
+relief = "shadow"
+
 [style.entry]
 reveal = 46.0
 apply = 60.0

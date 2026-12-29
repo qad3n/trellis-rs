@@ -65,6 +65,7 @@ pub(crate) mod edges;
 mod empty;
 mod entry;
 mod field;
+mod fieldset;
 mod files;
 mod glyph;
 mod image;
@@ -138,6 +139,7 @@ pub(crate) enum Look {
     Section { title: String, trailing: String, open: f32 },
     Header { text: String, trailing: String },
     BoxTitle { text: String, trailing: String },
+    Legend(String),
     Badge { text: String, status: Status, press: bool },
     Progress(Option<f32>),
     Image { sprite: Option<trellis_render::Sprite>, fit: Fit },
@@ -203,6 +205,8 @@ pub(crate) fn describe(item: &Item) -> Option<Note> {
             Note::new(Role::Header, text, trailing, false)
         }
 
+        Look::Legend(text) => Note::new(Role::Header, text, "", false),
+
         Look::Badge { text, .. } => Note::new(Role::Badge, text, "", false),
         Look::Progress(amount) => Note::new(Role::Progress, "", &amount.map_or(String::new(), percent), false),
         Look::Image { .. } => Note::new(Role::Image, "", "", false),
@@ -247,6 +251,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item) {
         Look::Section { title, trailing, open } => section::paint(ui, item, [title, trailing], *open),
         Look::Header { text, trailing } => section::paintHeader(ui, item, text, trailing),
         Look::BoxTitle { text, trailing } => casing::paintTitle(ui, item, text, trailing),
+        Look::Legend(text) => fieldset::paint(ui, item, text),
         Look::Badge { text, status, press } => badge::paint(ui, item, text, *status, *press),
         Look::Progress(amount) => progress::paint(ui, item, *amount),
         Look::Image { sprite, fit } => image::paint(ui, item, sprite.as_ref(), *fit),

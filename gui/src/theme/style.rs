@@ -59,6 +59,13 @@ impl<T: Checked, const N: usize> Checked for Few<T, N> {
     fn check(&self, name: &str) -> Result<(), GuiError> { self.iter().try_for_each(|item| item.check(name)) }
 }
 
+mod legend {
+    use super::Tint;
+
+    pub const INK: Tint = Tint::Fixed([0x60, 0xA0, 0xDC, u8::MAX]);
+    pub const EDGE: Tint = Tint::Fixed([0x60, 0x60, 0x60, u8::MAX]);
+}
+
 mod capacity {
     pub const RINGS: usize = 6;
     pub const CROWN: usize = 8;
@@ -279,6 +286,21 @@ sections! {
         blink: f32 = 0.53,
         // line under focused field in place of the usual one
         rule: Option<f32> = None,
+    }
+    // line boxes around parts of a form
+    fieldset: FieldsetStyle {
+        text: TextStyle = TextStyle::Small,
+        ink: Option<Tint> = Some(legend::INK),
+        edge: Option<Tint> = Some(legend::EDGE),
+        relief: Relief = Relief::None,
+        // legend start from box edge
+        left: f32 = 14.0,
+        // break in line around legend
+        gap: f32 = 4.0,
+        // room above box for legend
+        lift: f32 = 7.0,
+        pad_x: f32 = 12.0,
+        pad_y: f32 = 9.0,
     }
     // lines around a window from outside in
     frame: FrameStyle {
