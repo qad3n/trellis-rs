@@ -1,9 +1,11 @@
+use super::glyph;
 use crate::context::{Id, Ui};
 use crate::layout::{Align, Stack, WIDE};
 use crate::motion::Part;
 use crate::paint::{Painter, grid};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::{Face, FontSet, TextStyle};
+use crate::theme::style::ScrollStyle;
 use crate::theme::{Slot, Style, Theme};
 use std::cell::RefMut;
 use std::hash::BuildHasher;
@@ -19,6 +21,15 @@ mod fade {
 mod bar {
     // presence under which a bar is gone
     pub const FAINT: f32 = 0.004;
+}
+
+mod arrow {
+    use trellis_core::Vec2;
+
+    pub const SIZE: Vec2 = Vec2::new(5.0, 3.0);
+    // from right side then from the near end
+    pub const SIDE: f32 = 17.0;
+    pub const END: f32 = 9.0;
 }
 
 // which axes a scroll area moves along
@@ -133,6 +144,16 @@ fn reveal(offset: f32, view: f32, span: Range<f32>) -> f32 {
         return span.end - view;
     }
     offset
+}
+
+// small arrow near right end of a view edge
+fn arrowAt(view: Rect, top: bool) -> Rect {
+    let y: f32 = if top {
+        view.y + arrow::END - arrow::SIZE.y
+    } else {
+        view.bottom() - arrow::END
+    };
+    Rect::fromPosSize(Vec2::new(view.right() - arrow::SIDE, y), arrow::SIZE)
 }
 
 impl<'f> Ui<'f> {
@@ -409,7 +430,8 @@ impl<'f> Ui<'f> {
         let skin: Style = self.theme().style;
         let theme: Theme = *self.theme();
         let band: f32 = skin.scroll.band.min(view.h * 0.5);
-        let backdrop: Color = theme.panelFill().over(theme.palette.get(Slot::Window));
+        let ground: Color = self.m_gui.m_ground.unwrap_or(theme.panelFill());
+        let backdrop: Color = ground.over(theme.palette.get(Slot::Window));
         let above: f32 = (shown.y / skin.scroll.band).clamp(0.0, 1.0);
         let below: f32 = ((limit.y - shown.y) / skin.scroll.band).clamp(0.0, 1.0);
         let painter: &mut Painter = self.painter();
@@ -435,6 +457,10 @@ impl<'f> Ui<'f> {
                     [to, to, from, from]
                 };
                 painter.gradient(Rect::new(view.x, y, view.w, slice), colors);
+            }
+
+            if let Some(tint) = skin.scroll.arrow {
+                glyph::pointer(painter, arrowAt(view, top), top, tint.color(&theme.palette).faded(strength));
             }
         }
     }
@@ -503,9 +529,21 @@ impl<'f> Ui<'f> {
 
     // the track around the thumb and the thumb
     fn paintBar(&mut self, theme: &Theme, track: Rect, knob: Rect, upright: bool, lit: f32) {
+        let look: ScrollStyle = theme.style.scroll;
         let back: Color = theme.palette.get(Slot::TitleBar);
         let painter: &mut Painter = self.painter();
         let knob: Rect = painter.snap(knob);
+        if let Some(tint) = look.track {
+            let sides: Vec2 = if upright {
+                Vec2::new(look.inset, 0.0)
+            } else {
+                Vec2::new(0.0, look.inset)
+            };
+            painter.rect(track, tint.color(&theme.palette));
+            painter.rect(knob.insetBy(sides), theme.scrollThumb());
+            return;
+        }
+
         let (before, after): (Rect, Rect) = if upright {
             let end: f32 = knob.bottom();
             (

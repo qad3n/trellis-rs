@@ -3,9 +3,10 @@ use crate::host::PointerButton;
 use crate::motion::{Clock, Fade, Motion, Part};
 use crate::paint::{Painter, grid};
 use crate::response::{ItemState, Sense};
-use crate::theme::style::MenuStyle;
+use crate::theme::style::{MenuStyle, ScrollStyle};
 use crate::theme::{Slot, Style, Theme};
 use layout::{bar, fade};
+use trellis_core::Vec2;
 use trellis_core::math::easing::{edgeWeight, smoothStep};
 use trellis_core::math::{Color, Rect, spring};
 
@@ -179,9 +180,16 @@ fn length(track: f32, limit: f32, skin: &Style) -> f32 { (track * track / (limit
 
 fn paint(ui: &mut Ui<'_>, track: Rect, thumb: Rect, lit: f32) {
     let theme: Theme = *ui.theme();
+    let look: ScrollStyle = theme.style.scroll;
     let back: Color = theme.palette.get(Slot::TitleBar);
     let painter: &mut Painter = ui.painter();
     let thumb: Rect = painter.snap(thumb);
+    if let Some(tint) = look.track {
+        painter.rect(track, tint.color(&theme.palette));
+        painter.rect(thumb.insetBy(Vec2::new(look.inset, 0.0)), theme.scrollThumb());
+        return;
+    }
+
     let above: Rect = Rect::new(track.x, track.y, track.w, thumb.y - track.y);
     let below: Rect = Rect::new(track.x, thumb.bottom(), track.w, track.bottom() - thumb.bottom());
     for part in [above, below].into_iter().filter(|part| part.h > 0.0) {
