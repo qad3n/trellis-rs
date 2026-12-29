@@ -138,6 +138,20 @@ impl List {
     // scrolls the row into view next frame
     pub fn reveal(&mut self, row: usize) { self.m_reveal = Some(row); }
 
+    // selects and reveals the row the owner shows, call each frame before the list draws
+    pub fn follow(&mut self, row: Option<usize>) {
+        if self.m_selection.cursor().or(self.m_selection.first()) == row {
+            return;
+        }
+
+        self.m_selection.clear();
+        if let Some(row) = row {
+            self.m_selection.select(row);
+
+            self.reveal(row);
+        }
+    }
+
     fn act(&mut self, act: Act) {
         let rows: Vec<usize> = self.m_selection.rows().collect();
         let action: Option<RowAction> = match act {
