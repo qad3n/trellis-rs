@@ -1,14 +1,14 @@
+use super::open::{OpenBox, OpenFade, OpenInset, OpenStack, OpenSunk};
 use super::{Id, Ui};
 use crate::headless::Role;
 use crate::host::Cursor;
 use crate::layout::{Align, Axis, Memory, Region, Size, Stack, split};
-use crate::paint::{Layer, Mark, Painter};
+use crate::paint::{Layer, Painter};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
 use crate::theme::shape::LabelPlace;
 use crate::theme::style::RowsStyle;
 use crate::theme::{Slot, Space, Theme};
-use crate::widgets::casing;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 
@@ -21,7 +21,7 @@ struct Edge {
 
 impl Ui<'_> {
     // opens a child region where the parent would put its next item
-    fn open(&mut self, key: &str, padding: Vec2, build: impl FnOnce(Id, Rect, Memory) -> Region) -> Size {
+    pub(crate) fn open(&mut self, key: &str, padding: Vec2, build: impl FnOnce(Id, Rect, Memory) -> Region) -> Size {
         self.flushItem();
 
         let id: Id = self.makeId(key);
@@ -41,7 +41,7 @@ impl Ui<'_> {
     }
 
     // closes the child region and gives its size to the parent, a limit caps the main axis
-    fn close(&mut self, size: Size, padding: Vec2, limit: Option<f32>) -> (Rect, Vec2) {
+    pub(crate) fn close(&mut self, size: Size, padding: Vec2, limit: Option<f32>) -> (Rect, Vec2) {
         let Some(region) = self.closeRegion() else {
             tracing::warn!("scope closed with no open region");
             return (Rect::new(0.0, 0.0, 0.0, 0.0), Vec2::ZERO);
@@ -89,15 +89,9 @@ impl Ui<'_> {
         limit: Option<f32>,
         add: impl FnOnce(&mut Self) -> R,
     ) -> (R, Rect, Vec2) {
-        let theme: &Theme = self.theme();
-        let gap: f32 = theme.spacing.get(stack.m_gap);
-        let size: Size = self.open("stack", padding, |id, rect, memory| {
-            let least: Option<f32> = cross.map(|least| least - stack.m_axis.cross(padding) * 2.0);
-            let known: Option<f32> = least.map(|least| least.max(memory.m_cross));
-            Region::new(id, rect, stack.m_axis, gap, stack.m_align, known, memory).withLeast(least.unwrap_or(0.0))
-        });
+        let open: OpenStack = self.beginPadded(stack, padding, cross, limit);
         let result: R = add(self);
-        let (rect, content): (Rect, Vec2) = self.close(size, padding, limit);
+        let (rect, content): (Rect, Vec2) = self.endStack(open);
         (result, rect, content)
     }
 
@@ -430,83 +424,35 @@ impl Ui<'_> {
 
     // a padded box filled with a palette slot behind its content, returns the rect it took
     pub(crate) fn boxed<R>(&mut self, slot: Slot, add: impl FnOnce(&mut Self) -> R) -> (R, Rect) {
-        self.flushItem();
-
-        let mark: Mark = self.m_gui.m_painter.reserve();
-        let theme: Theme = self.m_gui.m_theme;
-        let (pad, lift): (Vec2, f32) = (theme.style.card.pad(theme.spacing.md), casing::lift(&theme));
-        let (result, taken, _): (R, Rect, Vec2) = self.scopePadded(Stack::vertical(), pad, None, None, |ui| {
-            let content: Rect = ui.available();
-
-            ui.region().advance(lift);
-
-            ui.m_frame = Some(content.insetBy(-pad).splitTop(lift).1);
-            add(ui)
-        });
-        let rect: Rect = taken.splitTop(lift).1;
-        let border: Color = theme.palette.get(Slot::Border);
-        let (fill, edge): (Color, Color) = match slot {
-            Slot::Panel => (theme.panelFill(), border),
-            Slot::Container => (theme.blockFill(), theme.blockEdge()),
-            other => (theme.palette.get(other), border),
-        };
-        self.m_gui.m_painter.fillMark(mark, |painter| {
-            casing::casing(painter, &theme, rect, |painter, radius| {
-                painter.framed(rect, radius, theme.sizes.border, fill, edge);
-            });
-        });
-        (result, rect)
+        let open: OpenBox = self.beginBox(slot);
+        let result: R = add(self);
+        (result, self.endGroup(open))
     }
 
     // a sunk box behind the rows of an open section
     pub(crate) fn sunk<R>(&mut self, add: impl FnOnce(&mut Self) -> R) -> R {
-        self.flushItem();
+        let open: OpenSunk = self.beginSunk();
+        let result: R = add(self);
 
-        let mark: Mark = self.m_gui.m_painter.reserve();
-        let outer: Stack = Stack::horizontal().withGap(Space::None).withAlign(Align::Start);
-        let (result, rect): (R, Rect) = self.scope(outer, None, |ui| {
-            ui.space(Space::Hair);
-
-            let result: R = ui.fill().stack(Stack::vertical().withPadding(Space::Snug), add);
-
-            ui.space(Space::Hair);
-            result
-        });
-        let theme: Theme = self.m_gui.m_theme;
-        self.m_gui.m_painter.fillMark(mark, |painter| {
-            painter.roundRect(rect, theme.rounding.panel, theme.insetFill());
-        });
+        self.endSunk(open);
         result
     }
 
     // content pushed in from the left by one indent step
     pub fn inset<R>(&mut self, add: impl FnOnce(&mut Self) -> R) -> R {
-        let stack: Stack = Stack::horizontal().withGap(Space::None).withAlign(Align::Start);
-        self.stack(stack, |ui| {
-            ui.space(Space::Lg);
-            ui.fill().vertical(add)
-        })
+        let open: OpenInset = self.beginInset();
+        let result: R = add(self);
+
+        self.endInset(open);
+        result
     }
 
     // everything inside draws dimmed and ignores input in this frame while the condition holds
     pub fn disabled<R>(&mut self, condition: bool, add: impl FnOnce(&mut Self) -> R) -> R {
-        self.flushItem();
-
-        let depth: u32 = u32::from(condition);
-        let id: Id = self.makeId("disabled");
-        let dim: f32 = self.dimness(id, !condition);
-        let previous: f32 = self.m_gui.m_painter.alpha();
-        self.m_gui.m_painter.setAlpha(previous * dim);
-
-        self.m_disabled += depth;
-
+        let open: OpenFade = self.beginDisabled(condition);
         let result: R = add(self);
 
-        self.flushItem();
-
-        self.m_disabled -= depth;
-
-        self.m_gui.m_painter.setAlpha(previous);
+        self.endFade(open);
         result
     }
 

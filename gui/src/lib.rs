@@ -17,7 +17,7 @@ mod text;
 mod theme;
 mod widgets;
 
-pub use context::{Exit, Gui, Id, Shared, Storage, Ui};
+pub use context::{Exit, Gui, Id, OpenBox, OpenFade, OpenInset, OpenStack, Shared, Storage, Ui};
 pub use dock::{Dock, Home, View};
 pub use error::GuiError;
 pub use host::Cursor;

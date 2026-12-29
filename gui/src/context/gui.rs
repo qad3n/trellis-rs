@@ -16,7 +16,7 @@ use std::cell::{RefCell, RefMut};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Instant;
-use trellis_core::math::Rect;
+use trellis_core::math::{Color, Rect};
 use trellis_core::{FxHashMap, FxHashSet, Vec2};
 use trellis_render::Textures;
 
@@ -84,6 +84,8 @@ pub struct Gui {
     pub(crate) m_carried: Option<Carried>,
     // an item asked its scroll view to bring it into sight this frame
     pub(crate) m_reveal: Option<Rect>,
+    // fill behind the content being drawn, panel fill while unset
+    pub(crate) m_ground: Option<Color>,
     // outlines every region so layout faults show on screen
     pub(crate) m_debug: bool,
     pub(crate) m_toasts: Toasts,
@@ -147,6 +149,7 @@ impl Gui {
             m_tip: Tip::default(),
             m_carried: None,
             m_reveal: None,
+            m_ground: None,
             m_debug: false,
             m_toasts: Toasts::default(),
             m_popupRects: Vec::new(),

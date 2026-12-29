@@ -45,7 +45,7 @@ pub struct Ui<'f> {
     m_window: WindowKey,
     pub(crate) m_root: Region,
     pub(crate) m_regions: Vec<Region>,
-    m_ids: Vec<Id>,
+    pub(crate) m_ids: Vec<Id>,
     pub(crate) m_disabled: u32,
     pub(crate) m_nextDisabled: bool,
     // scopes out of pointer and keyboard reach
@@ -251,12 +251,11 @@ impl<'f> Ui<'f> {
     }
 
     pub fn id<R>(&mut self, key: impl Hash, add: impl FnOnce(&mut Self) -> R) -> R {
-        let parent: Id = self.m_ids.last().copied().unwrap_or(Id::ROOT);
-        self.m_ids.push(parent.with(key));
+        self.beginId(key);
 
         let result: R = add(self);
 
-        self.m_ids.pop();
+        self.endId();
         result
     }
 
