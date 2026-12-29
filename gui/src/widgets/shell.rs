@@ -67,7 +67,7 @@ impl Ui<'_> {
         let painter: &mut Painter = self.painter();
         painter.rect(screen, theme.palette.get(Slot::Window));
 
-        super::titleBand(painter, &theme, band, theme.glow());
+        super::titleBand(painter, &theme, band, 0.0, theme.glow());
 
         if shell.m_stripe {
             painter.rect(Rect::new(screen.x, screen.y, screen.w, skin.shell.stripe), theme.palette.get(Slot::Accent));

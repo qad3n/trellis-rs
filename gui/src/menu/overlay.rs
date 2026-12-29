@@ -49,7 +49,7 @@ fn drawFrame(painter: &mut Painter, theme: &Theme, rect: Rect, band: Rect, conte
     painter.roundRect(rect, radius, theme.palette.get(Slot::Window));
     painter.roundRect(content, radius, theme.panelFill());
 
-    titleBand(painter, theme, band, theme.glow());
+    titleBand(painter, theme, band, radius, theme.glow());
 
     painter.border(rect, radius, theme.sizes.border, theme.palette.get(Slot::Border));
 

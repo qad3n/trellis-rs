@@ -169,7 +169,7 @@ impl Frame {
 
         let band: Rect = self.band(&ui.theme().style);
         let painter: &mut Painter = ui.painter();
-        titleBand(painter, &theme, band, theme.glow());
+        titleBand(painter, &theme, band, radius, theme.glow());
 
         let tinted: Rect = Rect::new(band.x, band.y, band.w, band.h - theme.sizes.bar);
         painter.rect(tinted, theme.whisper().faded(self.m_tint.light(&clock)));

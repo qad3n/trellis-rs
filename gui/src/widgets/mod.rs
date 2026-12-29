@@ -388,9 +388,9 @@ pub(crate) fn dialogBox(painter: &mut Painter, theme: &Theme, rect: Rect) {
 }
 
 // a title band in a square window
-pub(crate) fn titleBand(painter: &mut Painter, theme: &Theme, band: Rect, rule: Color) {
+pub(crate) fn titleBand(painter: &mut Painter, theme: &Theme, band: Rect, radius: f32, rule: Color) {
     let below: Rect = Rect::new(band.x, band.y, band.w, band.h * 2.0);
-    let metrics: BoxMetrics = painter.metrics(below, 0.0, 0.0);
+    let metrics: BoxMetrics = painter.metrics(below, radius, 0.0);
     bandIn(painter, theme, &metrics, band.h, rule);
 }
 
