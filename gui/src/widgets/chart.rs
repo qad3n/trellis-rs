@@ -154,7 +154,7 @@ impl<'f> Ui<'f> {
                 continue;
             }
 
-            let text: Color = theme.inkOn(ink);
+            let text: Color = theme.clearInk(ink);
             self.painter().text(part.center() - measured * 0.5, Face::Sans, theme.fonts.small, name, text);
         }
 

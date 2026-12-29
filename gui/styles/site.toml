@@ -36,6 +36,9 @@ mono = 12.0
 [style.accents]
 glow = 0.25
 
+[style.chip]
+shade = 0.4
+
 [style.check]
 mark = "tick"
 
