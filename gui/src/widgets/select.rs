@@ -185,7 +185,7 @@ impl Ui<'_> {
         let skin: Style = self.theme().style;
         let theme: Theme = *self.theme();
         let room: Rect = self.available();
-        let rect: Rect = Rect::new(room.x, room.y, room.w, style.height(&skin));
+        let rect: Rect = Rect::new(room.x, room.y, room.w - skin.select.inset, style.height(&skin));
         let id: Id = self.makeId("select");
         let side: f32 = theme.sizes.check;
         let square: Rect = Rect::new(rect.x + skin.select.pad, rect.y + (rect.h - side) * 0.5, side, side);
@@ -246,7 +246,8 @@ impl Ui<'_> {
         let gap: f32 = self.theme().spacing.snug;
         let first: usize = fitting(&widths, gap, rect.w - skin.select.least);
         let taken: &[Tag] = &tags[first..];
-        let end: f32 = self.tagsEnding(rect.right(), top, taken);
+        let middle: f32 = rect.y + (rect.h - skin.chip.height) * 0.5;
+        let end: f32 = self.tagsEnding(rect.right(), middle, taken);
         let right: f32 = if taken.is_empty() {
             rect.right()
         } else {
@@ -255,7 +256,7 @@ impl Ui<'_> {
         let title: Rect = Rect::new(rect.x, top, right - rect.x, skin.select.title);
         self.caption(title, &item.m_title, skin.select.header, Align::Start, ink);
         if !style.m_compact {
-            let detail: Rect = Rect::new(rect.x, title.bottom(), rect.w, skin.select.detail);
+            let detail: Rect = Rect::new(rect.x, title.bottom(), title.w, skin.select.detail);
             self.caption(detail, &item.m_detail, skin.select.text, Align::Start, muted);
         }
     }
