@@ -41,7 +41,7 @@ impl Notice {
 
     fn close(&mut self, confirmed: bool) {
         self.m_open = false;
-        self.m_confirmed = self.m_key.take().filter(|_| confirmed);
+        self.m_confirmed = self.m_key.filter(|_| confirmed);
     }
 
     pub(crate) fn poll(&mut self, ui: &mut Ui<'_>) {
@@ -146,5 +146,17 @@ mod tests {
         notice.close(false);
 
         assert!(!notice.take(key));
+    }
+
+    #[test]
+    fn aClosedQuestionKeepsBothButtonsWhileItFades() {
+        let key: Id = Id::new("reset");
+        for confirmed in [true, false] {
+            let mut notice: Notice = Notice::default();
+            notice.open(Some(key), String::new());
+            notice.close(confirmed);
+
+            assert_eq!(notice.m_key, Some(key));
+        }
     }
 }
