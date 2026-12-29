@@ -282,3 +282,236 @@ pub extern "C" fn ui_begin_layer(layer: i32, rect: *const [f32; 4]) {
         live::open(Scope::Layer(open));
     });
 }
+
+fn tone(index: i32) -> Tone { pick(&[Tone::Normal, Tone::Primary, Tone::Danger], index) }
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_button_at(rect: *const [f32; 4], label: Text, tip: Text, kind: i32, enabled: i32) -> i32 {
+    guard("ui_button_at", || {
+        live::with(|ui| {
+            let response: Response<'_, '_> = ui.enabled(enabled != 0).buttonAt(area(rect), &label.read(), tone(kind));
+            let flags: i32 = tipped(response, tip);
+            flags
+        })
+    })
+}
+
+// a box to tick at a rect, the caller changes the value
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_check_at(rect: *const [f32; 4], on: i32, hovered: i32) {
+    draw("ui_check_at", |ui| ui.checkAt(area(rect), on != 0, hovered != 0));
+}
+
+// one labelled box to tick in a rect
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_toggle_at(
+    key: Text,
+    rect: *const [f32; 4],
+    value: *mut i32,
+    label: Text,
+    tip: Text,
+    enabled: i32,
+) -> i32 {
+    placed("ui_toggle_at", key, rect, |ui| {
+        // SAFETY: host pins the flag for the call
+        let Some(value) = (unsafe { value.as_mut() }) else {
+            return 0;
+        };
+
+        let mut on: bool = *value != 0;
+        let flags: i32 = tipped(ui.enabled(enabled != 0).checkbox(&mut on, &label.read()), tip);
+
+        *value = i32::from(on);
+        flags
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_dropdown_at(
+    key: Text,
+    rect: *const [f32; 4],
+    index: *mut i32,
+    options: Text,
+    tip: Text,
+    enabled: i32,
+) -> i32 {
+    placed("ui_dropdown_at", key, rect, |ui| {
+        // SAFETY: host pins the number for the call
+        let Some(index) = (unsafe { index.as_mut() }) else {
+            return 0;
+        };
+
+        let options: Vec<String> = options.list();
+        let mut chosen: usize = usize::try_from(*index).unwrap_or(usize::MAX);
+        let flags: i32 = tipped(ui.enabled(enabled != 0).fill().dropdown(&mut chosen, &borrowed(&options)), tip);
+        if flags & CHANGED != 0 {
+            *index = chosen as i32;
+        }
+        flags
+    })
+}
+
+// the new text waits in ui_answer after a change
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_field_at(
+    key: Text,
+    rect: *const [f32; 4],
+    value: Text,
+    hint: Text,
+    tip: Text,
+    enabled: i32,
+    kind: i32,
+    limit: i32,
+) -> i32 {
+    let lines: f32 = area(rect).h;
+    placed("ui_field_at", key, rect, |ui| {
+        let (mut text, hint): (String, String) = (value.read(), hint.read());
+        let line: f32 = ui.fonts().lineHeight(TextStyle::Body.face(), TextStyle::Body.size(&ui.theme().fonts));
+        let ui: &mut Ui<'_> = ui.enabled(enabled != 0).fill();
+        let response: Response<'_, '_> = match kind {
+            entry::SECRET => ui.secret(&mut text, &hint),
+            entry::AREA => ui.textArea(&mut text, (lines / line.max(1.0)) as usize),
+            _ => ui.input(&mut text, &hint),
+        };
+        let flags: i32 = tipped(response, tip);
+        if flags & CHANGED != 0 {
+            limited(&mut text, limit);
+
+            answer(&text);
+        }
+        flags
+    })
+}
+
+// a control that fills a rect
+fn placed(name: &str, key: Text, rect: *const [f32; 4], add: impl FnOnce(&mut Ui<'_>) -> i32) -> i32 {
+    guard(name, || {
+        live::with(|ui| {
+            let open: OpenPlace = ui.beginPlace(&key.read(), area(rect));
+            let flags: i32 = add(ui);
+
+            ui.endPlace(open);
+            flags
+        })
+    })
+}
+
+// the sub tab strip at a rect, returns the tab pressed or minus one
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_strip_at(key: Text, rect: *const [f32; 4], labels: Text, selected: i32) -> i32 {
+    guard("ui_strip_at", || {
+        live::with(|ui| {
+            let labels: Vec<String> = labels.list();
+            let selected: usize = usize::try_from(selected).unwrap_or(0);
+            ui.stripAt(key.read(), area(rect), &borrowed(&labels), selected).map_or(0, |place| place as i32 + 1)
+        })
+    }) - 1
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_tag_at(rect: *const [f32; 4], text: Text, color: *const [f32; 4]) {
+    draw("ui_tag_at", |ui| ui.tagAt(area(rect), &text.read(), tint(color)));
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_tag_size(text: Text, out: *mut [f32; 2]) {
+    draw("ui_tag_size", |ui| {
+        let size: Vec2 = ui.tagSize(&text.read());
+        // SAFETY: host passes room for two floats
+        if let Some(out) = unsafe { out.as_mut() } {
+            *out = [size.x, size.y];
+        }
+    });
+}
+
+// a card for an area with nothing in it, one when its button was pressed
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_empty_at(rect: *const [f32; 4], title: Text, message: Text, action: Text) -> i32 {
+    ask("ui_empty_at", |ui| {
+        let action: Option<String> = action.maybe();
+        let clicked: bool = ui.emptyCard(area(rect), &title.read(), &message.read(), action.as_deref()).clicked();
+        clicked && action.is_some()
+    })
+}
+
+// offset, target, held and wheeled of a view whose rows the host draws
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Reel {
+    pub m_offset: f32,
+    pub m_target: f32,
+    pub m_held: i32,
+    pub m_wheeled: i32,
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_scroll_at(key: Text, rect: *const [f32; 4], content: f32, bar: i32, reel: *mut Reel) {
+    draw("ui_scroll_at", |ui| {
+        // SAFETY: host pins the struct for the call
+        let Some(reel) = (unsafe { reel.as_mut() }) else {
+            return;
+        };
+
+        let mut at: Scrolled = Scrolled { m_offset: reel.m_offset, m_target: reel.m_target, ..Scrolled::default() };
+        ui.scrollAt(key.read(), area(rect), content, &mut at, bar != 0);
+        *reel = Reel {
+            m_offset: at.m_offset,
+            m_target: at.m_target,
+            m_held: i32::from(at.m_held),
+            m_wheeled: i32::from(at.m_wheeled),
+        };
+    });
+}
+
+// rows with a title, a line below, a switch and tags, returns the row pressed or minus one
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_select_list(
+    titles: Text,
+    details: Text,
+    enabled: *const u8,
+    chips: *const u32,
+    count: i32,
+    selected: i32,
+    names: Text,
+    compact: i32,
+    reveal: i32,
+    toggled: *mut i32,
+) -> i32 {
+    guard("ui_select_list", || {
+        live::with(|ui| {
+            let count: usize = usize::try_from(count).unwrap_or(0);
+            if count == 0 || enabled.is_null() || chips.is_null() {
+                return 0;
+            }
+
+            // SAFETY: host pins one value per row for the call
+            let (enabled, chips): (&[u8], &[u32]) =
+                unsafe { (std::slice::from_raw_parts(enabled, count), std::slice::from_raw_parts(chips, count)) };
+            let (titles, details, names): (Vec<String>, Vec<String>, Vec<String>) =
+                (titles.list(), details.list(), names.list());
+            let at = |list: &[String], index: usize| list.get(index).cloned().unwrap_or_default();
+            let item = |index: usize| SelectItem {
+                m_title: at(&titles, index),
+                m_detail: at(&details, index),
+                m_enabled: enabled[index] != 0,
+                m_chips: chips[index],
+            };
+            let names: Vec<&str> = names.iter().map(String::as_str).collect();
+            let style: SelectStyle<'_> =
+                SelectStyle { m_chips: &names, m_compact: compact != 0, m_reveal: usize::try_from(reveal).ok() };
+            match ui.selectList(count, usize::try_from(selected).ok(), &style, item) {
+                Some(Picked::Select(row)) => row as i32 + 1,
+
+                Some(Picked::Toggle(row)) => {
+                    // SAFETY: host passes room for one number
+                    if let Some(toggled) = unsafe { toggled.as_mut() } {
+                        *toggled = row as i32;
+                    }
+                    0
+                }
+
+                None => 0,
+            }
+        })
+    }) - 1
+}
