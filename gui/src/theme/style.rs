@@ -193,7 +193,7 @@ sections! {
     }
     item: ItemStyle {
         left: f32 = 10.0,
-        right: f32 = 4.0,
+        right: f32 = 10.0,
         slack: f32 = 10.0,
     }
     keybind: KeybindStyle {
@@ -384,6 +384,8 @@ sections! {
     }
     slider: SliderStyle {
         thumb: ThumbShape = ThumbShape::Round,
+        // least room of the number
+        value: f32 = 40.0,
     }
     stripe: StripeStyle {
         tint: f32 = 0.12,
@@ -423,7 +425,7 @@ sections! {
         halo: f32 = 0.4,
     }
     touch: TouchStyle {
-        lift: f32 = 1.0,
+        lift: f32 = 0.0,
         sink: f32 = 1.0,
         film: f32 = 0.25,
     }

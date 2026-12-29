@@ -46,7 +46,7 @@ impl<'f> Ui<'f> {
         let widest: f32 = [bounds.m_min, bounds.m_max]
             .map(|end| self.fonts().measure(Face::Sans, theme.fonts.compact, &bounds.format(end)).x)
             .into_iter()
-            .fold(0.0, f32::max);
+            .fold(theme.style.slider.value, f32::max);
         let size: Vec2 = Vec2::new(theme.sizes.field + widest + theme.spacing.sm, theme.sizes.entry);
         let rect: Rect = self.place(size);
         let mut current: f64 = value.toF64();
