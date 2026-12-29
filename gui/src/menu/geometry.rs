@@ -41,7 +41,7 @@ pub(crate) fn clamped(rect: Rect, screen: Vec2, skin: &Style) -> Rect {
     let size: Vec2 = rect.size().max(least(screen, skin)).min(screen);
     let rim: f32 = skin.menu.grip + skin.menu.reach;
     let x: f32 = rect.x.min(screen.x - rim).max(rim - size.x);
-    let y: f32 = rect.y.min(screen.y - skin.menu.band).max(0.0);
+    let y: f32 = rect.y.min(screen.y - skin.menu.band.max(skin.menu.handle)).max(0.0);
     Rect::new(x, y, size.x, size.y)
 }
 

@@ -46,7 +46,7 @@ impl Menu {
         add: &mut impl FnMut(&mut Ui<'_>, &mut MenuView<'_>),
     ) {
         let skin: Style = ui.theme().style;
-        let layout: Layout = Layout::new(self.m_frame.m_rect, &skin);
+        let layout: Layout = Layout::new(self.m_frame.room(ui), &skin);
         let clock: Clock = ui.clock().of(Part::Tabs);
 
         self.sidebar(ui, tabs, &layout);

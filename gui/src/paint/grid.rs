@@ -65,6 +65,25 @@ pub fn outward(rect: Rect) -> Rect {
     Rect::new(left, top, rect.right().ceil() - left, rect.bottom().ceil() - top)
 }
 
+// an area cut into tiles from its top left, the last ones shorter
+pub fn tiles(area: Rect, size: Vec2) -> impl Iterator<Item = Rect> {
+    let filled: bool = area.w > 0.0 && area.h > 0.0 && size.x > 0.0 && size.y > 0.0;
+    let count = |length: f32, step: f32| {
+        if filled {
+            (length / step).ceil() as u32
+        } else {
+            0
+        }
+    };
+    let (columns, rows): (u32, u32) = (count(area.w, size.x), count(area.h, size.y));
+    (0..rows).flat_map(move |row| {
+        (0..columns).map(move |column| {
+            let at: Vec2 = area.pos() + size * Vec2::new(column as f32, row as f32);
+            Rect::fromPosSize(at, size).intersection(&area)
+        })
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -124,5 +143,18 @@ mod tests {
     #[test]
     fn clipsGrowOutwardToWholePixels() {
         assert_eq!(outward(Rect::new(1.2, 0.8, 2.0, 2.0)), Rect::new(1.0, 0.0, 3.0, 3.0));
+    }
+
+    #[test]
+    fn tilesCoverAnAreaOnce() {
+        let area: Rect = Rect::new(3.0, 4.0, 50.0, 25.0);
+        let tiles: Vec<Rect> = tiles(area, Vec2::splat(16.0)).collect();
+        assert_eq!(tiles.len(), 8);
+
+        assert_eq!(tiles.iter().map(|tile| tile.w * tile.h).sum::<f32>(), area.w * area.h);
+
+        assert!(tiles.iter().all(|tile| area.encloses(tile) && *tile == tile.snapped()));
+
+        assert_eq!(super::tiles(area, Vec2::ZERO).count(), 0);
     }
 }

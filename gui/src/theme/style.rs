@@ -1,4 +1,7 @@
+use super::few::Few;
+use super::pattern::{Pattern, SHADES};
 use super::shape::{CheckMark, HeaderShape, TabMark, ThumbShape};
+use super::tint::Tint;
 use crate::error::GuiError;
 use crate::text::TextStyle;
 use serde::{Deserialize, Serialize};
@@ -23,7 +26,32 @@ macro_rules! checked {
     };
 }
 
-checked!(TextStyle, CheckMark, TabMark, HeaderShape, ThumbShape);
+checked!(TextStyle, CheckMark, TabMark, HeaderShape, ThumbShape, Pattern, Tint);
+
+impl<T: Checked> Checked for Option<T> {
+    fn check(&self, name: &str) -> Result<(), GuiError> { self.as_ref().map_or(Ok(()), |value| value.check(name)) }
+}
+
+impl<T: Checked, const N: usize> Checked for Few<T, N> {
+    fn check(&self, name: &str) -> Result<(), GuiError> { self.iter().try_for_each(|item| item.check(name)) }
+}
+
+mod capacity {
+    pub const RINGS: usize = 6;
+    pub const CROWN: usize = 8;
+}
+
+// one line of a window frame
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ring {
+    pub color: Tint,
+    pub width: f32,
+}
+
+impl Checked for Ring {
+    fn check(&self, name: &str) -> Result<(), GuiError> { self.width.check(name) }
+}
 
 // one struct per widget with its trellis values
 macro_rules! sections {
@@ -50,7 +78,7 @@ macro_rules! sections {
         impl Style {
             pub(super) fn validate(&self) -> Result<(), GuiError> {
                 $($(self.$section.$field.check(concat!("style.", stringify!($section), ".", stringify!($field)))?;)*)*
-                Ok(())
+                self.texture.agree()
             }
         }
     };
@@ -128,6 +156,18 @@ sections! {
         row: f32 = 20.0,
         gap: f32 = 8.0,
     }
+    // strip along top edge of a window
+    crown: CrownStyle {
+        // left to right
+        colors: Few<Tint, { capacity::CROWN }> = Few::default(),
+        height: f32 = 2.0,
+        // room above strip and at both ends
+        inset: f32 = 0.0,
+        back: Option<Tint> = None,
+        // rows at strip foot under a second colour
+        foot: f32 = 0.0,
+        foot_color: Tint = Tint::default(),
+    }
     divider: DividerStyle {
         pad: f32 = 10.0,
         inset: f32 = 2.0,
@@ -169,6 +209,10 @@ sections! {
         caret: f32 = 1.0,
         selection: f32 = 0.35,
         blink: f32 = 0.53,
+    }
+    // lines around a window from outside in
+    frame: FrameStyle {
+        rings: Few<Ring, { capacity::RINGS }> = Few::default(),
     }
     glyph: GlyphStyle {
         span: f32 = 0.3,
@@ -237,7 +281,10 @@ sections! {
         // least size as well as first
         width: f32 = 850.0,
         height: f32 = 750.0,
+        // zero hides title
         band: f32 = 32.0,
+        // least height that moves window
+        handle: f32 = 0.0,
         reach: f32 = 10.0,
         grip: f32 = 80.0,
         pad: f32 = 10.0,
@@ -403,6 +450,13 @@ sections! {
     tabs: TabsStyle {
         mark: TabMark = TabMark::Under,
     }
+    // pattern repeated over window background
+    texture: TextureStyle {
+        rows: Pattern = Pattern::default(),
+        // one per digit
+        colors: Few<Tint, SHADES> = Few::default(),
+        cell: f32 = 1.0,
+    }
     tip: TipStyle {
         pad_x: f32 = 10.0,
         pad_y: f32 = 6.0,
@@ -430,5 +484,59 @@ sections! {
     window: WindowStyle {
         reach: f32 = 5.0,
         corner: f32 = 2.0,
+    }
+}
+
+impl TextureStyle {
+    fn agree(&self) -> Result<(), GuiError> {
+        let (needed, given): (usize, usize) = (self.rows.shades(), self.colors.len());
+        if needed <= given {
+            return Ok(());
+        }
+
+        Err(GuiError::Theme(format!("style.texture.rows needs {needed} colors, it has {given}")))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::theme::Theme;
+
+    fn refused(text: &str, field: &str) {
+        let error: String = Theme::parse(text).unwrap_err().to_string();
+        assert!(error.contains(field), "{error}");
+    }
+
+    fn kept(text: &str) -> Theme {
+        let theme: Theme = Theme::parse(text).unwrap();
+        assert_eq!(Theme::parse(&theme.toToml().unwrap()).unwrap(), theme);
+
+        assert_ne!(theme, Theme::default());
+        theme
+    }
+
+    #[test]
+    fn aTextureNeedsAColourForEveryDigit() {
+        kept("[style.texture]\nrows = [\"01\", \"10\"]\ncolors = [\"#000000\", \"accent 5%\"]\n");
+
+        refused("[style.texture]\nrows = [\"02\"]\ncolors = [\"#000000\"]\n", "style.texture.rows");
+        refused("[style.texture]\ncell = -1.0\n", "style.texture.cell");
+    }
+
+    #[test]
+    fn aFrameChecksEveryRing() {
+        let theme: Theme = kept("[style.frame]\nrings = [{ color = \"border\", width = 2.0 }]\n");
+        assert_eq!(theme.style.frame.rings.len(), 1);
+
+        refused("[style.frame]\nrings = [{ color = \"border\", width = -2.0 }]\n", "style.frame.rings");
+        refused("[style.frame]\nrings = [{ color = \"rim\", width = 2.0 }]\n", "rim");
+    }
+
+    #[test]
+    fn aCrownKeepsItsColours() {
+        kept("[style.crown]\ncolors = [\"accent\"]\nheight = 3.0\nfoot = 1.0\nfoot_color = \"#000000\"\n");
+
+        let many: String = ["\"accent\""; 9].join(", ");
+        refused(&format!("[style.crown]\ncolors = [{many}]\n"), "the most is 8");
     }
 }

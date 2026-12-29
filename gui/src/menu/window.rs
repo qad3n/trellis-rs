@@ -12,7 +12,7 @@ use crate::text::{Face, TextStyle};
 use crate::theme::style::MenuStyle;
 use crate::theme::{Slot, Style, Theme};
 use crate::widgets::edges::{Edges, drawEdges};
-use crate::widgets::titleBand;
+use crate::widgets::{titleBand, within};
 use trellis_core::Vec2;
 use trellis_core::math::Rect;
 
@@ -77,11 +77,13 @@ impl Frame {
         let reach: Rect = self.m_rect.inset(-skin.menu.reach);
         let over: Option<Vec2> = ui.events().pointer().filter(|point| ui.reaches(reach, *point));
         let edges: Edges = over.map_or(Edges::default(), |point| Edges::at(self.m_rect, point, skin.menu.reach));
+        let title: Rect = self.band(ui);
+        let foot: f32 = title.y + skin.menu.band.max(skin.menu.handle);
         let band: Rect = Rect::new(
             self.m_rect.x + skin.menu.title_pad,
             self.m_rect.y,
             self.m_rect.w - skin.menu.title_pad * 2.0,
-            skin.menu.band,
+            foot - self.m_rect.y,
         );
         let held: bool = self.m_grab.is_some();
         if held || edges.any() || over.is_some_and(|point| band.contains(point)) {
@@ -136,26 +138,38 @@ impl Frame {
         });
     }
 
-    fn band(&self, skin: &Style) -> Rect { Rect::new(self.m_rect.x, self.m_rect.y, self.m_rect.w, skin.menu.band) }
+    // part of window its frame leaves
+    pub(crate) fn room(&self, ui: &mut Ui<'_>) -> Rect {
+        let scale: f32 = ui.painter().scale();
+        within(self.m_rect, &ui.theme().style, scale)
+    }
+
+    fn band(&self, ui: &mut Ui<'_>) -> Rect {
+        let height: f32 = ui.theme().style.menu.band;
+        self.room(ui).splitTop(height).0
+    }
 
     pub(crate) fn draw(&mut self, ui: &mut Ui<'_>, backdrop: Option<&Backdrop>) {
         let skin: Style = ui.theme().style;
         let theme: Theme = *ui.theme();
         let clock: Clock = *ui.clock();
         let radius: f32 = theme.rounding.panel;
-        ui.painter().roundRect(self.m_rect, radius, theme.palette.get(Slot::Window));
+        ui.backing(self.m_rect, radius);
         if let Some(backdrop) = backdrop {
             backdrop.draw(ui, self.m_rect.inset(theme.sizes.border));
         }
 
-        let band: Rect = self.band(&ui.theme().style);
+        let band: Rect = self.band(ui);
+        if band.h > 0.0 {
+            let painter: &mut Painter = ui.painter();
+            titleBand(painter, &theme, band, theme.glow());
+
+            let tinted: Rect = Rect::new(band.x, band.y, band.w, band.h - theme.sizes.bar);
+            painter.rect(tinted, theme.whisper().faded(self.m_tint.light(&clock)));
+        }
+        ui.surround(self.m_rect, radius);
+
         let painter: &mut Painter = ui.painter();
-        titleBand(painter, &theme, band, theme.glow());
-
-        let tinted: Rect = Rect::new(band.x, band.y, band.w, band.h - theme.sizes.bar);
-        painter.rect(tinted, theme.whisper().faded(self.m_tint.light(&clock)));
-        painter.border(self.m_rect, radius, theme.sizes.border, theme.palette.get(Slot::Border));
-
         let glow: f32 = self.m_glow.light(&clock);
         drawEdges(painter, self.m_rect, self.m_edges, theme.palette.get(Slot::EdgeHighlight).faded(glow), &skin);
     }
@@ -164,7 +178,11 @@ impl Frame {
         let skin: Style = ui.theme().style;
         let theme: Theme = *ui.theme();
         let (face, size): (Face, f32) = (TextStyle::Heading.face(), theme.fonts.heading);
-        let band: Rect = self.band(&ui.theme().style);
+        let band: Rect = self.band(ui);
+        if band.h <= 0.0 {
+            return;
+        }
+
         let mut at: Vec2 = band.pos() + Vec2::new(skin.menu.title_left, skin.menu.title_top);
         for (run, slot) in runs {
             let width: f32 = ui.fonts().measure(face, size, run).x;
