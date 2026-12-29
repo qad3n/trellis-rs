@@ -491,7 +491,8 @@ sections! {
         trailing: f32 = 0.55,
         rule: f32 = 1.0,
         edge: f32 = 1.0,
-        title: f32 = 20.0,
+        // room beside title and note on a band
+        title: f32 = 8.0,
     }
     select: SelectStyle {
         inset: f32 = 4.0,

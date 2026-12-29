@@ -115,17 +115,22 @@ pub(crate) fn paintHeader(ui: &mut Ui<'_>, item: &Item, text: &str, trailing: &s
     let theme: Theme = *ui.theme();
     let rect: Rect = item.m_state.m_rect;
     let title: Color = theme.palette.get(Slot::HeaderTitle);
-    let past: f32 = match noteRoom(ui, rect, trailing) {
-        0.0 => 0.0,
-        room => room + skin.section.pad,
-    };
-    let end: Rect = Rect::new(rect.right() - past, rect.y, (past - skin.section.pad).max(0.0), rect.h);
     let hovered: bool = item.m_state.m_hovered && item.m_tip.is_some();
     let shape: HeaderShape = if theme.look.tactical_headers {
         HeaderShape::Tactical
     } else {
         skin.section.header
     };
+    let inset: f32 = if shape == HeaderShape::Band {
+        skin.section.title
+    } else {
+        0.0
+    };
+    let past: f32 = match noteRoom(ui, rect, trailing) {
+        0.0 => 0.0,
+        room => room + inset,
+    };
+    let end: Rect = Rect::new(rect.right() - past, rect.y, (past - inset).max(0.0), rect.h);
     match shape {
         HeaderShape::Tactical => {
             let room: Rect = Rect::new(rect.x, rect.y, rect.w - past, rect.h);
@@ -149,8 +154,7 @@ pub(crate) fn paintHeader(ui: &mut Ui<'_>, item: &Item, text: &str, trailing: &s
             }
             painter.underline(rect, theme.sizes.bar, theme.glow());
 
-            let room: Rect =
-                Rect::new(rect.x + skin.section.title, rect.y, (rect.w - skin.section.title - past).max(0.0), rect.h);
+            let room: Rect = Rect::new(rect.x + inset, rect.y, (rect.w - inset - past).max(0.0), rect.h);
             ui.caption(room, text, TextStyle::Strong, Align::Start, title);
         }
 
