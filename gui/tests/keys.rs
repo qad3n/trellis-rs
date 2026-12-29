@@ -101,7 +101,7 @@ fn aDialogStartsInItsFieldAndEnterOrEscapeAnswersIt() {
 
 #[test]
 fn submenusShowAndRunByMouseAndKeys() {
-    let mut run = |steps: &[&str]| {
+    let run = |steps: &[&str]| {
         let mut picked: bool = false;
         let capture: Capture = drive(steps, |ui| {
             ui.button("Page").contextMenu(|ui| {
@@ -121,7 +121,7 @@ fn submenusShowAndRunByMouseAndKeys() {
 
 #[test]
 fn anOpenDropdownTakesArrowsSearchAndEnter() {
-    let mut run = |options: &[&str], keys: &[&str]| {
+    let run = |options: &[&str], keys: &[&str]| {
         let mut chosen: usize = 0;
         let mut steps: Vec<&str> = vec!["key:tab", "key:space", "wait:2"];
         steps.extend(keys);
