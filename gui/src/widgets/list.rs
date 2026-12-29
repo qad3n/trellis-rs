@@ -277,6 +277,8 @@ impl<'f> Ui<'f> {
                             list.m_selection.select(index);
                         }
                         list.m_context = Some(index);
+
+                        ui.m_gui.m_focus.set(Some(id), false);
                     }
 
                     let selected: bool = list.m_selection.contains(index);

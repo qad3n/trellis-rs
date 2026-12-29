@@ -4,7 +4,7 @@ use trellis_core::Vec2;
 use trellis_core::math::Rect;
 use trellis_gui::headless::{Capture, Script, Shot, runUi};
 use trellis_gui::{
-    Board, Column, List, Picked, Scroll, SelectItem, SelectStyle, Size, Slot, Table, TextStyle, Tree, Ui,
+    Board, Column, List, Picked, RowAction, Scroll, SelectItem, SelectStyle, Size, Slot, Table, TextStyle, Tree, Ui,
 };
 
 const VIEW: f32 = 100.0;
@@ -228,4 +228,17 @@ fn tabNeverMovesALogItIsNotIn() {
         ui.size(Size::Fixed(VIEW)).scrollLog(lines.len(), TextStyle::Body, |index| (&lines[index], Slot::Text));
     });
     assert!(rect(&capture, "Row 39").is_some() && rect(&capture, "Row 0").is_none());
+}
+
+#[test]
+fn listKeysWorkAfterACopyFromItsMenu() {
+    let mut list: List = List::new().withBar();
+    let mut asked: Vec<RowAction> = Vec::new();
+    drive(&["wait:9", "rclick:Row 1", "wait:20", "click:Copy#1", "wait:20", "key:f2", "wait:2", "key:insert"], |ui| {
+        ui.button("Before");
+        let response = ui.size(Size::Fixed(VIEW)).list(&mut list, 4, |row| format!("Row {row}"));
+        response.contextMenu(|ui| ui.rowActions(&mut list));
+        asked.extend(list.actions());
+    });
+    assert_eq!(asked, [RowAction::Copy(vec![1]), RowAction::Rename(1), RowAction::Add]);
 }
