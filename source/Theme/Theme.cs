@@ -113,6 +113,17 @@ namespace Trellis
 			internal const string kDanger = "E05555";
 		}
 
+		private static class Weave
+		{
+			internal const int kSide = 4;
+			internal const int kTexels = 256;
+			internal const float kLight = 1.2f;
+			// low texel alpha leave finer steps to colour
+			internal const float kPeak = 0.0625f;
+			// bottom row first
+			internal static readonly bool[] kCells = new[] { false, true, true, true, false, true, false, true, true, true, false, true, false, true, false, true };
+		}
+
 		private sealed class StyleText
 		{
 			internal GUIStyle m_style;
@@ -248,6 +259,7 @@ namespace Trellis
 		private static Color m_accentGlow;
 		private static Color m_blockBorder;
 		private static bool m_initialized;
+		private static Texture2D m_weave;
 		private static Texture2D[] m_caretFrames;
 		private static Texture2D[] m_hoverFrames;
 		private static Color m_caretNormal;
@@ -272,6 +284,7 @@ namespace Trellis
 		private static Color m_cursorAccent;
 		private static bool m_cursorApplied;
 
+		internal static StyleSpec skin { get; private set; } = StyleSpecs.of(ThemeStyle.Skoot);
 		internal static float cornerR { get; private set; }
 		internal static float controlR { get; private set; }
 		internal static float hintAlpha { get; private set; } = 1f;
@@ -391,7 +404,128 @@ namespace Trellis
 		}
 
 		internal static BoxMetrics windowBox(Rect rect) => BoxMetrics.measure(rect, Theme.cornerR, Theme.borderWidth);
-		internal static void drawWindow(Rect rect) => Theme.drawBox(rect, Surfaces.m_base, Surfaces.m_borderColor, Theme.cornerR, Theme.borderWidth);
+		internal static void drawWindow(Rect rect)
+		{
+			Theme.drawBox(rect, Surfaces.m_base, Surfaces.m_borderColor, Theme.cornerR, Theme.borderWidth);
+			Theme.drawWeave(rect);
+		}
+
+		internal static void drawMenu(Rect rect)
+		{
+			Theme.drawBackdrop(rect);
+
+			if (!Gui.repainting)
+				return;
+
+			Rect room = Theme.windowBox(rect).m_outer;
+			float radius = Theme.cornerR;
+			foreach (StyleSpec.Ring ring in Theme.skin.m_rings)
+			{
+				BoxMetrics box = BoxMetrics.measure(room, radius, ring.m_width);
+				if (box.empty)
+					return;
+
+				Theme.drawFrame(box.m_outer, ring.m_color, box.m_border, box.m_radius);
+
+				room = box.inner;
+				radius = box.innerRadius;
+			}
+		}
+
+		// title and tab labels share left edge
+		internal static float tabInset => Theme.Pad.kTabLeft;
+		internal static float dropdownInset => Theme.Pad.kDropdownLeft;
+
+		// room frame rings take on each side
+		internal static float frameWidth
+		{
+			get
+			{
+				float width = 0f;
+				foreach (StyleSpec.Ring ring in Theme.skin.m_rings)
+					width += Gui.snapThickness(ring.m_width);
+				return width;
+			}
+		}
+
+		// joined ends open towards active tab
+		internal static void drawRail(Rect rect, bool joinTop, bool joinFoot)
+		{
+			if (!Gui.repainting || RectMath.h(rect) <= 0f)
+				return;
+
+			Rect area = Gui.snap(rect);
+			Theme.drawBox(area, ColorMath.fade(Surfaces.m_surface0, Theme.panelAlpha), Surfaces.kTransparent, 0f, 0f);
+
+			float line = Gui.snapThickness(1f);
+			area = Theme.railLines(area, line, Theme.m_popupBorder, joinTop, joinFoot);
+
+			Theme.railLines(area, line, Surfaces.m_borderColor, joinTop, joinFoot);
+		}
+
+		private static Rect railLines(Rect area, float line, Color color, bool joinTop, bool joinFoot)
+		{
+			float x = RectMath.x(area);
+			float y = RectMath.y(area);
+			float right = RectMath.xMax(area);
+			float foot = RectMath.yMax(area);
+
+			Gui.drawStroke(RectMath.minMax(right - line, y, right, foot), color);
+			if (joinTop)
+				Gui.drawStroke(RectMath.minMax(x, y, right, y + line), color);
+			if (joinFoot)
+				Gui.drawStroke(RectMath.minMax(x, foot - line, right, foot), color);
+			return RectMath.minMax(x, joinTop ? y + line : y, right - line, joinFoot ? foot - line : foot);
+		}
+
+		private static void drawWeave(Rect rect)
+		{
+			if (!Theme.skin.m_woven || !Theme.tryBox(rect, out BoxMetrics box))
+				return;
+
+			Rect inner = Gui.snap(RectMath.inset(box.m_outer, FastMath.max(box.m_border, box.m_radius)));
+			float w = RectMath.w(inner);
+			float h = RectMath.h(inner);
+			if (w <= 0f || h <= 0f)
+				return;
+
+			float pixel = Gui.devicePixel;
+			float tile = Weave.kTexels * pixel * FastMath.max(1f, FastMath.round(1f / pixel));
+
+			Color prev = Gui.color;
+
+			Gui.beginGroup(inner);
+			try
+			{
+				Gui.color = ColorMath.withAlpha(ColorMath.kWhite, prev.a * Theme.weaveShare());
+				for (float y = 0f; y < h; y += tile)
+				{
+					for (float x = 0f; x < w; x += tile)
+					{
+						Gui.drawTexture(RectMath.create(x, y, tile, tile), Theme.m_weave);
+					}
+				}
+			}
+			finally
+			{
+				Gui.endGroup();
+
+				Gui.color = prev;
+
+				Gui.reapplyColor();
+			}
+		}
+
+		// white share that lift window to lit cell
+		private static float weaveShare()
+		{
+			float dark = GraphicsInfo.shaderColor(Surfaces.m_base).g;
+			float light = GraphicsInfo.shaderColor(ColorMath.shade(Surfaces.m_base, Weave.kLight)).g;
+			if (dark >= 1f)
+				return 0f;
+
+			return FastMath.clamp01((light - dark) / (1f - dark) / Weave.kPeak);
+		}
 
 		internal static void fillWindow(Rect rect, Color fill)
 		{
@@ -1015,6 +1149,8 @@ namespace Trellis
 
 			Theme.m_correctionVersion = GraphicsInfo.correctionVersion;
 			Theme.m_hash = ThemeConfig.bakeHash();
+			Theme.skin = StyleSpecs.of(ThemeConfig.Style);
+
 			Theme.buildColors();
 			Theme.buildShape();
 
@@ -1036,6 +1172,8 @@ namespace Trellis
 			Theme.scrollTrack = Theme.createFlat(() => Surfaces.m_mantle);
 			Theme.scrollThumb = Theme.createFlat(Theme.scrollHover);
 			Theme.thumbHover = Theme.createFlat(Theme.scrollGlow);
+			Theme.m_weave = Theme.createWeave();
+
 			Theme.bakeCarets();
 			Theme.disclosureHover = Theme.createFlat(Theme.faintColor);
 
@@ -1548,6 +1686,21 @@ namespace Trellis
 				}
 			}
 			return coverage;
+		}
+
+		private static Texture2D createWeave()
+		{
+			float[] alphaWeight = new float[Weave.kTexels * Weave.kTexels];
+			for (int i = 0; i < alphaWeight.Length; i++)
+			{
+				int row = i / Weave.kTexels % Weave.kSide;
+				int column = i % Weave.kSide;
+				alphaWeight[i] = Weave.kCells[row * Weave.kSide + column] ? Weave.kPeak : 0f;
+			}
+
+			Texture2D texture = ThemeTint.create(Weave.kTexels, Weave.kTexels, alphaWeight, () => ColorMath.kWhite, FilterMode.Point);
+			Theme.kTrackedTextures.Add(texture);
+			return texture;
 		}
 
 		private static Texture2D createFlat(Func<Color> source)
