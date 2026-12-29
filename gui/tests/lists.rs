@@ -30,6 +30,20 @@ fn aLogFollowsNewLinesWhileItIsAtItsEnd() {
 }
 
 #[test]
+fn theRowBarFoldsBeforeItsButtonsWrap() {
+    for width in (260..=360).step_by(20) {
+        let mut list: List = List::new().withBar();
+        let capture: Capture = runUi(Shot::new(width, 200), &Script::parse(["wait:1"]).unwrap(), |ui| {
+            ui.fill().list(&mut list, 2, |index| format!("Row {index}"));
+        })
+        .unwrap();
+        let add: Rect = rect(&capture, "Add").unwrap();
+        let last: Rect = rect(&capture, "Remove").or_else(|| rect(&capture, "More")).unwrap();
+        assert_eq!(add.y, last.y, "{width}");
+    }
+}
+
+#[test]
 fn aShortListLeavesTheWheelToThePage() {
     let mut list: List = List::new();
     let names: Vec<String> = names(40);

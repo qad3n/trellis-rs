@@ -1,4 +1,5 @@
 use super::Look;
+use super::button::buttonWidth;
 use super::image::Fit;
 use super::popup::{self, Side};
 use super::selection::Selection;
@@ -10,7 +11,7 @@ use crate::layout::Size;
 use crate::paint::Painter;
 use crate::pictures::Picture;
 use crate::response::{ItemState, Response, Sense};
-use crate::text::{Face, TextStyle};
+use crate::text::Face;
 use crate::theme::{Slot, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
@@ -370,18 +371,13 @@ impl<'f> Ui<'f> {
 
     // the width of the first buttons of the row bar with the gaps between them
     fn barWidth(&mut self, count: usize) -> f32 {
-        let theme: Theme = *self.theme();
-        let pad: f32 = theme.spacing.md * 2.0;
-        let labels: f32 =
-            ACTIONS[..count].iter().map(|action| self.measure(TextStyle::Body, action.m_label).x + pad).sum();
-        labels + theme.spacing.sm * count.saturating_sub(1) as f32
+        let gaps: f32 = self.theme().spacing.sm * count.saturating_sub(1) as f32;
+        let buttons: f32 = ACTIONS[..count].iter().map(|action| buttonWidth(self, action.m_label, false)).sum();
+        buttons + gaps
     }
 
     // the width of the More button and the gap before it
-    fn moreWidth(&mut self) -> f32 {
-        let theme: Theme = *self.theme();
-        self.measure(TextStyle::Body, MORE).x + theme.spacing.md * 2.0 + theme.spacing.sm
-    }
+    fn moreWidth(&mut self) -> f32 { buttonWidth(self, MORE, false) + self.theme().spacing.sm }
 
     // the folded row actions behind one button
     fn moreActions(&mut self, list: &mut List, actions: &[ActionRow]) {
