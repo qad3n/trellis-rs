@@ -7,6 +7,7 @@ use crate::layout::Align;
 use crate::paint::{Painter, grid};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::{CharFilter, EditResult, TextStyle};
+use crate::theme::shape::PickMark;
 use crate::theme::style::PickerStyle;
 use crate::theme::{Slot, Style, Theme};
 use trellis_core::Vec2;
@@ -393,18 +394,31 @@ impl<'f> Ui<'f> {
     fn paintPicker(&mut self, parts: &Parts, hsv: (f32, f32, f32), color: Color, shown: Color) {
         let skin: Style = self.theme().style;
         let checker: Option<Sprite> = self.checker();
-        let edge: Color = self.color(Slot::WidgetPressed);
+        let theme: Theme = *self.theme();
+        let edge: Color = theme.tinted(skin.picker.edge, Slot::WidgetPressed);
         let (hue, saturation, value): (f32, f32, f32) = hsv;
         let pure: Color = Color::fromHsv(hue, 1.0, 1.0, 1.0);
         let opaque: Color = Color::fromHsv(hue, saturation, value, 1.0);
         let clear: Color = Color::CLEAR;
         let (square, bar, strip): (Rect, Rect, Rect) = (parts.m_square, parts.m_hue, parts.m_alpha);
         let painter: &mut Painter = self.painter();
+        if let Some(fill) = skin.picker.fill {
+            let border: Color = theme.tinted(skin.popup.edge, Slot::Border);
+            painter.framed(parts.m_popup, theme.rounding.popup, theme.sizes.border, fill.color(&theme.palette), border);
+        }
+        if let Some(line) = skin.picker.line {
+            super::innerLine(painter, &theme, parts.m_popup, theme.rounding.popup, line.color(&theme.palette));
+        }
+
         painter.gradient(square, [Color::WHITE, pure, pure, Color::WHITE]);
         painter.gradient(square, [clear, clear, Color::BLACK, Color::BLACK]);
 
         let at: Vec2 = Vec2::new(square.x + saturation * square.w, square.y + (1.0 - value) * square.h);
-        svCursor(painter, at, &skin);
+        if skin.picker.mark == PickMark::Box {
+            boxMark(painter, &theme, Rect::centered(at, Vec2::splat(skin.picker.mark_size)), square, edge);
+        } else {
+            svCursor(painter, at, &skin);
+        }
 
         let span: f32 = bar.h / HUES as f32;
         for index in 0..HUES {
@@ -415,8 +429,13 @@ impl<'f> Ui<'f> {
 
         let level: f32 = (bar.y + (1.0 - hue) * bar.h)
             .clamp(bar.y + skin.picker.cross_inset, bar.bottom() - skin.picker.cross_inset);
-        for (thick, color) in halo(painter, skin.picker.cross_bar) {
-            painter.stroke(Rect::new(bar.x, level - thick * 0.5, bar.w, thick), color);
+        if skin.picker.mark == PickMark::Box {
+            let size: Vec2 = Vec2::new(bar.w, skin.picker.mark_size);
+            boxMark(painter, &theme, Rect::centered(Vec2::new(bar.center().x, level), size), bar, edge);
+        } else {
+            for (thick, color) in halo(painter, skin.picker.cross_bar) {
+                painter.stroke(Rect::new(bar.x, level - thick * 0.5, bar.w, thick), color);
+            }
         }
 
         for rect in [strip, parts.m_preview] {
@@ -428,8 +447,13 @@ impl<'f> Ui<'f> {
 
         let level: f32 = (strip.x + color.m_a * strip.w)
             .clamp(strip.x + skin.picker.cross_inset, strip.right() - skin.picker.cross_inset);
-        for (thick, color) in halo(painter, skin.picker.cross_bar) {
-            painter.stroke(Rect::new(level - thick * 0.5, strip.y, thick, strip.h), color);
+        if skin.picker.mark == PickMark::Box {
+            let size: Vec2 = Vec2::new(skin.picker.mark_size, strip.h);
+            boxMark(painter, &theme, Rect::centered(Vec2::new(level, strip.center().y), size), strip, edge);
+        } else {
+            for (thick, color) in halo(painter, skin.picker.cross_bar) {
+                painter.stroke(Rect::new(level - thick * 0.5, strip.y, thick, strip.h), color);
+            }
         }
         painter.rect(parts.m_preview, shown);
         for rect in [square, bar, strip, parts.m_preview] {
@@ -443,6 +467,13 @@ fn halo(painter: &Painter, core: f32) -> [(f32, Color); 2] {
     let core: f32 = grid::snapSize(core, painter.scale());
     let wide: f32 = core + painter.shadowOffset().x * 2.0;
     [(wide, Color::BLACK), (core, Color::WHITE)]
+}
+
+// a small see through box kept inside its area
+fn boxMark(painter: &mut Painter, theme: &Theme, mark: Rect, area: Rect, edge: Color) {
+    let mark: Rect = painter.snap(mark.keptInside(&area));
+    painter.rect(mark, theme.style.picker.mark_fill.color(&theme.palette));
+    painter.border(mark, 0.0, theme.sizes.border, edge);
 }
 
 fn svCursor(painter: &mut Painter, at: Vec2, skin: &Style) {

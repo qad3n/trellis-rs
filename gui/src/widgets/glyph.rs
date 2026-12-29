@@ -1,5 +1,6 @@
 use crate::paint::Painter;
 use crate::theme::Style;
+use crate::theme::shape::ArrowShape;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 
@@ -11,7 +12,13 @@ pub(crate) enum Facing {
     Up,
 }
 
-// an open arrow head pointing the given way
+// solid arrow heads keep one small size
+mod arrow {
+    pub const REACH: f32 = 3.0;
+    pub const HALF: f32 = 1.5;
+}
+
+// an arrow head pointing the given way
 pub(crate) fn chevron(
     painter: &mut Painter,
     center: Vec2,
@@ -21,8 +28,13 @@ pub(crate) fn chevron(
     color: Color,
     skin: &Style,
 ) {
-    let reach: f32 = size * skin.glyph.span;
-    let half: f32 = reach * 0.5;
+    let solid: bool = skin.glyph.arrow == ArrowShape::Solid;
+    let reach: f32 = if solid {
+        arrow::REACH
+    } else {
+        size * skin.glyph.span
+    };
+    let half: f32 = if solid { arrow::HALF } else { reach * 0.5 };
     let points: [Vec2; 3] = match facing {
         Facing::Left => [Vec2::new(half, -reach), Vec2::new(-half, 0.0), Vec2::new(half, reach)],
         Facing::Right => [Vec2::new(-half, -reach), Vec2::new(half, 0.0), Vec2::new(-half, reach)],
@@ -30,7 +42,11 @@ pub(crate) fn chevron(
         Facing::Up => [Vec2::new(-reach, half), Vec2::new(0.0, -half), Vec2::new(reach, half)],
     };
     let placed: [Vec2; 3] = points.map(|point| center + point);
-    painter.polyline(&placed, thickness, color, false);
+    if solid {
+        painter.triangle(placed, color);
+    } else {
+        painter.polyline(&placed, thickness, color, false);
+    }
 }
 
 // a right pointing arrow head turned clockwise by the given quarter turns, for arrows that turn as they open
@@ -43,12 +59,21 @@ pub(crate) fn turned(
     color: Color,
     skin: &Style,
 ) {
-    let reach: f32 = size * skin.glyph.span;
-    let half: f32 = reach * 0.5;
+    let solid: bool = skin.glyph.arrow == ArrowShape::Solid;
+    let reach: f32 = if solid {
+        arrow::REACH
+    } else {
+        size * skin.glyph.span
+    };
+    let half: f32 = if solid { arrow::HALF } else { reach * 0.5 };
     let turn: Vec2 = Vec2::from_angle(quarters * std::f32::consts::FRAC_PI_2);
     let points: [Vec2; 3] = [Vec2::new(-half, -reach), Vec2::new(half, 0.0), Vec2::new(-half, reach)];
     let placed: [Vec2; 3] = points.map(|point| center + turn.rotate(point));
-    painter.polyline(&placed, thickness, color, false);
+    if solid {
+        painter.triangle(placed, color);
+    } else {
+        painter.polyline(&placed, thickness, color, false);
+    }
 }
 
 // a solid triangle turning from right to down as it opens
@@ -63,6 +88,17 @@ pub(crate) fn caret(painter: &mut Painter, rect: Rect, open: f32, color: Color, 
 pub(crate) fn wedge(painter: &mut Painter, rect: Rect, color: Color) {
     let tip: Vec2 = Vec2::new(rect.center().x, rect.bottom());
     painter.triangle([rect.pos(), Vec2::new(rect.right(), rect.y), tip], color);
+}
+
+// a solid triangle that fills a rect and points up or down
+pub(crate) fn pointer(painter: &mut Painter, rect: Rect, up: bool, color: Color) {
+    if !up {
+        wedge(painter, rect, color);
+        return;
+    }
+
+    let tip: Vec2 = Vec2::new(rect.center().x, rect.y);
+    painter.triangle([Vec2::new(rect.x, rect.bottom()), tip, Vec2::new(rect.right(), rect.bottom())], color);
 }
 
 // an open arrow head that fills a rect and points down

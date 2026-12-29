@@ -6,7 +6,7 @@ use crate::motion::Part;
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
-use crate::theme::shape::RailLabel;
+use crate::theme::shape::{RailLabel, RailText};
 use crate::theme::style::SideStyle;
 use crate::theme::{Control, Paint, Slot, Style, Theme};
 use crate::widgets::{self, Look, lights};
@@ -167,7 +167,11 @@ fn act(ui: &mut Ui<'_>, id: Id, rect: Rect, face: Face<'_>, row: &PressRow) -> b
         };
         room = icon(ui, sprite, area, body.ink(Color::WHITE));
     }
-    ui.caption(room, label, (row.m_style)(&theme.style), row.m_align, ink);
+    let align: Align = match (row.m_align, theme.style.side.align) {
+        (Align::Start, RailText::Center) => Align::Center,
+        (align, _) => align,
+    };
+    ui.caption(room, label, (row.m_style)(&theme.style), align, ink);
 
     let veil: Color = theme.palette.get(Slot::Veil);
     let painter: &mut Painter = ui.painter();

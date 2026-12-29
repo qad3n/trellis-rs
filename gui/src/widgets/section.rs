@@ -208,6 +208,15 @@ pub(crate) fn paintHeader(ui: &mut Ui<'_>, item: &Item, text: &str, trailing: &s
             ui.caption(room, text, TextStyle::Strong, Align::Start, ink);
         }
 
+        HeaderShape::Line => {
+            let room: Rect = Rect::new(rect.x, rect.y, rect.w - past, rect.h);
+            let written: f32 = ui.measure(TextStyle::Strong, text).x.min(room.w);
+
+            ui.caption(room, text, TextStyle::Strong, Align::Start, title);
+
+            ruled(ui, room, written, skin.section.line.map_or(theme.divider(), |tint| tint.color(&theme.palette)));
+        }
+
         HeaderShape::Rule | HeaderShape::Plain => {
             if shape == HeaderShape::Rule {
                 ui.painter().underline(rect, skin.section.rule, theme.divider());
@@ -223,15 +232,20 @@ pub(crate) fn paintHeader(ui: &mut Ui<'_>, item: &Item, text: &str, trailing: &s
 // capitals with a rule from their end to the far side
 fn tactical(ui: &mut Ui<'_>, room: Rect, text: &str, ink: Color) {
     let theme: Theme = *ui.theme();
-    let look: SectionStyle = theme.style.section;
     let upper: String = text.to_uppercase();
     let written: f32 = ui.measure(TextStyle::CompactStrong, &upper).x.min(room.w);
 
     ui.caption(room, &upper, TextStyle::CompactStrong, Align::Start, ink);
 
+    ruled(ui, room, written, theme.divider());
+}
+
+// a rule from the end of a written title to the far side
+fn ruled(ui: &mut Ui<'_>, room: Rect, written: f32, color: Color) {
+    let look: SectionStyle = ui.theme().style.section;
     let left: f32 = room.x + written + look.pad;
     let rule: Rect = Rect::new(left, room.center().y - look.rule * 0.5, (room.right() - left).max(0.0), look.rule);
-    ui.painter().stroke(rule, theme.divider());
+    ui.painter().stroke(rule, color);
 }
 
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, [title, trailing]: [&str; 2], open: f32) {

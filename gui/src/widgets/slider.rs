@@ -169,7 +169,33 @@ pub(crate) fn paintTrack(ui: &mut Ui<'_>, state: &ItemState, bar: Rect, ratio: f
     paintValue(ui, bar, knob.center().x, text);
 }
 
-// a boxed track with its fill inside the edge, returns where the fill ends
+// a boxed track with a part of it filled inside the edge, returns where the fill ends
+pub(crate) fn gauge(
+    painter: &mut Painter,
+    theme: &Theme,
+    outer: Rect,
+    [from, to]: [f32; 2],
+    [track, fill]: [&Paint; 2],
+) -> f32 {
+    let edge: f32 = if track.m_border.m_a > 0.0 {
+        grid::snapSize(theme.sizes.border, painter.scale())
+    } else {
+        0.0
+    };
+    super::body(painter, theme, outer, track);
+
+    let inner: Rect = outer.inset(edge);
+    let filled: Rect = painter.snap(Rect::new(inner.x + inner.w * from, inner.y, inner.w * (to - from), inner.h));
+    if filled.w > 0.0 {
+        painter.pushClip(filled);
+        // blend spans whole track
+        painter.blended(outer, theme.rounding.widget, 0.0, [fill.m_fill, fill.m_foot], Color::CLEAR);
+        painter.popClip();
+    }
+    filled.right()
+}
+
+// the slider's own track, returns where the fill ends
 fn paintFilled(ui: &mut Ui<'_>, state: &ItemState, bar: Rect, [ratio, hover]: [f32; 2]) -> f32 {
     let theme: Theme = *ui.theme();
     let held: bool = state.m_enabled && state.m_pressed;
@@ -179,25 +205,11 @@ fn paintFilled(ui: &mut Ui<'_>, state: &ItemState, bar: Rect, [ratio, hover]: [f
     let painter: &mut Painter = ui.painter();
     let top: f32 = bar.y + (bar.h - theme.sizes.track) * 0.5;
     let outer: Rect = painter.snap(Rect::new(bar.x, top, bar.w, theme.sizes.track));
-    let edge: f32 = if track.m_border.m_a > 0.0 {
-        grid::snapSize(theme.sizes.border, painter.scale())
-    } else {
-        0.0
-    };
-    super::body(painter, &theme, outer, &track);
-
-    let inner: Rect = outer.inset(edge);
-    let filled: Rect = painter.snap(Rect::new(inner.x, inner.y, inner.w * ratio, inner.h));
-    if filled.w > 0.0 {
-        painter.pushClip(filled);
-        // blend spans whole track
-        painter.blended(outer, radius, 0.0, [fill.m_fill, fill.m_foot], Color::CLEAR);
-        painter.popClip();
-    }
+    let end: f32 = gauge(painter, &theme, outer, [0.0, ratio], [&track, &fill]);
 
     let accent: Color = theme.palette.get(Slot::HoverText).faded(super::ring(ui, state));
     ui.painter().border(outer.inset(-theme.sizes.bar), radius, theme.sizes.border, accent);
-    filled.right()
+    end
 }
 
 // value text over the track for styles that place it there

@@ -6,7 +6,7 @@ use crate::layout::Align;
 use crate::motion::Part;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
-use crate::theme::{Control, Slot, Style, Theme};
+use crate::theme::{Control, Paint, Slot, Style, Theme};
 use std::ops::RangeInclusive;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
@@ -170,7 +170,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, segments: &Segments) {
     let theme: Theme = *ui.theme();
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
-    let (radius, pad): (f32, f32) = (theme.rounding.widget, theme.spacing.md);
+    let pad: f32 = theme.spacing.md;
     let parts: Vec<Rect> = segments.parts(rect, &skin);
     for (i, (part, option)) in parts.iter().zip(&segments.m_options).enumerate() {
         let chosen: bool = i == segments.m_chosen;
@@ -182,17 +182,17 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, segments: &Segments) {
         } else {
             Control::SubTab
         };
-        let fill: Color = theme.chrome(control).paint(lit, held).m_fill;
-        ui.painter().roundRect(*part, radius, fill);
+        let paint: Paint = theme.chrome(control).paint(lit, held);
+        super::body(ui.painter(), &theme, *part, &paint);
 
-        let (style, slot): (TextStyle, Slot) = if chosen {
-            (TextStyle::CompactStrong, Slot::Text)
+        let (style, ink): (TextStyle, Color) = if chosen {
+            (TextStyle::CompactStrong, theme.tinted(skin.segments.ink, Slot::Text))
         } else {
-            (TextStyle::Compact, Slot::MutedText)
+            (TextStyle::Compact, theme.palette.get(Slot::MutedText))
         };
         let shift: f32 = super::sink(held, &skin);
         let label: Rect = Rect::new(part.x + pad, part.y + shift, (part.w - pad * 2.0).max(0.0), part.h);
-        ui.caption(label, &option.to_uppercase(), style, Align::Center, theme.palette.get(slot));
+        ui.caption(label, &option.to_uppercase(), style, Align::Center, ink);
 
         super::pressTint(ui, *part, state.m_id.with(i), held);
     }

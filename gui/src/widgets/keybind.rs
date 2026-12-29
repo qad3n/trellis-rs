@@ -6,11 +6,15 @@ use crate::input::{Bind, Key, Tap};
 use crate::layout::Align;
 use crate::motion::Part;
 use crate::response::{ItemState, Response, Sense};
+use crate::theme::shape::KeyShape;
+use crate::theme::style::KeybindStyle;
 use crate::theme::{Control, Paint, Slot, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 
 const PROMPT: &str = "<press a key>";
+const UNBOUND: &str = "-";
+const WAITING: &str = "...";
 const TIP: &str = "Bind a key, mouse button or combo like Ctrl + I. Right click to clear.";
 // the keys held while a button listens
 #[derive(Clone, Copy, Debug, Default)]
@@ -32,6 +36,8 @@ pub(crate) enum Wash {
 pub(crate) struct Pick {
     pub(crate) m_text: String,
     pub(crate) m_wash: Wash,
+    // drawn plain in place of the button
+    pub(crate) m_brackets: Option<String>,
 }
 
 // what the taps of a frame do to a chord being caught
@@ -81,14 +87,26 @@ impl<'f> Ui<'f> {
         clash: impl Fn(&KeyChord) -> Option<String>,
     ) -> Response<'_, 'f> {
         let skin: Style = self.theme().style;
-        let row: ItemState = self.openRow("keybind", label);
+        let bare: bool = skin.keybind.shape == KeyShape::Brackets;
+        let row: ItemState = if bare {
+            let height: f32 = self.keyHeight();
+            self.openTall("keybind", label, height)
+        } else {
+            self.openRow("keybind", label)
+        };
         let id: Id = row.m_id.with("key");
         let before: KeyChord = *chord;
 
         self.listen(id, chord);
 
         let width: f32 = self.keyWidth(id, chord, row.m_rect.w);
-        let (name, rect): (Rect, Rect) = self.endParts(row.m_rect, width, skin.keybind.gap);
+        let (name, rect): (Rect, Rect) = if bare {
+            let (rest, key): (Rect, Rect) = row.m_rect.splitLeft(row.m_rect.w - width);
+            let body: Rect = skin.rows.body(rest);
+            (Rect::new(body.x, rest.y, (key.x - skin.keybind.gap - body.x).max(0.0), rest.h), key)
+        } else {
+            self.endParts(row.m_rect, width, skin.keybind.gap)
+        };
         self.rowLabel(&row, name, label);
 
         self.enabled(row.m_enabled);
@@ -108,7 +126,7 @@ impl<'f> Ui<'f> {
         self.listen(id, chord);
 
         let room: f32 = self.region().m_rect.w;
-        let size: Vec2 = Vec2::new(self.keyWidth(id, chord, room), self.theme().sizes.entry);
+        let size: Vec2 = Vec2::new(self.keyWidth(id, chord, room), self.keyHeight());
         let rect: Rect = self.place(size);
         self.keyAt(id, rect, chord, before)
     }
@@ -143,6 +161,16 @@ impl<'f> Ui<'f> {
         self.add(state, look).tip(TIP)
     }
 
+    // text in brackets stands as tall as the toggle beside it
+    fn keyHeight(&self) -> f32 {
+        let theme: &Theme = self.theme();
+        let usual: f32 = theme.sizes.entry;
+        match theme.style.keybind.shape {
+            KeyShape::Box => usual,
+            KeyShape::Brackets => theme.style.inline.height.unwrap_or(usual),
+        }
+    }
+
     fn keyText(&mut self, id: Id, chord: &KeyChord) -> String {
         let capture: Capture = *self.state::<Capture>(id);
         match (capture.m_on, capture.m_held.bound()) {
@@ -152,10 +180,20 @@ impl<'f> Ui<'f> {
         }
     }
 
+    fn brackets(&mut self, id: Id, chord: &KeyChord) -> Option<String> {
+        let capture: Capture = *self.state::<Capture>(id);
+        let shape: KeyShape = self.theme().style.keybind.shape;
+        (shape == KeyShape::Brackets).then(|| bracketed(chord, capture))
+    }
+
     fn keyWidth(&mut self, id: Id, chord: &KeyChord, room: f32) -> f32 {
         let skin: Style = self.theme().style;
-        let text: String = self.keyText(id, chord);
-        endWidth(self.measure(skin.keybind.text, &text).x + skin.keybind.pad, room, &skin)
+        let text: String = self.brackets(id, chord).unwrap_or_else(|| self.keyText(id, chord));
+        let written: f32 = self.measure(skin.keybind.text, &text).x;
+        match skin.keybind.shape {
+            KeyShape::Box => endWidth(written + skin.keybind.pad, room, &skin),
+            KeyShape::Brackets => written.min(room),
+        }
     }
 
     fn keyLook(&mut self, id: Id, chord: &KeyChord, clash: bool) -> Look {
@@ -164,7 +202,7 @@ impl<'f> Ui<'f> {
             (false, true) => Wash::Clash,
             (false, false) => Wash::None,
         };
-        Look::Pick(Pick { m_text: self.keyText(id, chord), m_wash: wash })
+        Look::Pick(Pick { m_text: self.keyText(id, chord), m_wash: wash, m_brackets: self.brackets(id, chord) })
     }
 
     // feeds the frame's keys to a listening button and keeps them from everything else
@@ -209,10 +247,39 @@ impl<'f> Ui<'f> {
     }
 }
 
+fn bracketed(chord: &KeyChord, capture: Capture) -> String {
+    let shown: KeyChord = if capture.m_on { capture.m_held } else { *chord };
+    let text: String = match (shown.bound(), capture.m_on) {
+        (true, _) => shown.to_string().to_uppercase(),
+        (false, true) => WAITING.to_string(),
+        (false, false) => UNBOUND.to_string(),
+    };
+    format!("[{text}]")
+}
+
+fn paintBare(ui: &mut Ui<'_>, state: &ItemState, wash: Wash, text: &str) {
+    let theme: Theme = *ui.theme();
+    let look: KeybindStyle = theme.style.keybind;
+    let lit: f32 = super::hovered(ui, state);
+    let ink: Color = match wash {
+        Wash::None => theme.tinted(look.ink, Slot::MutedText).lerp(theme.tinted(look.lit, Slot::HoverText), lit),
+        Wash::Capture => theme.chrome(Control::Capture).m_normal.ink(theme.palette.get(Slot::Accent)),
+        Wash::Clash => theme.palette.get(Slot::Warning),
+    };
+    ui.caption(state.m_rect, text, look.text, Align::End, ink);
+
+    super::outerRing(ui, state);
+}
+
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, pick: &Pick) {
     let skin: Style = ui.theme().style;
     let theme: Theme = *ui.theme();
     let state: &ItemState = &item.m_state;
+    if let Some(text) = &pick.m_brackets {
+        paintBare(ui, state, pick.m_wash, text);
+        return;
+    }
+
     let rect: Rect = state.m_rect;
     let capturing: bool = pick.m_wash == Wash::Capture;
     let control: Control = if capturing {
@@ -269,6 +336,16 @@ mod tests {
         let held: KeyChord = KeyChord::new(&[Bind::Shift]);
         assert_eq!(catch(held, &[down(side)]), Catch::Done(KeyChord::new(&[Bind::Shift, side])));
         assert_eq!(catch(held, &[down(Bind::Key(Key::Escape))]), Catch::Dropped);
+    }
+
+    #[test]
+    fn bracketsHoldTheKeyOrADash() {
+        let chord: KeyChord = KeyChord::new(&[Bind::Ctrl, LETTER]);
+        let waiting: Capture = Capture { m_on: true, m_held: KeyChord::default() };
+
+        assert_eq!(bracketed(&chord, Capture::default()), "[CTRL + I]");
+        assert_eq!(bracketed(&KeyChord::default(), Capture::default()), "[-]");
+        assert_eq!(bracketed(&chord, waiting), "[...]");
     }
 
     #[test]

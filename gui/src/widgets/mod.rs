@@ -2,11 +2,11 @@ use crate::context::{Id, Ui};
 use crate::headless::Role;
 use crate::layout::{Align, aligned};
 use crate::motion::Part;
-use crate::paint::{BoxMetrics, Painter};
+use crate::paint::{BoxMetrics, Painter, grid};
 use crate::response::ItemState;
 use crate::text::{Face, Fitted, TextStyle};
 use crate::theme::shape::Relief;
-use crate::theme::style::{PopupStyle, StatusStyle};
+use crate::theme::style::{FloatStyle, PopupStyle, StatusStyle};
 use crate::theme::{Control, Paint, Slot, Style, Theme};
 pub use badge::Status;
 pub use board::{Board, View as BoardView};
@@ -348,9 +348,12 @@ impl Ui<'_> {
     pub fn rowFills(&mut self, state: &ItemState, selected: bool) -> [Color; 2] {
         let (lit, chosen): (f32, f32) = self.rowLights(state, selected);
         let theme: &Theme = self.theme();
-        let (hover, plate): (Paint, Paint) =
-            (theme.chrome(Control::Item).m_hover, theme.chrome(Control::ActiveSub).m_normal);
-        [hover.m_fill.faded(lit), plate.m_fill.faded(chosen)]
+        let hover: Paint = theme.chrome(Control::Item).m_hover;
+        let plate: Color = match theme.style.item.plate {
+            Some(tint) => tint.color(&theme.palette),
+            None => theme.chrome(Control::ActiveSub).m_normal.m_fill,
+        };
+        [hover.m_fill.faded(lit), plate.faded(chosen)]
     }
 
     // the hover and selection lights of a row
@@ -406,6 +409,18 @@ pub(crate) fn frame(painter: &mut Painter, theme: &Theme, rect: Rect, fill: Colo
 pub(crate) fn body(painter: &mut Painter, theme: &Theme, rect: Rect, paint: &Paint) {
     let blend: [Color; 2] = [paint.m_fill, paint.m_foot];
     painter.blended(rect, theme.rounding.widget, theme.sizes.border, blend, paint.m_border);
+
+    innerLine(painter, theme, rect, theme.rounding.widget, paint.m_line);
+}
+
+// a second line just inside the edge of a box
+pub(crate) fn innerLine(painter: &mut Painter, theme: &Theme, rect: Rect, radius: f32, color: Color) {
+    if color.m_a <= 0.0 {
+        return;
+    }
+
+    let width: f32 = grid::snapSize(theme.sizes.border, painter.scale());
+    painter.border(rect.inset(width), (radius - width).max(0.0), theme.sizes.border, color);
 }
 
 // the hover fill of a row with the plate of a picked one over it
@@ -417,7 +432,13 @@ pub(crate) fn rowBack(painter: &mut Painter, theme: &Theme, rect: Rect, (lit, ch
 
 // a picked row looks like the open sub tab
 pub(crate) fn plate(painter: &mut Painter, theme: &Theme, rect: Rect, light: f32) {
-    if light > 0.0 {
+    if light <= 0.0 {
+        return;
+    }
+
+    if let Some(tint) = theme.style.item.plate {
+        painter.rect(rect, tint.color(&theme.palette).faded(light));
+    } else {
         body(painter, theme, rect, &theme.chrome(Control::ActiveSub).m_normal.faded(light));
     }
 }
@@ -425,7 +446,23 @@ pub(crate) fn plate(painter: &mut Painter, theme: &Theme, rect: Rect, light: f32
 // a tint and an outline in one colour
 pub(crate) fn status(painter: &mut Painter, theme: &Theme, rect: Rect, radius: f32, color: Color) {
     let look: StatusStyle = theme.style.status;
+    if look.strip > 0.0 {
+        block(painter, theme, rect);
+
+        statusStrip(painter, theme, rect, color);
+        return;
+    }
+
     painter.framed(rect, radius, theme.sizes.border, color.withAlpha(look.tint), color.withAlpha(look.edge));
+}
+
+// a coloured line over a darker one along the top inside the box lines
+pub(crate) fn statusStrip(painter: &mut Painter, theme: &Theme, rect: Rect, color: Color) {
+    let look: StatusStyle = theme.style.status;
+    let inner: Rect = rect.inset(theme.sizes.border * 2.0);
+    let line: Rect = Rect::new(inner.x, inner.y, inner.w, look.strip);
+    painter.rect(line, color);
+    painter.rect(Rect::new(line.x, line.bottom(), line.w, look.strip), color.scaled(look.shade));
 }
 
 // a container box with the theme rounding and border
@@ -445,6 +482,22 @@ pub(crate) fn floating(painter: &mut Painter, theme: &Theme, rect: Rect, fill: C
     painter.footShade(&metrics, fill);
 }
 
+// a box over the page in its own colours or the given ones, returns the fill
+pub(crate) fn floatBox(painter: &mut Painter, theme: &Theme, rect: Rect, [fill, edge]: [Slot; 2]) -> Color {
+    let look: FloatStyle = theme.style.float;
+    let fill: Color = theme.tinted(look.fill, fill);
+    floating(painter, theme, rect, fill, theme.tinted(look.edge, edge));
+
+    floatLine(painter, theme, rect);
+    fill
+}
+
+pub(crate) fn floatLine(painter: &mut Painter, theme: &Theme, rect: Rect) {
+    if let Some(line) = theme.style.float.line {
+        innerLine(painter, theme, rect, theme.rounding.popup, line.color(&theme.palette));
+    }
+}
+
 // the sheet behind menus and dropdowns
 pub(crate) fn sheet(painter: &mut Painter, theme: &Theme, rect: Rect) {
     let look: PopupStyle = theme.style.popup;
@@ -453,18 +506,21 @@ pub(crate) fn sheet(painter: &mut Painter, theme: &Theme, rect: Rect) {
 
 // the box behind tooltips
 pub(crate) fn tipBox(painter: &mut Painter, theme: &Theme, rect: Rect) {
-    floating(painter, theme, rect, theme.palette.get(Slot::Widget), theme.palette.get(Slot::WidgetPressed));
+    floatBox(painter, theme, rect, [Slot::Widget, Slot::WidgetPressed]);
 }
 
 // the box and title band of a dialog
 pub(crate) fn dialogBox(painter: &mut Painter, theme: &Theme, rect: Rect) {
     let edge: Color = theme.palette.get(Slot::PopupBorder);
 
-    floating(painter, theme, rect, theme.palette.get(Slot::Window), edge);
+    floatBox(painter, theme, rect, [Slot::Window, Slot::PopupBorder]);
 
     let metrics: BoxMetrics = painter.metrics(rect, theme.rounding.popup, theme.sizes.border);
     let foot: f32 = painter.band(&metrics, theme.sizes.title_band, theme.palette.get(Slot::TitleBar));
     painter.bandRule(&metrics, foot, theme.sizes.bar, edge);
+
+    // band covers it
+    floatLine(painter, theme, rect);
 }
 
 // a title band in a square window

@@ -134,7 +134,11 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, on: bool, mark: Ch
             let lit: f32 = ui.toggled(state.m_id.with(super::lights::ON), on);
             let body: Paint = body(ui, state.m_id, lit, over);
             let painter: &mut Painter = ui.painter();
-            painter.disc(square.center(), square.w * 0.5, body.m_fill);
+            if body.m_fill == body.m_foot {
+                painter.disc(square.center(), square.w * 0.5, body.m_fill);
+            } else {
+                painter.roundGradient(square, square.w * 0.5, [body.m_fill, body.m_fill, body.m_foot, body.m_foot]);
+            }
             painter.ring(square.center(), square.w * 0.5, theme.sizes.border, body.m_border);
         }
     }

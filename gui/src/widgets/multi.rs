@@ -151,7 +151,12 @@ impl<'f> Ui<'f> {
         self.enabled(row.m_enabled);
 
         let state: ItemState = self.interact(row.m_id.with("press"), rect, Sense::click().focusable());
-        self.addRow(row, state, Look::Pick(Pick { m_text: shown.to_string(), m_wash: Wash::None }), label)
+        self.addRow(
+            row,
+            state,
+            Look::Pick(Pick { m_text: shown.to_string(), m_wash: Wash::None, m_brackets: None }),
+            label,
+        )
     }
 
     // a dropdown as wide as its longest option, for the controls beside a toggle

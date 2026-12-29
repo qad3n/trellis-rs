@@ -3,7 +3,7 @@ use crate::context::{Id, Ui};
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
 use crate::theme::style::SwatchStyle;
-use crate::theme::{Control, Paint, Slot, Theme};
+use crate::theme::{Control, Paint, Slot, Theme, stepped};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 use trellis_render::Sprite;
@@ -34,7 +34,8 @@ pub(crate) fn paintSwatch(ui: &mut Ui<'_>, item: &Item, color: Color) {
     if let Some(checker) = checker {
         painter.sprite(checker, rect, Color::WHITE);
     }
-    painter.blended(rect, 0.0, 0.0, [color, color.faded(look.fade)], Color::CLEAR);
+    let [top, foot]: [Color; 2] = [look.bevel, -look.bevel].map(|step| stepped(color, step));
+    painter.blended(rect, 0.0, 0.0, [top, foot.faded(look.fade)], Color::CLEAR);
     painter.outline(rect, edge);
 
     super::focusRing(ui, state);

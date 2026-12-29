@@ -32,6 +32,8 @@ pub enum HeaderShape {
     Rule,
     // capitals with a line after them
     Tactical,
+    // text with a line after it, as in a titled box
+    Line,
     Plain,
 }
 

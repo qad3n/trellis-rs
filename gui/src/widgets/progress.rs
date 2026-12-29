@@ -1,9 +1,10 @@
-use super::{Item, Look};
+use super::{Item, Look, slider};
 use crate::context::{Id, Ui};
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
+use crate::theme::shape::ThumbShape;
 use crate::theme::style::ProgressStyle;
-use crate::theme::{Slot, Style, Theme};
+use crate::theme::{Control, Paint, Slot, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Rect, timeWave};
 
@@ -38,6 +39,15 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, amount: Option<f32>) {
     };
 
     let painter: &mut Painter = ui.painter();
+    // same look as a slider with no thumb
+    if theme.style.slider.thumb == ThumbShape::None {
+        let ends: [f32; 2] = [filled.x, filled.right()].map(|x| (x - rect.x) / rect.w.max(layout::LEAST));
+        let [track, fill]: [Paint; 2] =
+            [Control::Track, Control::TrackFill].map(|control| theme.chrome(control).m_normal);
+        slider::gauge(painter, &theme, rect, ends, [&track, &fill]);
+        return;
+    }
+
     super::block(painter, &theme, rect);
 
     if filled.w >= layout::LEAST {
