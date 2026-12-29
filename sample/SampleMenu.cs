@@ -49,7 +49,9 @@ namespace TrellisSample
 
 				Ui.slider(ref SampleMenu.m_speed, "Speed", 0f, 4f);
 				Ui.dropdown(ref SampleMenu.m_mode, "Mode", SampleMenu.kModes);
-				Ui.keybind(ref SampleMenu.m_boostKey, "Boost Key");
+
+				using (Ui.fieldset("Boost"))
+					Ui.keybind(ref SampleMenu.m_boostKey, "Boost Key");
 			}
 		}
 

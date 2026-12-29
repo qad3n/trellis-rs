@@ -75,6 +75,33 @@ namespace Trellis
 			public void Dispose() => Ui.m_w = m_width;
 		}
 
+		internal readonly struct Fieldset : IDisposable
+		{
+			private readonly string m_legend;
+
+			internal Fieldset(string legend)
+			{
+				StyleSpec.Block pads = Theme.skin.m_block;
+				Vector2 offset = MenuHost.m_blockOffset;
+
+				m_legend = legend;
+
+				Ui.push(Ui.m_y + pads.m_lift + pads.m_padTop, Ui.m_w - pads.m_padX * 2f, VectorMath.v2(offset.x + pads.m_padX, offset.y));
+			}
+
+			public void Dispose()
+			{
+				StyleSpec.Block pads = Theme.skin.m_block;
+				float foot = Ui.pop() + pads.m_padFoot;
+				float top = Ui.m_y + pads.m_lift;
+
+				Vector2 offset = MenuHost.m_blockOffset;
+				Widgets.drawFieldset(RectMath.create(offset.x, offset.y + top, Ui.m_w, foot - top), m_legend);
+
+				Ui.m_y = foot + Widgets.kFieldGap;
+			}
+		}
+
 		private readonly struct Cursor
 		{
 			internal readonly float m_y;
@@ -120,6 +147,7 @@ namespace Trellis
 			int last = Ui.kCursors.Count - 1;
 
 			Cursor saved = Ui.kCursors[last];
+
 			Ui.kCursors.RemoveAt(last);
 
 			Ui.m_y = saved.m_y;
@@ -149,6 +177,9 @@ namespace Trellis
 			return scope;
 		}
 
+		// rows inside box titled on its top line
+		internal static Fieldset fieldset(string legend) => new Fieldset(legend);
+
 		internal static Group group() => new Group(Widgets.beginRow(ref Ui.m_y, Widgets.RowPrefix.kGroup, null));
 		internal static Group group(int key) => new Group(Widgets.beginRow(ref Ui.m_y, key));
 		internal static Group group(string prefix, string label) => new Group(Widgets.beginRow(ref Ui.m_y, prefix, label));
@@ -157,6 +188,7 @@ namespace Trellis
 		{
 			RowFlow.Scope scope = Widgets.beginRow(ref Ui.m_y, Widgets.RowPrefix.kCustom, null);
 			Rect rect = RectMath.create(MenuHost.m_blockOffset.x, MenuHost.m_blockOffset.y + Ui.m_y, Ui.m_w, height);
+
 			Ui.m_y += height + Widgets.kFieldGap;
 			return new Row(scope, rect);
 		}
@@ -197,6 +229,7 @@ namespace Trellis
 
 			Ui.m_y = y;
 			Ui.m_w = w;
+
 			try
 			{
 				draw();

@@ -82,6 +82,13 @@ using (Ui.Reveal open = Ui.reveal(m_enabled))
 }
 ```
 
+A box with its title set into the top line groups rows inside a block:
+
+```csharp
+using (Ui.fieldset("Limits"))
+    Ui.slider(ref m_speed, "Speed", 0f, 4f);
+```
+
 Popups and notifications:
 
 ```csharp

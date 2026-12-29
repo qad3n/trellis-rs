@@ -34,7 +34,14 @@ namespace Trellis
 
 		internal static void drawSection(ref float y, float w, string text, string tooltip = null, string trailing = null)
 		{
+			if (MenuHost.takeTitle(y, out Rect box))
+			{
+				Widgets.drawLegend(box, text, tooltip, trailing);
+				return;
+			}
+
 			RowFlow.Scope row = Widgets.beginRow(ref y, RowPrefix.kHeader, null);
+
 			Widgets.sectionAt(RectMath.create(MenuHost.m_blockOffset.x, MenuHost.m_blockOffset.y + y, w, SectionLayout.kH), text, tooltip, trailing);
 
 			y += SectionLayout.kH + SectionLayout.kBottomGap;
@@ -62,6 +69,45 @@ namespace Trellis
 
 			if (trailingW > 0f)
 				UiText.ellipsizedLabel(RectMath.create(RectMath.xMax(rect) - trailingW, RectMath.y(rect), trailingW - SectionLayout.kPadX, RectMath.h(rect)), trailing, Theme.valueLabel, TextAnchor.MiddleRight);
+		}
+
+		// title set into top line of box
+		internal static void drawLegend(Rect box, string text, string tooltip = null, string trailing = null)
+		{
+			StyleSpec.Block look = Theme.skin.m_block;
+			float room = RectMath.w(box) - look.m_left * 2f;
+			float left = RectMath.x(box) + look.m_left;
+			float top = RectMath.y(box) - SectionLayout.kH * 0.5f;
+			float trailingW = string.IsNullOrEmpty(trailing) ? 0f : FastMath.min(UiText.measuredWidth(Theme.valueLabel, trailing), room * SectionLayout.kTrailingShare);
+			float textW = FastMath.min(UiText.measuredWidth(Theme.legend, text), room - trailingW - (trailingW > 0f ? look.m_gap * 2f : 0f));
+
+			Rect textRect = RectMath.create(left, top, textW, SectionLayout.kH);
+			bool hovered = MenuHost.hoverTooltip(textRect, tooltip);
+
+			if (!Gui.repainting)
+				return;
+
+			Theme.cutBlock(box, left - look.m_gap, textW + look.m_gap * 2f);
+
+			if (Theme.skin.m_graded)
+				Gui.drawShadow(textRect, UiText.ellipsize(Theme.legend, text, textW), Theme.legend, ColorMath.fade(ColorMath.kBlack, Gui.color.a));
+			UiText.ellipsizedLabel(textRect, text, hovered ? Theme.legendHover : Theme.legend, TextAnchor.MiddleLeft);
+
+			if (trailingW <= 0f)
+				return;
+
+			float trailingX = left + room - trailingW;
+			Theme.cutBlock(box, trailingX - look.m_gap, trailingW + look.m_gap * 2f);
+
+			UiText.ellipsizedLabel(RectMath.create(trailingX, top, trailingW, SectionLayout.kH), trailing, Theme.valueLabel, TextAnchor.MiddleRight);
+		}
+
+		// box drawn after rows give its height
+		internal static void drawFieldset(Rect box, string legend)
+		{
+			if (Gui.repainting)
+				Theme.drawOutline(box, Theme.fieldsetEdge);
+			Widgets.drawLegend(box, legend);
 		}
 
 		internal static MenuAnimation.SectionScope beginDisclosure(ref float y, ref float w, string animId, string text, ref bool expanded, string bodyKey, bool locked = false, string trailing = null)
