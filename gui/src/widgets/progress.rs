@@ -2,9 +2,10 @@ use super::{Item, Look};
 use crate::context::{Id, Ui};
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
+use crate::theme::style::ProgressStyle;
 use crate::theme::{Slot, Style, Theme};
 use trellis_core::Vec2;
-use trellis_core::math::Rect;
+use trellis_core::math::{Rect, timeWave};
 
 mod layout {
     // shortest fill drawn
@@ -12,7 +13,7 @@ mod layout {
 }
 
 impl<'f> Ui<'f> {
-    // a bar filled to the share given, none shows a centred segment for work of unknown length
+    // none sweeps segment for work of unknown length
     pub fn progress(&mut self, amount: Option<f32>) -> Response<'_, 'f> {
         let id: Id = self.makeId("progress");
         let height: f32 = self.theme().sizes.progress;
@@ -33,7 +34,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, amount: Option<f32>) {
             Rect::new(rect.x, rect.y, rect.w * shown, rect.h)
         }
 
-        None => Rect::centered(rect.center(), Vec2::new(rect.w * skin.progress.busy, rect.h)),
+        None => sweep(ui, rect, &skin.progress),
     };
 
     let painter: &mut Painter = ui.painter();
@@ -42,4 +43,17 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, amount: Option<f32>) {
     if filled.w >= layout::LEAST {
         painter.roundRect(filled, theme.rounding.panel, theme.palette.get(Slot::Accent));
     }
+}
+
+// segment rests in middle without motion
+fn sweep(ui: &mut Ui<'_>, rect: Rect, skin: &ProgressStyle) -> Rect {
+    let width: f32 = rect.w * skin.busy;
+    if !ui.clock().moves() {
+        return Rect::centered(rect.center(), Vec2::new(width, rect.h));
+    }
+
+    ui.m_gui.m_moving = true;
+
+    let share: f32 = timeWave(ui.time(), f64::from(skin.sweep));
+    Rect::new(rect.x + (rect.w - width) * share, rect.y, width, rect.h)
 }

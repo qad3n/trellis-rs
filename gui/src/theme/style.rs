@@ -490,6 +490,8 @@ sections! {
     }
     progress: ProgressStyle {
         busy: f32 = 0.3,
+        // seconds there and back
+        sweep: f32 = 1.8,
     }
     // dark edge behind text that asks for one
     relief: ReliefStyle {
