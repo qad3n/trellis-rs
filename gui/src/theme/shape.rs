@@ -77,7 +77,7 @@ pub enum ListMark {
 #[serde(rename_all = "snake_case")]
 pub enum RailMark {
     #[default]
-    Bar,
+    Whole,
     // rail opens so tab joins page
     Join,
 }

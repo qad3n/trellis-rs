@@ -440,8 +440,6 @@ sections! {
     nav: NavStyle {
         height: f32 = 32.0,
         pad: f32 = 14.0,
-        bar: f32 = 3.0,
-        inset: f32 = 4.0,
         // closed entries then open one
         text: TextStyle = TextStyle::Compact,
         open: TextStyle = TextStyle::CompactStrong,
@@ -564,9 +562,7 @@ sections! {
         top: f32 = 4.0,
         height: f32 = 32.0,
         gap: f32 = 2.0,
-        accent: f32 = 3.0,
-        inset: f32 = 4.0,
-        mark: RailMark = RailMark::Bar,
+        mark: RailMark = RailMark::Whole,
         // closed tabs then open one
         text: TextStyle = TextStyle::Compact,
         open: TextStyle = TextStyle::CompactStrong,

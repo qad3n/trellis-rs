@@ -108,13 +108,11 @@ before = 13.0
 top = 10.0
 height = 21.0
 gap = 0.0
-accent = 0.0
 
 [style.nav]
 text = "strong"
 open = "strong"
 height = 21.0
-bar = 0.0
 
 [style.subs]
 height = 33.0

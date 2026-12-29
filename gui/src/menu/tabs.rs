@@ -93,7 +93,7 @@ impl Menu {
         let open: Rect = cell(self.m_tab);
         let marker: Id = ui.makeId("tab accent");
         match skin.side.mark {
-            RailMark::Bar => rail(ui.painter(), &theme, layout.m_sidebar, [false; 2]),
+            RailMark::Whole => rail(ui.painter(), &theme, layout.m_sidebar, [false; 2]),
 
             RailMark::Join => {
                 let gap: Rect = ui.anchored(marker, column.pos(), open, false);
@@ -120,11 +120,6 @@ impl Menu {
             }
         }
 
-        if skin.side.mark == RailMark::Bar {
-            let target: Rect =
-                Rect::new(open.x, open.y + skin.side.inset, skin.side.accent, open.h - skin.side.inset * 2.0);
-            ui.accent(marker, column.pos(), target, false);
-        }
         ui.painter().popClip();
     }
 

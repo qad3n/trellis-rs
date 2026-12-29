@@ -15,14 +15,10 @@ use trellis_render::Sprite;
 pub(crate) struct Nav {
     pub(crate) m_label: String,
     m_icon: Option<Sprite>,
-    // false for an entry of a list with no icons, whose label starts at the accent bar
+    // false for entry of list with no icons
     m_slot: bool,
     pub(crate) m_badge: String,
     pub(crate) m_active: bool,
-    // the stack its entries share, whose accent bar glides to the active one
-    m_group: Id,
-    // where that stack starts so the bar rides along when the stack moves
-    m_anchor: Vec2,
 }
 
 impl<'f> Ui<'f> {
@@ -51,12 +47,12 @@ impl<'f> Ui<'f> {
         self.text(text, TextStyle::Small, Slot::MutedText)
     }
 
-    // one nav entry with an icon slot, a label and a badge such as a count, active shows the accent bar
+    // one nav entry with an icon slot, a label and a badge such as a count
     pub fn navItem(&mut self, label: &str, active: bool, icon: Option<&Sprite>, badge: &str) -> Response<'_, 'f> {
         self.navEntry(label, active, icon, true, badge)
     }
 
-    // a nav entry of a list that has no icons, its label sits by the accent bar
+    // a nav entry of a list that has no icons
     pub fn navRow(&mut self, label: &str, active: bool, badge: &str) -> Response<'_, 'f> {
         self.navEntry(label, active, None, false, badge)
     }
@@ -74,16 +70,12 @@ impl<'f> Ui<'f> {
         let width: f32 = self.available().w;
         let rect: Rect = self.place(Vec2::new(width, skin.nav.height));
         let state: ItemState = self.interact(id, rect, Sense::click().focusable());
-        let (region, anchor): (Id, Vec2) = (self.region().m_id, self.region().m_rect.pos());
-        let group: Id = self.m_flows.last().map_or(region, |(flow, _)| *flow);
         let nav: Nav = Nav {
             m_label: label.to_string(),
             m_icon: icon.copied(),
             m_slot: slot,
             m_badge: badge.to_string(),
             m_active: active,
-            m_group: group,
-            m_anchor: anchor,
         };
         self.add(state, Look::Nav(nav))
     }
@@ -129,9 +121,5 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, nav: &Nav) {
 
     super::pressTint(ui, rect, state.m_id, held);
 
-    if nav.m_active {
-        let bar: Rect = Rect::new(rect.x, rect.y + skin.nav.inset, skin.nav.bar, rect.h - skin.nav.inset * 2.0);
-        ui.accent(nav.m_group.with("accent"), nav.m_anchor, bar, false);
-    }
     super::focusRing(ui, state);
 }
