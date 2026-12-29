@@ -209,7 +209,14 @@ impl Surface {
         }
     }
 
-    pub fn render(&mut self, gpu: &Gpu, list: &DrawList, clear: Color) -> Result<(), RenderError> {
+    // ready runs right before the frame goes to the window, never when there is no frame to show
+    pub fn render(
+        &mut self,
+        gpu: &Gpu,
+        list: &DrawList,
+        clear: Color,
+        ready: impl FnOnce(),
+    ) -> Result<(), RenderError> {
         let (frame, suboptimal): (wgpu::SurfaceTexture, bool) = match &self.m_target {
             Target::Window { surface, config } => match surface.get_current_texture() {
                 wgpu::CurrentSurfaceTexture::Success(frame) => (frame, false),
@@ -240,6 +247,8 @@ impl Surface {
         self.submit(gpu, list, &view, clear);
 
         drop(view);
+
+        ready();
 
         self.m_queue.present(frame);
 

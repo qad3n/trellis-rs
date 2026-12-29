@@ -62,7 +62,7 @@ impl Renderer {
     }
 
     pub fn render(&mut self, list: &DrawList, clear: Color) -> Result<(), RenderError> {
-        self.m_surface.render(&self.m_gpu, list, clear)
+        self.m_surface.render(&self.m_gpu, list, clear, || {})
     }
 
     pub fn capture(&mut self, list: &DrawList, clear: Color) -> Result<PixelCanvas, RenderError> {

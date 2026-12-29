@@ -196,7 +196,8 @@ impl<A: App> Host<A> {
         let clear: Color = frame.m_clear;
 
         window.m_input.endFrame();
-        window.m_surface.render(gpu, &window.m_draw, clear)
+        // a covered window waits for its next redraw event and never blocks the others
+        window.m_surface.render(gpu, &window.m_draw, clear, || window.m_window.pre_present_notify())
     }
 
     fn event(&mut self, eventLoop: &ActiveEventLoop, key: WindowKey, event: WindowEvent) -> Result<(), GuiError> {
