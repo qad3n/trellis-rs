@@ -1,11 +1,13 @@
 mod input;
 mod menu;
+mod rows;
 mod session;
 
 use crate::guard::guard;
 use crate::session::Session;
 pub use input::*;
 pub use menu::*;
+pub use rows::*;
 pub use session::*;
 
 // runs with the session behind a host pointer
