@@ -167,6 +167,10 @@ above = 15.0
 [style.section]
 header = "rule"
 
+[style.shell]
+panel = "#00000000"
+panel_edge = "#00000000"
+
 [style.slider]
 thumb = "square"
 

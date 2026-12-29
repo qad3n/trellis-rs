@@ -113,7 +113,9 @@ impl Ui<'_> {
         let tall: f32 = (room.bottom() - foot - top).max(0.0);
         let panel: Rect = Rect::new(room.x + skin.shell.pad, top, room.w - skin.shell.pad * 2.0, tall);
         let painter: &mut Painter = self.painter();
-        super::frame(painter, &theme, panel, theme.panelFill(), theme.palette.get(Slot::Border));
+        let fill: Color = skin.shell.panel.map_or(theme.panelFill(), |tint| tint.color(&theme.palette));
+        let edge: Color = theme.tinted(skin.shell.panel_edge, Slot::Border);
+        super::frame(painter, &theme, panel, fill, edge);
 
         painter.pushClip(panel);
 

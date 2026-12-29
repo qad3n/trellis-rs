@@ -549,6 +549,8 @@ sections! {
         footer: f32 = 24.0,
         stripe: f32 = 2.0,
         meta_size: f32 = 12.0,
+        panel: Option<Tint> = None,
+        panel_edge: Option<Tint> = None,
     }
     side: SideStyle {
         before: f32 = 14.0,
