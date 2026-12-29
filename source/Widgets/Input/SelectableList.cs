@@ -52,6 +52,8 @@ namespace Trellis
 
 			int listKey = Widgets.trackKey(ref scroll, ListLayout.kHoverSalt);
 
+			float rowW = contentW - Theme.borderWidth;
+
 			Gui.beginClip(viewRect);
 
 			try
@@ -66,10 +68,10 @@ namespace Trellis
 						continue;
 					}
 
-					Rect rowRect = RectMath.create(0f, entryY, contentW, rowH);
+					Rect rowRect = RectMath.create(0f, entryY, rowW, rowH);
 					Widgets.drawRow(rowRect, unchecked(listKey * Widgets.kKeyMix) ^ i, RectMath.contains(rowRect, clipMouse), false);
 
-					drawRow(i, rowRect, contentW);
+					drawRow(i, rowRect, rowW);
 
 					entryY += rowH + ListLayout.kRowGap;
 				}
@@ -109,6 +111,7 @@ namespace Trellis
 				clicked = Widgets.drawSelectable(RectMath.x(pane), RectMath.y(pane), RectMath.w(pane), RectMath.h(pane), ref scroll, count, rowHeight, ScrollLayout.kBarWidth, ScrollLayout.kGutter, ScrollLayout.kSpeed, Gui.enabled, drawRow);
 
 			y += RectMath.h(pane) + inset * 2f + Widgets.kFieldGap;
+
 			Widgets.endRow(ref y, ref row);
 			return clicked;
 		}
