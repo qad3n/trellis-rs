@@ -18,9 +18,14 @@ namespace Trellis
 
 			UiText.fittedLabel(RectMath.create(offsetX, offsetY + y, MenuHost.kLabelW, MenuHost.kFieldH), UiText.bold(label), Widgets.labelStyle(rowHovered), TextAnchor.MiddleLeft);
 
-			bool clicked = Widgets.scrollButton(RectMath.create(offsetX + MenuHost.kLabelW, offsetY + y, w - MenuHost.kLabelW, MenuHost.kFieldH), display, Theme.dropdownButton);
+			Rect buttonRect = RectMath.create(offsetX + MenuHost.kLabelW, offsetY + y, w - MenuHost.kLabelW, MenuHost.kFieldH);
+
+			bool clicked = Widgets.scrollButton(buttonRect, display, Theme.dropdownButton);
+
+			Widgets.drawArrow(buttonRect);
 
 			y += MenuHost.kFieldH + Widgets.kFieldGap;
+
 			Widgets.endRow(ref y, ref row);
 			return clicked;
 		}

@@ -25,18 +25,22 @@ namespace Trellis
 		private static int m_boldVersion = -1;
 
 		// bold label ink end short of width
-		internal static float toggleGap => Widgets.kToggleGap - Widgets.kInkTrail;
+		internal static float toggleGap => Theme.skin.m_sizes.m_checkGap - Widgets.kInkTrail;
 
 		internal static bool drawToggle(ref float y, float w, bool value, string label, float reserveRight = 0f, string tooltip = null, bool disabled = false)
 		{
 			RowFlow.Scope row = Widgets.beginRow(ref y, RowPrefix.kToggle, label);
+
 			value = Widgets.toggleCore(MenuHost.m_blockOffset.x, MenuHost.m_blockOffset.y + y, w, value, label, reserveRight, null, tooltip, disabled, out float rowH);
 			y += rowH + (Widgets.kToggleAdvance - Widgets.kToggleSize);
+
 			Widgets.endRow(ref y, ref row);
 			return value;
 		}
 
-		internal static float toggleWidth(string label) => Widgets.kToggleSize + Widgets.kToggleGap + Widgets.boldLabel(label).m_width + Widgets.kToggleSlack;
+		private static float checkSpan => Theme.skin.m_sizes.m_check + Theme.skin.m_sizes.m_checkGap;
+
+		internal static float toggleWidth(string label) => Widgets.checkSpan + Widgets.boldLabel(label).m_width + Widgets.kToggleSlack;
 		internal static float toggleTop(float y, float h) => y + LayoutMath.centerOffset(h, Widgets.kToggleSize) - Widgets.kToggleY;
 		internal static bool toggleAt(float x, float y, float w, bool value, string label, string animId, string tooltip = null, bool disabled = false) => Widgets.toggleCore(x, y, w, value, label, 0f, animId, tooltip, disabled, out float rowH);
 
@@ -172,7 +176,8 @@ namespace Trellis
 
 		private static bool toggleCore(float baseX, float baseY, float w, bool value, string label, float reserveRight, string animId, string tooltip, bool disabled, out float rowH)
 		{
-			Rect boxRect = RectMath.create(baseX, baseY + Widgets.kToggleY, Widgets.kToggleSize, Widgets.kToggleSize);
+			float checkSize = Theme.skin.m_sizes.m_check;
+			Rect boxRect = RectMath.create(baseX, baseY + Widgets.kToggleY + LayoutMath.centerOffset(Widgets.kToggleSize, checkSize), checkSize, checkSize);
 
 			bool scopeDisabled = !Gui.enabled;
 
@@ -186,7 +191,7 @@ namespace Trellis
 
 			float labelWidth = labelEntry.m_width;
 
-			float maxW = FastMath.max(0f, w - Widgets.kToggleSize - Widgets.kToggleGap - reserveRight);
+			float maxW = FastMath.max(0f, w - Widgets.checkSpan - reserveRight);
 
 			bool wraps = labelWidth > maxW || label.IndexOf('\n') >= 0;
 
@@ -197,9 +202,9 @@ namespace Trellis
 			float labelH = wraps ? UiText.measuredHeight(labelStyle, label, labelContent, labelW) : Widgets.kToggleSize;
 			rowH = FastMath.max(Widgets.kToggleSize, labelH);
 
-			Rect labelRect = RectMath.create(baseX + Widgets.kToggleSize + Widgets.kToggleGap, baseY + Widgets.kToggleY, labelW, labelH);
+			Rect labelRect = RectMath.create(baseX + Widgets.checkSpan, baseY + Widgets.kToggleY, labelW, labelH);
 
-			Rect clickRect = RectMath.create(baseX, baseY, Widgets.kToggleSize + Widgets.kToggleGap + labelW, rowH);
+			Rect clickRect = RectMath.create(baseX, baseY, Widgets.checkSpan + labelW, rowH);
 
 			bool rowHovered = !blocked && !Widgets.dragActive && RectMath.contains(clickRect, MenuHost.scrollMouse);
 
@@ -220,6 +225,14 @@ namespace Trellis
 
 			Widgets.endDisabled();
 			return value;
+		}
+
+		private static float inlineWidth(float w, string label, string[] options, float listW, float reserveRight)
+		{
+			float room = w - reserveRight - Widgets.toggleWidth(label) - DropdownLayout.kLabelGap;
+
+			float contentW = Widgets.listedWidth(Widgets.measureOptions(options), listW, room);
+			return FastMath.clamp(contentW, MenuHost.kDropdownW, w * DropdownLayout.kInlineShare);
 		}
 
 		private static bool toggleInline(ref float y, float w, ref bool value, string label, string pickerId, ref Color color, string secondaryId, ref Color secondaryColor, string[] options, ref int styleIndex, ref bool[] selected, bool multiSelect, string tooltip, bool requireOne = false, OptionHint[] hints = null)
@@ -245,7 +258,9 @@ namespace Trellis
 
 			float swatchGap = colored ? kInlineGap : 0f;
 
-			float buttonW = FastMath.clamp(Widgets.measureOptions(options), MenuHost.kDropdownW, w * DropdownLayout.kInlineShare);
+			float listW = multiSelect ? Widgets.measureChecks(options, hints) : Widgets.measureItems(options);
+
+			float buttonW = Widgets.inlineWidth(w, label, options, listW, swatchReserve + swatchGap);
 
 			bool render = Widgets.inlineReveal(label, value, out float reveal);
 

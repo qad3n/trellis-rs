@@ -26,6 +26,7 @@ namespace Trellis
 		internal static void infoRow(ref float y, float x, float w, string label, string value) => Widgets.infoAt(ref y, x, w, label, value);
 		internal static void subHeader(ref float y, float x, float w, string text, string tooltip = null) => Widgets.subheadAt(ref y, x, w, text, tooltip);
 		internal static void sectionHeader(Rect rect, string text, string tooltip = null, string trailing = null) => Widgets.sectionAt(rect, text, tooltip, trailing);
+		internal static void listArrow(Rect button) => Widgets.drawArrow(button);
 		internal static bool collapsibleHeader(Rect rect, string animId, string text, bool expanded) => Widgets.drawCollapsible(rect, animId, text, expanded);
 		internal static void countLine(ref float y, float x, float w, int count, string noun, string innerSuffix = "", string trailing = "", TextAnchor anchor = TextAnchor.MiddleLeft) => Widgets.countLine(ref y, x, w, count, noun, innerSuffix, trailing, anchor);
 		internal static int subTabs(float x, float y, float w, string[] names, int selected, string animKey = null) => Widgets.drawSubs(x, y, w, names, selected, animKey);

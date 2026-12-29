@@ -8,7 +8,6 @@ namespace Trellis
 		private static class CycleLayout
 		{
 			internal const float kLabelGap = 12f;
-			internal const float kRowPad = 8f;
 			internal const float kStatusPad = 8f;
 		}
 
@@ -61,6 +60,7 @@ namespace Trellis
 				MenuAnimation.snapClose(Widgets.m_multiAnim);
 
 			Widgets.clearMulti();
+
 			Widgets.m_multiFrame = -1;
 		}
 
@@ -92,6 +92,7 @@ namespace Trellis
 				else if (!Widgets.m_multiFresh)
 				{
 					Widgets.closeMulti();
+
 					Widgets.m_dropdownFrame = Gui.frameCount;
 				}
 			}
@@ -138,14 +139,16 @@ namespace Trellis
 					return;
 				}
 
-				Widgets.syncChecks(keyId, Widgets.m_multiOptions.Length);
+				bool graded = Theme.skin.m_graded;
+				if (!graded)
+					Widgets.syncChecks(keyId, Widgets.m_multiOptions.Length);
 
 				int animHash = animId.GetHashCode();
 				for (int i = 0; i < Widgets.m_multiOptions.Length; i++)
 				{
 					Rect itemRect = Widgets.popupRow(popupRect, i);
 
-					OptionHint hint = Widgets.hintAt(i);
+					OptionHint hint = Widgets.hintAt(Widgets.m_multiHints, i);
 
 					bool hovered = interactive && RectMath.contains(itemRect, MenuHost.mousePosition);
 					if (hovered)
@@ -153,12 +156,18 @@ namespace Trellis
 
 					Widgets.drawItem(itemRect, unchecked(animHash * Widgets.kKeyMix) ^ i, hovered, false);
 
-					Rect checkRect = RectMath.create(RectMath.x(itemRect) + Widgets.kMultiGap, RectMath.y(itemRect) + LayoutMath.centerOffset(MenuHost.kItemH, Widgets.kMultiCheck), Widgets.kMultiCheck, Widgets.kMultiCheck);
-					MenuAnimation.drawCheckbox(checkRect, i < Widgets.m_multiValues.Length && Widgets.m_multiValues[i], hovered, Widgets.m_multiChecks[i]);
+					bool chosen = i < Widgets.m_multiValues.Length && Widgets.m_multiValues[i];
 
-					float labelX = RectMath.xMax(checkRect) + Widgets.kMultiGap - Widgets.kMultiLeft;
+					Rect labelRect = Widgets.itemLabel(itemRect);
+					if (!graded)
+					{
+						Rect checkRect = RectMath.create(RectMath.x(itemRect) + Widgets.kMultiGap, RectMath.y(itemRect) + LayoutMath.centerOffset(MenuHost.kItemH, Widgets.kMultiCheck), Widgets.kMultiCheck, Widgets.kMultiCheck);
+						MenuAnimation.drawCheckbox(checkRect, chosen, hovered, Widgets.m_multiChecks[i]);
 
-					float labelRight = RectMath.xMax(itemRect);
+						labelRect = RectMath.minMax(RectMath.xMax(checkRect) + Widgets.kMultiGap - Widgets.kMultiLeft, RectMath.y(itemRect), RectMath.xMax(itemRect), RectMath.yMax(itemRect));
+					}
+
+					float labelRight = RectMath.xMax(labelRect);
 
 					Color prevColor = Gui.color;
 					if (hint.m_inactive)
@@ -174,7 +183,8 @@ namespace Trellis
 
 						UiText.fittedLabel(RectMath.create(noteX, RectMath.y(itemRect), noteW, MenuHost.kItemH), hint.m_note, Theme.valueLabel, TextAnchor.MiddleLeft);
 					}
-					UiText.fittedLabel(RectMath.create(labelX, RectMath.y(itemRect), FastMath.max(0f, labelRight - labelX), MenuHost.kItemH), Widgets.m_multiOptions[i], Theme.dropdownItem, TextAnchor.MiddleLeft);
+					labelRect = RectMath.minMax(RectMath.x(labelRect), RectMath.y(labelRect), FastMath.max(RectMath.x(labelRect), labelRight), RectMath.yMax(labelRect));
+					UiText.ellipsizedLabel(labelRect, Widgets.m_multiOptions[i], Widgets.chosenStyle(graded, chosen, hovered), TextAnchor.MiddleLeft);
 
 					Gui.color = prevColor;
 				}
@@ -188,10 +198,11 @@ namespace Trellis
 
 			RowFlow.Scope row = Widgets.beginRow(ref y, RowPrefix.kMultiSelect, label);
 
-			Rect buttonRect = Widgets.dropdownLabel(y, w, label, options, reserveRight, tooltip, out float buttonW, out float anchorX);
+			Rect buttonRect = Widgets.dropdownLabel(y, w, label, Widgets.measureOptions(options), Widgets.measureChecks(options, hints), reserveRight, tooltip, out float buttonW, out float anchorX);
 			Widgets.multiButton(buttonRect, Widgets.widgetId("ms", label), anchorX, y, buttonW, options, selected, requireOne, hints);
 
 			y += MenuHost.kFieldH + Widgets.kFieldGap;
+
 			Widgets.endRow(ref y, ref row);
 			return selected;
 		}
@@ -204,7 +215,7 @@ namespace Trellis
 
 			float offsetY = MenuHost.m_blockOffset.y;
 
-			float buttonW = FastMath.clamp(Widgets.measureOptions(options), MenuHost.kDropdownW, w * DropdownLayout.kInlineShare);
+			float buttonW = Widgets.inlineWidth(w, label, options, Widgets.measureCycles(options, stateLabels), 0f);
 
 			bool render = Widgets.inlineReveal(label, value, out float reveal);
 
@@ -236,13 +247,15 @@ namespace Trellis
 				Widgets.syncCycle(anchorX, preY, buttonW, options, states, stateLabels);
 
 			GUIStyle style = open ? Theme.dropdownOpen : Theme.dropdownButton;
-			if (Widgets.scaledButton(buttonRect, Widgets.dropdownCaption(Widgets.formatCycle(states)), style, MenuHost.scrollMouse))
+			if (Widgets.scaledButton(buttonRect, Widgets.formatCycle(states), style, MenuHost.scrollMouse))
 			{
 				if (open)
 					Widgets.closeMulti();
 				else
 					Widgets.openCycle(id, anchorX, preY, buttonW, options, states, stateLabels);
 			}
+
+			Widgets.drawArrow(buttonRect);
 
 			Widgets.endReveal(prevColor, prevEnabled);
 
@@ -252,13 +265,22 @@ namespace Trellis
 
 		private static OptionHint tooltipHint(string tooltip) => new OptionHint(false, null, tooltip);
 
-		private static OptionHint hintAt(int index)
+		private static OptionHint hintAt(OptionHint[] hints, int index)
 		{
-			bool missing = Widgets.m_multiHints == null || index < 0 || index >= Widgets.m_multiHints.Length;
+			bool missing = hints == null || index < 0 || index >= hints.Length;
 			if (missing)
 				return default;
 
-			return Widgets.m_multiHints[index];
+			return hints[index];
+		}
+
+		// chosen rows carry accent ink in place of checkbox
+		private static GUIStyle chosenStyle(bool graded, bool chosen, bool hovered)
+		{
+			if (!graded || (hovered && !chosen))
+				return Theme.dropdownItem;
+
+			return chosen ? Widgets.kItemAccent.get() : Widgets.kItemMuted.get();
 		}
 
 		private static string multiAnim(string id) => $"ms:{id}";
@@ -309,6 +331,7 @@ namespace Trellis
 		private static void syncMulti(float anchorX, float y, float buttonW, string[] options, bool[] values, OptionHint[] hints = null)
 		{
 			Widgets.syncAnchor(anchorX, y, buttonW, options);
+
 			Widgets.m_multiValues = values;
 			Widgets.m_multiHints = hints;
 			Widgets.m_cycleStates = null;
@@ -325,6 +348,7 @@ namespace Trellis
 		private static void syncCycle(float anchorX, float y, float buttonW, string[] options, int[] states, string[] stateLabels)
 		{
 			Widgets.syncAnchor(anchorX, y, buttonW, options);
+
 			Widgets.m_multiValues = null;
 			Widgets.m_multiHints = null;
 			Widgets.m_cycleStates = states;
@@ -376,13 +400,15 @@ namespace Trellis
 				Widgets.syncMulti(anchorX, y, buttonW, options, selected, hints);
 
 			GUIStyle style = open ? Theme.dropdownOpen : Theme.dropdownButton;
-			if (Widgets.scaledButton(buttonRect, Widgets.dropdownCaption(Widgets.formatMulti(selected, options)), style, MenuHost.scrollMouse))
+			if (Widgets.scaledButton(buttonRect, Widgets.formatMulti(selected, options), style, MenuHost.scrollMouse))
 			{
 				if (open)
 					Widgets.closeMulti();
 				else
 					Widgets.openMulti(id, anchorX, y, buttonW, options, selected, hints);
 			}
+
+			Widgets.drawArrow(buttonRect);
 
 			if (Widgets.m_multiId != id || Widgets.m_multiToggled < 0)
 				return;
@@ -412,11 +438,13 @@ namespace Trellis
 		{
 			Color prevColor = Gui.color;
 
-			float statusW = Widgets.statusWidth();
+			bool graded = Theme.skin.m_graded;
+
+			float statusW = Widgets.statusWidth(Widgets.m_cycleLabels);
 
 			float statusX = RectMath.xMax(popupRect) - CycleLayout.kStatusPad - statusW;
 
-			float labelX = RectMath.x(popupRect) + CycleLayout.kRowPad;
+			float labelX = RectMath.x(popupRect);
 
 			float labelW = FastMath.max(0f, statusX - CycleLayout.kLabelGap - labelX);
 
@@ -431,59 +459,44 @@ namespace Trellis
 				int state = Widgets.m_cycleStates[i];
 
 				bool neutral = state == Widgets.kNeutralState;
-				if (neutral)
+				if (neutral && !graded)
 					Gui.color = ColorMath.fade(prevColor, ThemeConstants.Chrome.kInactiveAlpha);
 
-				UiText.fittedLabel(RectMath.create(labelX, RectMath.y(itemRect), labelW, MenuHost.kItemH), Widgets.m_multiOptions[i], Theme.label, TextAnchor.MiddleLeft);
+				UiText.ellipsizedLabel(RectMath.create(labelX, RectMath.y(itemRect), labelW, MenuHost.kItemH), Widgets.m_multiOptions[i], Widgets.chosenStyle(graded, !neutral, hovered), TextAnchor.MiddleLeft);
 				UiText.fittedLabel(RectMath.create(statusX, RectMath.y(itemRect), statusW, MenuHost.kItemH), Widgets.m_cycleLabels[state], Theme.valueLabel, TextAnchor.MiddleLeft);
 
 				Gui.color = prevColor;
 			}
 		}
 
-		private static Rect multiRect(Rect viewRect, Vector2 scrollOffset)
+		private static Rect multiRect(Rect viewRect, Vector2 scrollOffset) => Widgets.listRect(viewRect, scrollOffset, Widgets.m_multiAnchor, Widgets.m_multiOffset, Widgets.m_multiOptions.Length, out Widgets.m_multiUp);
+
+		private static float measureChecks(string[] options, OptionHint[] hints)
 		{
-			float popupH = Widgets.popupHeight(Widgets.m_multiOptions.Length);
+			float lead = Theme.skin.m_graded ? 0f : Widgets.kMultiCheck + Widgets.kMultiGap * 2f - Widgets.kMultiLeft;
 
-			float itemW = Widgets.m_multiCycle ? Widgets.measureCycles(Widgets.m_multiOptions) : Widgets.measureChecks(Widgets.m_multiOptions);
-
-			float popupW = Widgets.popupWidth(RectMath.w(Widgets.m_multiAnchor), itemW);
-
-			float popupX = RectMath.x(Widgets.m_multiAnchor) + Widgets.m_multiOffset.x - scrollOffset.x + RectMath.x(viewRect);
-
-			float rawY = RectMath.yMax(Widgets.m_multiAnchor) + Widgets.m_multiOffset.y - scrollOffset.y + RectMath.y(viewRect) + DropdownLayout.kPopupY;
-
-			Rect clamped = MenuHost.clampPopup(RectMath.create(popupX, rawY, popupW, popupH));
-			Widgets.m_multiUp = RectMath.y(clamped) < rawY - DropdownLayout.kUpTolerance;
-			return clamped;
-		}
-
-		private static float measureChecks(string[] options)
-		{
-			float prefix = Widgets.kMultiCheck + Widgets.kMultiGap * 2f;
-
-			float widest = 0f;
+			float widest = Widgets.measureItems(options);
 			for (int i = 0; i < options.Length; i++)
 			{
-				float optionWidth = UiText.measuredWidth(Theme.dropdownItem, options[i]) + prefix;
-
-				string note = Widgets.hintAt(i).m_note;
-				if (!string.IsNullOrEmpty(note))
-					optionWidth += HintLayout.kNoteGap + UiText.measuredWidth(Theme.valueLabel, note) + HintLayout.kNotePad;
-				if (!(optionWidth > widest))
+				string note = Widgets.hintAt(hints, i).m_note;
+				if (string.IsNullOrEmpty(note))
 					continue;
 
-				widest = optionWidth;
+				float notedW = UiText.measuredWidth(Theme.dropdownItem, options[i]) + HintLayout.kNoteGap + UiText.measuredWidth(Theme.valueLabel, note) + HintLayout.kNotePad + DropdownLayout.kPopupPad + Widgets.insetX * 2f;
+				if (!(notedW > widest))
+					continue;
+
+				widest = notedW;
 			}
-			return widest + DropdownLayout.kPopupPad;
+			return widest + lead;
 		}
 
-		private static float statusWidth()
+		private static float statusWidth(string[] labels)
 		{
 			float widest = 0f;
-			for (int i = 0; i < Widgets.m_cycleLabels.Length; i++)
+			for (int i = 0; i < labels.Length; i++)
 			{
-				float statusW = UiText.measuredWidth(Theme.valueLabel, Widgets.m_cycleLabels[i]);
+				float statusW = UiText.measuredWidth(Theme.valueLabel, labels[i]);
 				if (!(statusW > widest))
 					continue;
 
@@ -492,18 +505,6 @@ namespace Trellis
 			return widest;
 		}
 
-		private static float measureCycles(string[] options)
-		{
-			float widestLabel = 0f;
-			foreach (string option in options)
-			{
-				float labelW = UiText.measuredWidth(Theme.label, option);
-				if (!(labelW > widestLabel))
-					continue;
-
-				widestLabel = labelW;
-			}
-			return CycleLayout.kRowPad + widestLabel + CycleLayout.kLabelGap + Widgets.statusWidth() + CycleLayout.kStatusPad;
-		}
+		private static float measureCycles(string[] options, string[] stateLabels) => Widgets.measureItems(options) + CycleLayout.kLabelGap + Widgets.statusWidth(stateLabels) + CycleLayout.kStatusPad;
 	}
 }
