@@ -9,7 +9,6 @@ namespace Trellis
 		{
 			internal const float kH = 22f;
 			internal const float kPadX = 10f;
-			internal const float kBorderH = 2f;
 			internal const float kBottomGap = ThemeConstants.Space.kSnug;
 			internal const float kRuleGap = 10f;
 			internal const float kRuleH = 1f;
@@ -26,11 +25,14 @@ namespace Trellis
 			internal const float kBottomGap = ThemeConstants.Space.kSnug;
 			internal const float kInsetPad = ThemeConstants.Space.kBase;
 			internal const float kHoverEpsilon = 0.001f;
+			internal const float kArrowRoom = 20f;
+			internal const float kOpenMark = 0.5f;
 		}
 
 		private static readonly Dictionary<string, string> kUpperHeaders = new Dictionary<string, string>();
 
-		private static float disclosureHeight => DisclosureLayout.kH + DisclosureLayout.kBottomGap;
+		private static float disclosureH => Theme.skin.m_graded ? MenuHost.kFieldH : DisclosureLayout.kH;
+		private static float disclosureHeight => Widgets.disclosureH + DisclosureLayout.kBottomGap;
 
 		internal static void drawSection(ref float y, float w, string text, string tooltip = null, string trailing = null)
 		{
@@ -45,6 +47,7 @@ namespace Trellis
 			Widgets.sectionAt(RectMath.create(MenuHost.m_blockOffset.x, MenuHost.m_blockOffset.y + y, w, SectionLayout.kH), text, tooltip, trailing);
 
 			y += SectionLayout.kH + SectionLayout.kBottomGap;
+
 			Widgets.endRow(ref y, ref row);
 		}
 
@@ -57,14 +60,11 @@ namespace Trellis
 				Widgets.drawTactical(RectMath.create(RectMath.x(rect), RectMath.y(rect), RectMath.w(rect) - trailingW, RectMath.h(rect)), text, hovered);
 			else
 			{
-				Gui.drawSnapped(rect, Theme.accentFaint);
+				Theme.drawBar(rect, hovered);
 
-				if (hovered)
-					Gui.drawSnapped(rect, Theme.disclosureHover);
-
-				UiText.fittedLabel(RectMath.create(RectMath.x(rect) + SectionLayout.kPadX, RectMath.y(rect), RectMath.w(rect) - SectionLayout.kPadX - trailingW, RectMath.h(rect)), text, Theme.sectionHeader, TextAnchor.MiddleLeft);
-
-				Gui.drawStroke(Gui.bottomEdge(rect, SectionLayout.kBorderH), Theme.titleAccent);
+				// title share left edge with fold title
+				float padX = Theme.skin.m_graded ? 0f : SectionLayout.kPadX;
+				UiText.fittedLabel(RectMath.create(RectMath.x(rect) + padX, RectMath.y(rect), RectMath.w(rect) - padX - trailingW, RectMath.h(rect)), text, Theme.sectionHeader, TextAnchor.MiddleLeft);
 			}
 
 			if (trailingW > 0f)
@@ -116,19 +116,21 @@ namespace Trellis
 
 			Widgets.beginDisabled(locked);
 
-			Rect headerRect = RectMath.create(MenuHost.m_blockOffset.x, MenuHost.m_blockOffset.y + y, w, DisclosureLayout.kH);
-			if (Widgets.drawCollapsible(headerRect, animId, text, expanded, trailing))
+			Rect headerRect = RectMath.create(MenuHost.m_blockOffset.x, MenuHost.m_blockOffset.y + y, w, Widgets.disclosureH);
+			if (Widgets.drawCollapsible(headerRect, animId, text, expanded && !locked, trailing))
 				expanded = !expanded;
 
 			Widgets.endDisabled();
 
 			y += Widgets.disclosureHeight;
+
 			Widgets.endRow(ref y, ref row);
 
 			MenuAnimation.SectionScope body = MenuAnimation.beginSection(ref y, bodyKey, expanded && !locked);
 			if (body.m_render)
 			{
 				Widgets.beginInset(y, ref w, body);
+
 				y += Widgets.kFieldGap;
 			}
 			return body;
@@ -140,6 +142,7 @@ namespace Trellis
 			if (body.m_render)
 			{
 				Widgets.endInset(ref w);
+
 				y += Widgets.kFieldGap;
 			}
 
@@ -149,7 +152,7 @@ namespace Trellis
 		// widgetId outside block pass never ease
 		internal static bool drawCollapsible(Rect rect, string animId, string text, bool expanded, string trailing = null)
 		{
-			Rect row = RectMath.create(RectMath.x(rect), RectMath.y(rect), RectMath.w(rect), DisclosureLayout.kH);
+			Rect row = Theme.skin.m_graded ? rect : RectMath.create(RectMath.x(rect), RectMath.y(rect), RectMath.w(rect), DisclosureLayout.kH);
 
 			bool hovered = Widgets.hovering(row);
 
@@ -163,8 +166,16 @@ namespace Trellis
 
 		private static void drawDisclosure(Rect row, string text, string trailing, float open, float hoverT)
 		{
+			if (Theme.skin.m_graded)
+			{
+				Widgets.drawFold(row, text, trailing, open, hoverT);
+				return;
+			}
+
 			if (hoverT > DisclosureLayout.kHoverEpsilon)
 				Widgets.drawFaded(row, Theme.accentFaint, hoverT);
+
+			string title = UiText.bold(text);
 
 			float lit = FastMath.max(open, hoverT);
 
@@ -175,23 +186,39 @@ namespace Trellis
 
 			float labelX = RectMath.xMax(caretRect) + DisclosureLayout.kCaretGap;
 
-			float labelW = FastMath.max(0f, FastMath.min(UiText.measuredWidth(Theme.valueLabel, text), RectMath.xMax(row) - trailingW - labelX));
+			float labelW = FastMath.max(0f, FastMath.min(UiText.measuredWidth(Theme.valueLabel, title), RectMath.xMax(row) - trailingW - labelX));
 
 			Rect labelRect = RectMath.create(labelX, RectMath.y(row), labelW, RectMath.h(row));
-			UiText.fittedLabel(labelRect, text, Theme.valueLabel, TextAnchor.MiddleLeft);
+			UiText.fittedLabel(labelRect, title, Theme.valueLabel, TextAnchor.MiddleLeft);
 
 			if (lit > DisclosureLayout.kHoverEpsilon)
 			{
 				Color prev = Gui.color;
 				Gui.color = ColorMath.fade(prev, lit);
 
-				UiText.fittedLabel(labelRect, text, Theme.label, TextAnchor.MiddleLeft);
+				UiText.fittedLabel(labelRect, title, Theme.valueLit, TextAnchor.MiddleLeft);
 
 				Gui.color = prev;
 			}
 
 			if (trailingW > 0f)
 				UiText.ellipsizedLabel(RectMath.create(RectMath.xMax(row) - trailingW + DisclosureLayout.kTrailingGap, RectMath.y(row), trailingW - DisclosureLayout.kTrailingGap, RectMath.h(row)), trailing, Theme.valueLabel, TextAnchor.MiddleRight);
+		}
+
+		private static void drawFold(Rect row, string text, string trailing, float open, float hoverT)
+		{
+			Theme.drawFold(row, hoverT);
+
+			Widgets.drawArrow(row, open > DisclosureLayout.kOpenMark);
+
+			Rect inner = RectMath.minMax(RectMath.x(row) + Theme.dropdownInset, RectMath.y(row), RectMath.xMax(row) - DisclosureLayout.kArrowRoom, RectMath.yMax(row));
+
+			float trailingW = string.IsNullOrEmpty(trailing) ? 0f : FastMath.min(UiText.measuredWidth(Theme.valueLabel, trailing), RectMath.w(inner) * SectionLayout.kTrailingShare);
+			if (trailingW > 0f)
+				UiText.ellipsizedLabel(RectMath.create(RectMath.xMax(inner) - trailingW, RectMath.y(inner), trailingW, RectMath.h(inner)), trailing, Theme.valueLabel, TextAnchor.MiddleRight);
+
+			float labelW = RectMath.w(inner) - trailingW - (trailingW > 0f ? DisclosureLayout.kTrailingGap : 0f);
+			UiText.ellipsizedLabel(RectMath.create(RectMath.x(inner), RectMath.y(inner), labelW, RectMath.h(inner)), text, Theme.valueLit, TextAnchor.MiddleLeft);
 		}
 
 		private static void beginInset(float y, ref float w, in MenuAnimation.SectionScope body)
@@ -201,12 +228,14 @@ namespace Trellis
 				Theme.drawInset(RectMath.create(MenuHost.m_blockOffset.x, MenuHost.m_blockOffset.y + y, w, insetH));
 
 			Widgets.indentBody(ref w, DisclosureLayout.kInsetPad);
+
 			w -= DisclosureLayout.kInsetPad;
 		}
 
 		private static void endInset(ref float w)
 		{
 			w += DisclosureLayout.kInsetPad;
+
 			Widgets.indentBody(ref w, -DisclosureLayout.kInsetPad);
 		}
 
