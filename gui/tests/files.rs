@@ -80,3 +80,11 @@ fn aDeepPathKeepsOneLineAndStepsUp() {
     let (picker, _): (FilePicker, Option<PathBuf>) = pick(PickMode::Open, &deep, &["wait:3", "click:..."]);
     assert!(deep.starts_with(picker.dir()) && picker.dir() != deep);
 }
+
+#[test]
+fn saveStartsInItsNameField() {
+    let place: Place = Place::new("fresh");
+    let (_, chosen): (FilePicker, Option<PathBuf>) =
+        pick(PickMode::Save, &place.0, &["wait:3", "type:new.toml", "key:enter"]);
+    assert_eq!(chosen, Some(place.0.join("new.toml")));
+}

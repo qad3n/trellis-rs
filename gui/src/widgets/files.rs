@@ -79,6 +79,8 @@ pub struct FilePicker {
     m_folder: Option<String>,
     // new folder field waits for the keyboard
     m_naming: bool,
+    // name to save waits for the keyboard
+    m_fresh: bool,
     // an existing file the user was asked about
     m_taken: Option<PathBuf>,
     m_chosen: Option<PathBuf>,
@@ -102,6 +104,7 @@ impl FilePicker {
             m_list: List::new(),
             m_folder: None,
             m_naming: false,
+            m_fresh: mode == PickMode::Save,
             m_taken: None,
             m_chosen: None,
             m_cancelled: false,
@@ -447,11 +450,14 @@ impl<'f> Ui<'f> {
         }
 
         self.field("Name", |ui| {
-            let submitted: bool = ui
-                .input(&mut picker.m_name, words(picker.m_mode).m_hint)
-                .tip("The name to use, enter confirms")
-                .submitted();
+            let field: Response<'_, '_> =
+                ui.input(&mut picker.m_name, words(picker.m_mode).m_hint).tip("The name to use, enter confirms");
+            let (field, submitted): (Id, bool) = (field.id(), field.submitted());
             confirmed |= submitted;
+
+            if std::mem::take(&mut picker.m_fresh) {
+                ui.setFocus(Some(field));
+            }
         });
 
         if let Some(error) = &picker.m_error {
