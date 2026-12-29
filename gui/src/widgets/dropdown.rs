@@ -15,7 +15,6 @@ use trellis_core::math::{Color, Rect};
 
 // lists longer than this get a search field at the top of the popup
 const SEARCH_FROM: usize = 10;
-pub(crate) const CARET: &str = "  v";
 
 mod layout {
     // lift of dark copy above list triangle
@@ -159,6 +158,11 @@ fn paintMark(painter: &mut Painter, theme: &Theme, rect: Rect) {
     let top: f32 = rect.y + (rect.h - look.mark_height + above) * 0.5;
     let area: Rect = painter.snap(Rect::new(right - look.mark_width, top, look.mark_width, look.mark_height));
     let ink: Color = theme.tinted(look.mark_ink, Slot::MutedText);
+    if look.mark == ListMark::Chevron {
+        glyph::hook(painter, area, theme.sizes.border * theme.style.glyph.stroke, ink);
+        return;
+    }
+
     if let Some(shade) = look.mark_shade {
         glyph::wedge(painter, Rect::new(area.x, area.y - layout::SHADE, area.w, area.h), shade.color(&theme.palette));
     }
@@ -184,15 +188,9 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, open: bool) {
     let room: f32 = (rect.w - skin.dropdown.left - skin.dropdown.right).max(0.0);
     let label: Rect = Rect::new(rect.x + skin.dropdown.left, rect.y + shift, room, rect.h);
     let ink: Color = body.ink(theme.palette.get(Slot::Text));
-    match skin.dropdown.mark {
-        ListMark::Letter => ui.caption(label, &format!("{text}{CARET}"), TextStyle::Compact, Align::Start, ink),
+    ui.caption(label, text, TextStyle::Compact, Align::Start, ink);
 
-        ListMark::Triangle => {
-            ui.caption(label, text, TextStyle::Compact, Align::Start, ink);
-
-            paintMark(ui.painter(), &theme, rect);
-        }
-    }
+    paintMark(ui.painter(), &theme, rect);
 
     super::pressTint(ui, rect, state.m_id, held);
     super::focusRing(ui, state);

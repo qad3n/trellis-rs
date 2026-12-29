@@ -1,6 +1,6 @@
 use super::keybind::{Pick, Wash, endWidth};
 use super::popup::{self, Side};
-use super::{Item, Look, check, dropdown};
+use super::{Item, Look, check};
 use crate::context::{Id, Ui};
 use crate::layout::Align;
 use crate::response::{ItemState, Response, Sense};
@@ -237,9 +237,8 @@ impl<'f> Ui<'f> {
 
     fn widest(&mut self, options: &[&str]) -> f32 {
         let skin: Style = self.theme().style;
-        let caret: f32 = self.measure(skin.multi.button_text, dropdown::CARET).x;
         let text: f32 = options.iter().map(|option| self.measure(skin.multi.button_text, option).x).fold(0.0, f32::max);
-        text + caret + skin.multi.button_pad
+        text + skin.dropdown.mark_width + skin.multi.button_pad
     }
 }
 

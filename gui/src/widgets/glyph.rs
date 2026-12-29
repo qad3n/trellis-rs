@@ -65,6 +65,12 @@ pub(crate) fn wedge(painter: &mut Painter, rect: Rect, color: Color) {
     painter.triangle([rect.pos(), Vec2::new(rect.right(), rect.y), tip], color);
 }
 
+// an open arrow head that fills a rect and points down
+pub(crate) fn hook(painter: &mut Painter, rect: Rect, thickness: f32, color: Color) {
+    let points: [Vec2; 3] = [rect.pos(), Vec2::new(rect.center().x, rect.bottom()), Vec2::new(rect.right(), rect.y)];
+    painter.polyline(&points, thickness, color, false);
+}
+
 // two crossed strokes for close buttons
 pub(crate) fn cross(painter: &mut Painter, center: Vec2, size: f32, thickness: f32, color: Color, skin: &Style) {
     let reach: f32 = size * skin.glyph.span;

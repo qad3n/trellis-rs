@@ -68,7 +68,7 @@ pub enum LabelPlace {
 #[serde(rename_all = "snake_case")]
 pub enum ListMark {
     #[default]
-    Letter,
+    Chevron,
     Triangle,
 }
 

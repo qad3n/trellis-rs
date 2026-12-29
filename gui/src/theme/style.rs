@@ -237,11 +237,11 @@ sections! {
     dropdown: DropdownStyle {
         left: f32 = 10.0,
         right: f32 = 20.0,
-        mark: ListMark = ListMark::Letter,
-        // triangle size and its room from right edge
+        mark: ListMark = ListMark::Chevron,
+        // mark size and its room from right edge
         mark_width: f32 = 8.0,
         mark_height: f32 = 4.0,
-        mark_right: f32 = 8.0,
+        mark_right: f32 = 10.0,
         mark_ink: Option<Tint> = None,
         // copy one line above triangle
         mark_shade: Option<Tint> = None,
