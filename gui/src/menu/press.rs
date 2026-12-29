@@ -44,7 +44,7 @@ const ROWS: [PressRow; 6] = [
     PressRow {
         m_control: Control::SubTab,
         m_role: Role::Tab,
-        m_style: |_| TextStyle::Compact,
+        m_style: |skin| skin.subs.text,
         m_align: Align::Center,
         m_slot: Slot::MutedText,
         m_pads: |skin| [skin.subs.pad; 2],
@@ -52,7 +52,7 @@ const ROWS: [PressRow; 6] = [
     PressRow {
         m_control: Control::ActiveSub,
         m_role: Role::Tab,
-        m_style: |_| TextStyle::CompactStrong,
+        m_style: |skin| skin.subs.open,
         m_align: Align::Center,
         m_slot: Slot::Text,
         m_pads: |skin| [skin.subs.pad; 2],
@@ -72,6 +72,26 @@ const ROWS: [PressRow; 6] = [
         m_align: Align::Center,
         m_slot: Slot::Text,
         m_pads: |skin| [skin.button.primary; 2],
+    },
+];
+
+// sub tabs of joined strip, closed then open
+const JOINED: [PressRow; 2] = [
+    PressRow {
+        m_control: Control::Tab,
+        m_role: Role::Tab,
+        m_style: |skin| skin.subs.text,
+        m_align: Align::Center,
+        m_slot: Slot::MutedText,
+        m_pads: |skin| [skin.subs.pad; 2],
+    },
+    PressRow {
+        m_control: Control::ActiveTab,
+        m_role: Role::Tab,
+        m_style: |skin| skin.subs.open,
+        m_align: Align::Center,
+        m_slot: Slot::Text,
+        m_pads: |skin| [skin.subs.pad; 2],
     },
 ];
 
@@ -108,11 +128,21 @@ fn icon(ui: &mut Ui<'_>, sprite: Sprite, rect: Rect, ink: Color) -> Rect {
     rest
 }
 
-// act on pointer down
 pub(crate) fn press(ui: &mut Ui<'_>, id: Id, rect: Rect, face: Face<'_>, control: Control) -> bool {
+    let row: &PressRow = ROWS.iter().find(|row| row.m_control == control).unwrap_or(&ROWS[0]);
+    act(ui, id, rect, face, row)
+}
+
+// tab of joined strip
+pub(crate) fn join(ui: &mut Ui<'_>, id: Id, rect: Rect, face: Face<'_>, opened: bool) -> bool {
+    act(ui, id, rect, face, &JOINED[usize::from(opened)])
+}
+
+// act on pointer down
+fn act(ui: &mut Ui<'_>, id: Id, rect: Rect, face: Face<'_>, row: &PressRow) -> bool {
     let label: &str = face.m_label;
     let theme: Theme = *ui.theme();
-    let row: &PressRow = ROWS.iter().find(|row| row.m_control == control).unwrap_or(&ROWS[0]);
+    let control: Control = row.m_control;
     let state: ItemState = ui.interact(id, rect, Sense::click().focusable());
     let held: bool = widgets::held(&state);
     let body: Paint = widgets::chrome(ui, &state, control);

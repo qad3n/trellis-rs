@@ -1,8 +1,9 @@
 use super::geometry::Layout;
 use super::page::{MenuView, Stage};
-use super::press::{Face, press};
+use super::press::{Face, join, press};
 use super::scroll::{Scroller, reserve, whole};
 use super::switch::{Switch, Wave};
+use super::window::Strip;
 use super::{Menu, MenuTab};
 use crate::context::{Id, Ui};
 use crate::layout::Stack;
@@ -21,6 +22,9 @@ mod layout {
     }
 }
 
+// rail line at page side
+const SIDE: Lines = Lines { m_left: false, m_top: false, m_right: true, m_foot: false };
+
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct TabState {
     pub(crate) m_sub: usize,
@@ -28,6 +32,15 @@ pub(crate) struct TabState {
     m_scroll: Scroller,
     // width of sub tab bar
     m_width: f32,
+}
+
+// edges of a rail stretch that get lines
+#[derive(Clone, Copy, Debug, Default)]
+struct Lines {
+    m_left: bool,
+    m_top: bool,
+    m_right: bool,
+    m_foot: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -93,7 +106,7 @@ impl Menu {
         let open: Rect = cell(self.m_tab);
         let marker: Id = ui.makeId("tab accent");
         match skin.side.mark {
-            RailMark::Whole => rail(ui.painter(), &theme, layout.m_sidebar, [false; 2]),
+            RailMark::Whole => rail(ui.painter(), &theme, layout.m_sidebar, SIDE),
 
             RailMark::Join => {
                 let gap: Rect = ui.anchored(marker, column.pos(), open, false);
@@ -101,8 +114,8 @@ impl Menu {
                     layout.m_sidebar.splitTop(gap.y - column.y).0,
                     layout.m_sidebar.splitTop(gap.bottom() - column.y).1,
                 );
-                rail(ui.painter(), &theme, above, [false, true]);
-                rail(ui.painter(), &theme, below, [true, false]);
+                rail(ui.painter(), &theme, above, Lines { m_foot: true, ..SIDE });
+                rail(ui.painter(), &theme, below, Lines { m_top: true, ..SIDE });
             }
         }
 
@@ -166,10 +179,14 @@ impl Menu {
     ) {
         let tab: &MenuTab<'_> = &tabs[scene.m_tab];
         let view: Rect = layout.view(!tab.m_subs.is_empty(), &ui.theme().style);
+        if scene.m_live {
+            self.m_frame.m_strip = None;
+        }
+
         ui.id(("menu tab", scene.m_tab), |ui| {
             ui.faded(scene.m_light, |ui| {
                 if !tab.m_subs.is_empty() {
-                    self.header(ui, tab, scene.m_tab, layout.m_grid);
+                    self.header(ui, tab, scene, layout);
                 }
 
                 self.content(ui, tab, scene, view, add);
@@ -180,34 +197,51 @@ impl Menu {
         });
     }
 
-    fn header(&mut self, ui: &mut Ui<'_>, tab: &MenuTab<'_>, index: usize, grid: Rect) {
+    fn header(&mut self, ui: &mut Ui<'_>, tab: &MenuTab<'_>, scene: Scene, layout: &Layout) {
+        let index: usize = scene.m_tab;
         let skin: Style = ui.theme().style;
-        let count: usize = tab.m_subs.len();
-        let grid: Rect = Rect::new(grid.x, grid.y, grid.w - skin.menu.reserve.unwrap_or(0.0), grid.h);
-        let width: f32 = (grid.w - skin.subs.gap * (count as f32 - 1.0)) / count as f32;
-        let cell =
-            |place: usize| Rect::new(grid.x + (width + skin.subs.gap) * place as f32, grid.y, width, skin.subs.height);
+        let joined: bool = skin.subs.mark == RailMark::Join;
+        let bar: Rect = layout.bar(&skin);
+        let count: f32 = tab.m_subs.len() as f32;
+        let space: f32 = if joined { 0.0 } else { skin.subs.gap };
+        let width: f32 = (bar.w - space * (count - 1.0)) / count;
+        let cell = |place: usize| Rect::new(bar.x + (width + space) * place as f32, bar.y, width, bar.h);
+
+        let state: &mut TabState = &mut self.m_tabs[index];
+        let resized: bool = (state.m_width - bar.w).abs() > layout::subs::EPSILON;
+
+        state.m_width = bar.w;
+
+        if joined {
+            let open: Rect = cell(self.sub(index));
+            strip(ui, bar, open, resized);
+
+            if scene.m_live {
+                self.m_frame.m_strip = Some(Strip { m_bar: bar, m_open: open });
+            }
+        }
+
         for (place, label) in tab.m_subs.iter().enumerate() {
-            let control: Control = if place == self.sub(index) {
-                Control::ActiveSub
-            } else {
-                Control::SubTab
-            };
+            let opened: bool = place == self.sub(index);
             let id: Id = ui.makeId(("sub", place));
-            if press(ui, id, cell(place), Face::text(&label.to_uppercase()), control) {
+            let picked: bool = if joined {
+                join(ui, id, cell(place), Face::text(label), opened)
+            } else {
+                let control: Control = if opened {
+                    Control::ActiveSub
+                } else {
+                    Control::SubTab
+                };
+                press(ui, id, cell(place), Face::text(&label.to_uppercase()), control)
+            };
+            if picked {
                 self.pickSub(ui, index, place, cell(place).center());
             }
         }
 
-        let open: Rect = cell(self.sub(index));
-        let state: &mut TabState = &mut self.m_tabs[index];
-        let resized: bool = (state.m_width - grid.w).abs() > layout::subs::EPSILON;
-
-        state.m_width = grid.w;
-
         let marker: Id = ui.makeId("sub accent");
-        if let Some(target) = skin.tabs.mark.bar(open, skin.subs.accent) {
-            ui.accentSnap(marker, grid.pos(), target, true, resized);
+        if let Some(target) = skin.tabs.mark.bar(cell(self.sub(index)), skin.subs.accent) {
+            ui.accentSnap(marker, bar.pos(), target, true, resized);
         }
     }
 
@@ -321,33 +355,82 @@ impl Menu {
     }
 }
 
-// one closed stretch of the rail, joined tells which ends an open tab touches
-fn rail(painter: &mut Painter, theme: &Theme, rect: Rect, [top, foot]: [bool; 2]) {
+impl Ui<'_> {
+    // the sub tab strip of a menu at a rect of the caller, returns the tab pressed
+    pub fn stripAt(&mut self, key: impl std::hash::Hash, bar: Rect, labels: &[&str], selected: usize) -> Option<usize> {
+        if labels.is_empty() {
+            return None;
+        }
+
+        self.flushItem();
+
+        self.beginId(key);
+
+        let width: f32 = bar.w / labels.len() as f32;
+        let cell = |place: usize| Rect::new(bar.x + width * place as f32, bar.y, width, bar.h);
+        strip(self, bar, cell(selected), false);
+
+        let mut picked: Option<usize> = None;
+        for (place, label) in labels.iter().enumerate() {
+            let id: Id = self.makeId(("sub", place));
+            if join(self, id, cell(place), Face::text(label), place == selected) {
+                picked = Some(place);
+            }
+        }
+
+        self.endId();
+        picked.filter(|place| *place != selected)
+    }
+}
+
+// closed parts of sub tab bar around open tab
+fn strip(ui: &mut Ui<'_>, bar: Rect, open: Rect, snap: bool) {
+    let theme: Theme = *ui.theme();
+    let marker: Id = ui.makeId("sub gap");
+    let gap: Rect = ui.anchored(marker, bar.pos(), open, snap);
+    parted(ui.painter(), &theme, bar, gap);
+}
+
+// a strip with an opening where its tab joins the page
+pub(crate) fn parted(painter: &mut Painter, theme: &Theme, bar: Rect, gap: Rect) {
+    let (before, after): (Rect, Rect) = (bar.splitLeft(gap.x - bar.x).0, bar.splitLeft(gap.right() - bar.x).1);
+    rail(painter, theme, before, Lines { m_right: true, m_foot: true, ..Lines::default() });
+    rail(painter, theme, after, Lines { m_left: true, m_foot: true, ..Lines::default() });
+}
+
+// a rail that stands alone on its page
+pub(crate) fn closedRail(painter: &mut Painter, theme: &Theme, rect: Rect) {
+    rail(painter, theme, rect, Lines { m_left: true, m_top: true, m_right: true, m_foot: true });
+}
+
+// a closed strip across its page
+pub(crate) fn shelf(painter: &mut Painter, theme: &Theme, bar: Rect) {
+    rail(painter, theme, bar, Lines { m_foot: true, ..Lines::default() });
+}
+
+// one closed stretch of a rail or strip
+fn rail(painter: &mut Painter, theme: &Theme, rect: Rect, lines: Lines) {
     let rect: Rect = painter.snap(rect);
-    if rect.h <= 0.0 {
+    if rect.w <= 0.0 || rect.h <= 0.0 {
         return;
     }
 
     painter.rect(rect, theme.sidebarFill());
 
     let line: f32 = grid::snapSize(theme.sizes.border, painter.scale());
+    let room = |drawn: bool| if drawn { line } else { 0.0 };
+    let [left, top, right, foot]: [f32; 4] = [lines.m_left, lines.m_top, lines.m_right, lines.m_foot].map(room);
     let mut area: Rect = rect;
     for tint in [theme.style.side.edge, theme.style.side.shade] {
         if let Some(tint) = tint {
             let color: Color = tint.color(&theme.palette);
-            painter.rect(area.splitRight(line).1, color);
-
-            if top {
-                painter.rect(area.splitTop(line).0, color);
-            }
-
-            if foot {
-                painter.rect(area.splitBottom(line).1, color);
-            }
+            painter.rect(area.splitLeft(left).0, color);
+            painter.rect(area.splitTop(top).0, color);
+            painter.rect(area.splitRight(right).1, color);
+            painter.rect(area.splitBottom(foot).1, color);
         }
 
-        let (above, below): (f32, f32) = (if top { line } else { 0.0 }, if foot { line } else { 0.0 });
-        area = Rect::new(area.x, area.y + above, area.w - line, area.h - above - below);
+        area = Rect::new(area.x + left, area.y + top, area.w - left - right, area.h - top - foot);
     }
 }
 

@@ -23,6 +23,17 @@ enum Grab {
     Resize { edges: Edges, from: Vec2, start: Rect },
 }
 
+// joined sub tabs over drag area
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Strip {
+    pub(crate) m_bar: Rect,
+    pub(crate) m_open: Rect,
+}
+
+impl Strip {
+    fn closed(&self, point: Vec2) -> bool { self.m_bar.contains(point) && !self.m_open.contains(point) }
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct Frame {
     pub(crate) m_rect: Rect,
@@ -37,6 +48,7 @@ pub(crate) struct Frame {
     m_refit: bool,
     // resize ended this frame
     pub(crate) m_settle: bool,
+    pub(crate) m_strip: Option<Strip>,
 }
 
 impl Frame {
@@ -51,6 +63,7 @@ impl Frame {
             m_zoom: 0.0,
             m_refit: false,
             m_settle: false,
+            m_strip: None,
         }
     }
 
@@ -103,7 +116,8 @@ impl Frame {
             foot - self.m_rect.y,
         );
         let held: bool = self.m_grab.is_some();
-        if held || edges.any() || over.is_some_and(|point| band.contains(point)) {
+        let free = |point: Vec2| band.contains(point) && !self.m_strip.is_some_and(|strip| strip.closed(point));
+        if held || edges.any() || over.is_some_and(free) {
             let state: ItemState = ui.interact(id, reach, Sense::drag());
             self.hold(ui, &state, edges);
         }

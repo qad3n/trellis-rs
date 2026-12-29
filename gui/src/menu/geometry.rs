@@ -1,5 +1,6 @@
 use crate::paint::grid;
 use crate::theme::Style;
+use crate::theme::shape::RailMark;
 use trellis_core::Vec2;
 use trellis_core::math::Rect;
 
@@ -26,14 +27,28 @@ impl Layout {
         Self { m_sidebar: sidebar, m_tabs: tabs, m_panel: panel, m_grid: skin.menu.page(panel) }
     }
 
+    // sub tab bar
+    pub(crate) fn bar(&self, skin: &Style) -> Rect {
+        match skin.subs.mark {
+            RailMark::Whole => {
+                let width: f32 = self.m_grid.w - skin.menu.reserve.unwrap_or(0.0);
+                Rect::new(self.m_grid.x, self.m_grid.y, width, skin.subs.height)
+            }
+
+            RailMark::Join => self.m_panel.splitTop(skin.subs.height).0,
+        }
+    }
+
     // scrolled part of panel
     pub(crate) fn view(&self, header: bool, skin: &Style) -> Rect {
-        let taken: f32 = if header {
-            skin.subs.height + skin.subs.gap
-        } else {
-            0.0
-        };
-        self.m_grid.splitTop(taken).1
+        if !header {
+            return self.m_grid;
+        }
+
+        match skin.subs.mark {
+            RailMark::Whole => self.m_grid.splitTop(skin.subs.height + skin.subs.gap).1,
+            RailMark::Join => skin.menu.page(self.m_panel.splitTop(skin.subs.height).1),
+        }
     }
 }
 
@@ -102,6 +117,18 @@ mod tests {
         assert_eq!(layout.m_panel, Rect::new(153.0, 92.0, 742.0, 703.0));
         assert_eq!(layout.view(false, &Style::default()), Rect::new(165.0, 104.0, 718.0, 679.0));
         assert_eq!(layout.view(true, &Style::default()), Rect::new(165.0, 144.0, 718.0, 639.0));
+    }
+
+    #[test]
+    fn aJoinedBarFillsThePanelTopAndThePageStartsUnderIt() {
+        let mut skin: Style = Style::default();
+        skin.subs.mark = RailMark::Join;
+
+        let layout: Layout = Layout::new(Rect::new(50.0, 50.0, 850.0, 750.0), &skin);
+        let (bar, rest): (Rect, Rect) = layout.m_panel.splitTop(skin.subs.height);
+        assert_eq!(layout.bar(&skin), bar);
+        assert_eq!(layout.view(true, &skin), skin.menu.page(rest));
+        assert_eq!(layout.view(false, &skin), layout.m_grid);
     }
 
     #[test]
