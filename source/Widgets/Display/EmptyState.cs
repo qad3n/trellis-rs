@@ -114,7 +114,8 @@ namespace Trellis
 			if (!fill)
 			{
 				Theme.drawBlock(cardRect);
-				Theme.drawAccent(cardRect, Theme.accentBar, 0f, EmptyCard.kStripeH);
+				if (Theme.skin.m_rule)
+					Theme.drawAccent(cardRect, Theme.accentBar, 0f, EmptyCard.kStripeH);
 			}
 
 			float textY = cardY + shift + EmptyCard.kPadTop;
@@ -124,6 +125,7 @@ namespace Trellis
 				return;
 
 			textY += EmptyCard.kTitleH + EmptyCard.kGap;
+
 			UiText.alignedLabel(RectMath.create(cardX + EmptyCard.kPadX, textY, innerW, messageH), message, messageStyle, TextAnchor.UpperCenter);
 		}
 	}

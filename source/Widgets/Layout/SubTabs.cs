@@ -52,7 +52,8 @@ namespace Trellis
 			Widgets.kSubWidths[key] = w;
 
 			MarkerFrame line = MenuAnimation.displayedMarker(key, target, mouse.x - x, true, barResized);
-			Widgets.drawMarker(line, VectorMath.v2(x, y), Theme.accentBar);
+			if (Theme.skin.m_rule)
+				Widgets.drawMarker(line, VectorMath.v2(x, y), Theme.accentBar);
 			return selected;
 		}
 	}

@@ -17,7 +17,6 @@ namespace Trellis
 		private static class SliderLayout
 		{
 			internal const float kThumbSize = 16f;
-			internal const float kTrackH = 4f;
 			internal const float kRowH = 20f;
 			internal const float kLabelH = 20f;
 			internal const float kEditH = 22f;
@@ -27,6 +26,15 @@ namespace Trellis
 			internal const float kResetW = 58f;
 			internal const float kResetGap = 6f;
 			private const float kLabelAdvance = 22f;
+		}
+
+		private static class TrackValue
+		{
+			internal const float kDrop = 4f;
+			internal const float kHeight = 16f;
+			internal const float kSlack = 2f;
+			internal const float kSpill = 8f;
+			internal static readonly Vector2[] kOutline = new[] { VectorMath.v2(1f, 0f), VectorMath.v2(-1f, 0f), VectorMath.v2(0f, 1f), VectorMath.v2(0f, -1f) };
 		}
 
 		private static class SliderUnit
@@ -68,11 +76,17 @@ namespace Trellis
 
 		internal static bool hovering(Rect rect) => Gui.enabled && !Widgets.dragActive && RectMath.contains(rect, MenuHost.scrollMouse);
 
-		internal static void sliderVisual(Rect area, float ratio, bool hovered, bool dragging, int animKey)
+		internal static void sliderVisual(Rect area, float ratio, bool hovered, bool dragging, int animKey, string display = null)
 		{
 			float shownRatio = MenuAnimation.displayed(animKey, FastMath.clamp01(ratio), dragging, RectMath.w(area));
 
 			float hoverT = MenuAnimation.hoverProgress(animKey, hovered && !dragging);
+
+			if (Theme.skin.m_graded)
+			{
+				Widgets.trackVisual(area, shownRatio, hoverT, dragging, display);
+				return;
+			}
 
 			float halfThumb = SliderLayout.kThumbSize * 0.5f;
 
@@ -80,7 +94,7 @@ namespace Trellis
 
 			float rangeW = RectMath.w(area) - SliderLayout.kThumbSize;
 
-			float trackY = RectMath.y(area) + (RectMath.h(area) - SliderLayout.kTrackH) * 0.5f;
+			float trackY = RectMath.y(area) + (RectMath.h(area) - Theme.skin.m_sizes.m_track) * 0.5f;
 
 			float thumbCx = rangeLeft + shownRatio * rangeW;
 
@@ -96,20 +110,47 @@ namespace Trellis
 			if (fillW > 0f)
 			{
 				Gui.color = ColorMath.modulate(prev, Theme.m_accent);
-				Gui.drawStroke(RectMath.create(RectMath.x(area), trackY, fillW, SliderLayout.kTrackH), Gui.whiteTexture);
+
+				Gui.drawStroke(RectMath.create(RectMath.x(area), trackY, fillW, Theme.skin.m_sizes.m_track), Gui.whiteTexture);
+
 				Gui.color = prev;
 			}
 
 			float restW = RectMath.xMax(area) - thumbRight;
 			if (restW > 0f)
-				Gui.drawStroke(RectMath.create(thumbRight, trackY, restW, SliderLayout.kTrackH), Theme.sliderTrack);
+				Gui.drawStroke(RectMath.create(thumbRight, trackY, restW, Theme.skin.m_sizes.m_track), Theme.sliderTrack);
 
 			Theme.drawThumb(thumbRect, hoverT, dragging);
 		}
 
+		// value hang below end of fill
+		private static void trackVisual(Rect area, float ratio, float hoverT, bool dragging, string display)
+		{
+			if (!Gui.repainting)
+				return;
+
+			float trackH = Theme.skin.m_sizes.m_track;
+			Rect track = RectMath.create(RectMath.x(area), RectMath.y(area) + LayoutMath.centerOffset(RectMath.h(area), trackH), RectMath.w(area), trackH);
+			float end = Theme.drawTrack(track, ratio, hoverT, dragging);
+			if (display == null)
+				return;
+
+			float textW = UiText.measuredWidth(Theme.trackValue, display) + TrackValue.kSlack;
+			float left = FastMath.clamp(end - textW * 0.5f, RectMath.x(area) - TrackValue.kSpill, RectMath.xMax(area) + TrackValue.kSpill - textW);
+			Rect textRect = RectMath.create(left, RectMath.centerY(track) + TrackValue.kDrop - TrackValue.kHeight * 0.5f, textW, TrackValue.kHeight);
+
+			Color prev = Gui.color;
+			Gui.color = ColorMath.fade(ColorMath.kBlack, prev.a);
+			foreach (Vector2 offset in TrackValue.kOutline)
+				Gui.label(RectMath.create(RectMath.x(textRect) + offset.x, RectMath.y(textRect) + offset.y, textW, TrackValue.kHeight), display, Theme.trackValue);
+			Gui.color = prev;
+
+			Gui.label(textRect, display, Theme.trackValue);
+		}
+
 		internal static float sliderRatio(Rect area, float mouseX)
 		{
-			float half = SliderLayout.kThumbSize * 0.5f;
+			float half = Theme.skin.m_graded ? Theme.borderWidth : SliderLayout.kThumbSize * 0.5f;
 			return FastMath.clamp01(EasingMath.normalize(mouseX, RectMath.x(area) + half, RectMath.xMax(area) - half));
 		}
 
@@ -166,6 +207,7 @@ namespace Trellis
 		internal static string countText(int value, string unit)
 		{
 			(int, string) key = (value, unit);
+
 			if (Widgets.kCountTexts.tryFind(key, out string cached))
 				return cached;
 
@@ -179,6 +221,7 @@ namespace Trellis
 			value = Widgets.quantize(value, format);
 
 			(float, string, string) key = (value, format, unit);
+
 			if (Widgets.kNumberTexts.tryFind(key, out string cached))
 				return cached;
 
@@ -261,6 +304,7 @@ namespace Trellis
 				value = Widgets.drawEdit(editRect, MenuHost.scrollMouse, MenuHost.mouseDown0, entering, value, min, max, sliderId, true);
 
 				y += SliderLayout.kEditH + SliderLayout.kEditGap + Widgets.kFieldGap;
+
 				Widgets.endRow(ref y, ref row);
 				return value;
 			}
@@ -272,13 +316,14 @@ namespace Trellis
 			bool rowHovered = Widgets.hoverRow(rowRect, tooltip) || Widgets.m_activeSlider == sliderId;
 
 			if (Gui.repainting && display != null)
-				UiText.fittedLabel(labelRect, Widgets.captionFor(label, display), Widgets.labelStyle(rowHovered), TextAnchor.MiddleLeft);
+				UiText.fittedLabel(labelRect, Theme.skin.m_graded ? UiText.bold(label) : Widgets.captionFor(label, display), Widgets.labelStyle(rowHovered), TextAnchor.MiddleLeft);
 
 			if (overridden)
 				value = Widgets.drawReset(sliderId, RectMath.create(offsetX + w - SliderLayout.kResetW, offsetY + y, SliderLayout.kResetW, labelH), value, min, max);
 
 			y += labelAdvance;
-			value = Widgets.sliderControl(sliderId, ref y, w, value, min, max, step);
+			value = Widgets.sliderControl(sliderId, ref y, w, value, min, max, step, display);
+
 			Widgets.endRow(ref y, ref row);
 			return value;
 		}
@@ -407,7 +452,7 @@ namespace Trellis
 			return FastMath.clamp(restored, min, max);
 		}
 
-		private static float sliderControl(string sliderId, ref float y, float w, float value, float min, float max, float step)
+		private static float sliderControl(string sliderId, ref float y, float w, float value, float min, float max, float step, string display)
 		{
 			float offsetX = MenuHost.m_blockOffset.x;
 
@@ -447,7 +492,7 @@ namespace Trellis
 
 				value = Widgets.sliderValue(area, min, max, step, out ratio);
 			}
-			Widgets.sliderVisual(area, ratio, hovered, dragging, sliderId.GetHashCode());
+			Widgets.sliderVisual(area, ratio, hovered, dragging, sliderId.GetHashCode(), display);
 
 			y += SliderLayout.kRowH + Widgets.kFieldGap;
 			return value;
