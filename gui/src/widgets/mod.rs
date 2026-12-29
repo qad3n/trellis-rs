@@ -7,7 +7,7 @@ use crate::response::ItemState;
 use crate::text::{Face, Fitted, TextStyle};
 use crate::theme::shape::Relief;
 use crate::theme::style::PopupStyle;
-use crate::theme::{Chrome, Control, Paint, Slot, Style, Theme, Tint};
+use crate::theme::{Chrome, Control, Paint, Slot, Style, Theme};
 pub use badge::Status;
 pub use board::{Board, View as BoardView};
 pub use buttons::Action;
@@ -406,9 +406,7 @@ pub(crate) fn floating(painter: &mut Painter, theme: &Theme, rect: Rect, fill: C
 // the sheet behind menus and dropdowns
 pub(crate) fn sheet(painter: &mut Painter, theme: &Theme, rect: Rect) {
     let look: PopupStyle = theme.style.popup;
-    let color =
-        |tint: Option<Tint>, slot: Slot| tint.map_or(theme.palette.get(slot), |tint| tint.color(&theme.palette));
-    floating(painter, theme, rect, color(look.fill, Slot::Window), color(look.edge, Slot::Border));
+    floating(painter, theme, rect, theme.tinted(look.fill, Slot::Window), theme.tinted(look.edge, Slot::Border));
 }
 
 // the box behind tooltips

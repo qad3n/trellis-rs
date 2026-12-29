@@ -17,11 +17,13 @@ impl Layout {
         let half: f32 = skin.menu.pad * 0.5;
         let (_, body): (Rect, Rect) = rect.splitTop(skin.menu.band + skin.menu.pad);
         let tall: f32 = (body.h - half).max(0.0);
-        let tabs: Rect = Rect::new(rect.x + skin.menu.pad, body.y, skin.menu.tabs, tall);
-        let sidebar: Rect = Rect::new(rect.x + half, body.y, skin.menu.tabs + skin.menu.pad, tall);
+        let rail: f32 = body.y + skin.side.above;
+        let deep: f32 = (tall - skin.side.above).max(0.0);
+        let tabs: Rect = Rect::new(rect.x + skin.menu.pad, rail, skin.menu.tabs, deep);
+        let sidebar: Rect = Rect::new(rect.x + half, rail, skin.menu.tabs + skin.menu.pad, deep);
         let left: f32 = sidebar.right();
         let panel: Rect = Rect::new(left, body.y, rect.right() - half - left, tall);
-        Self { m_sidebar: sidebar, m_tabs: tabs, m_panel: panel, m_grid: panel.inset(skin.menu.margin) }
+        Self { m_sidebar: sidebar, m_tabs: tabs, m_panel: panel, m_grid: skin.menu.page(panel) }
     }
 
     // scrolled part of panel
@@ -91,6 +93,20 @@ mod tests {
         assert_eq!(layout.m_panel, Rect::new(153.0, 92.0, 742.0, 703.0));
         assert_eq!(layout.view(false, &Style::default()), Rect::new(165.0, 104.0, 718.0, 679.0));
         assert_eq!(layout.view(true, &Style::default()), Rect::new(165.0, 144.0, 718.0, 639.0));
+    }
+
+    #[test]
+    fn marginsCanDifferOnEverySide() {
+        let mut skin: Style = Style::default();
+        skin.menu.pad = 0.0;
+        skin.menu.band = 0.0;
+        skin.menu.left = Some(20.0);
+        skin.menu.bottom = Some(0.0);
+        skin.side.above = 2.0;
+
+        let layout: Layout = Layout::new(Rect::new(0.0, 0.0, 600.0, 500.0), &skin);
+        assert_eq!(layout.m_sidebar, Rect::new(0.0, 2.0, 88.0, 498.0));
+        assert_eq!(layout.m_grid, Rect::new(108.0, 12.0, 480.0, 488.0));
     }
 
     #[test]

@@ -5,7 +5,7 @@ use crate::paint::{Painter, grid};
 use crate::response::{ItemState, Response, Sense};
 use crate::theme::shape::{Corners, TitlePlace};
 use crate::theme::style::CardStyle;
-use crate::theme::{Slot, Theme, Tint};
+use crate::theme::{Slot, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 
@@ -78,14 +78,12 @@ pub(crate) fn paintTitle(ui: &mut Ui<'_>, item: &Item, text: &str, trailing: &st
         band(ui.painter(), &theme, rect);
     }
 
-    let color =
-        |tint: Option<Tint>, slot: Slot| tint.map_or(theme.palette.get(slot), |tint| tint.color(&theme.palette));
     // text taller than its rect shrinks
     let tall: f32 = rect.h.max(theme.sizes.header);
     let top: f32 = rect.center().y - tall * 0.5;
     let room: Rect = Rect::new(rect.x + look.left, top, (rect.w - look.left * 2.0).max(0.0), tall);
     for (text, align, ink) in [
-        (text, Align::Start, color(look.ink, Slot::HeaderTitle)),
+        (text, Align::Start, theme.tinted(look.ink, Slot::HeaderTitle)),
         (trailing, Align::End, theme.palette.get(Slot::MutedText)),
     ] {
         if text.is_empty() {
@@ -122,7 +120,7 @@ fn band(painter: &mut Painter, theme: &Theme, rect: Rect) {
     let width: f32 = grid::snapSize(theme.sizes.border, painter.scale());
     let radius: f32 = (theme.rounding.panel - width).max(0.0);
     let inner: Rect = Rect::new(rect.x + width, rect.y + width, rect.w - width * 2.0, rect.h - width);
-    let fill: Color = look.bar.map_or(theme.palette.get(Slot::TitleBar), |bar| bar.color(&theme.palette));
+    let fill: Color = theme.tinted(look.bar, Slot::TitleBar);
 
     painter.pushClip(inner);
     // rounded foot falls outside clip

@@ -147,7 +147,7 @@ fn paintMark(painter: &mut Painter, theme: &Theme, rect: Rect) {
     let right: f32 = rect.right() - look.mark_right;
     let top: f32 = rect.y + (rect.h - look.mark_height) * 0.5;
     let area: Rect = painter.snap(Rect::new(right - look.mark_width, top, look.mark_width, look.mark_height));
-    let ink: Color = look.mark_ink.map_or(theme.palette.get(Slot::MutedText), |ink| ink.color(&theme.palette));
+    let ink: Color = theme.tinted(look.mark_ink, Slot::MutedText);
     if let Some(shade) = look.mark_shade {
         glyph::wedge(painter, Rect::new(area.x, area.y - 1.0, area.w, area.h), shade.color(&theme.palette));
     }

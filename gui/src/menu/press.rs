@@ -3,11 +3,15 @@ use crate::headless::Role;
 use crate::host::PointerButton;
 use crate::layout::Align;
 use crate::paint::Painter;
-use crate::response::{ItemState, Sense};
+use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
+use crate::theme::shape::RailLabel;
+use crate::theme::style::SideStyle;
 use crate::theme::{Control, Paint, Slot, Style, Theme};
 use crate::widgets::{self, Look, lights};
+use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
+use trellis_render::Sprite;
 
 struct PressRow {
     m_control: Control,
@@ -70,8 +74,42 @@ const ROWS: [PressRow; 6] = [
     },
 ];
 
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Face<'a> {
+    pub(crate) m_label: &'a str,
+    pub(crate) m_icon: Option<Sprite>,
+}
+
+impl<'a> Face<'a> {
+    pub(crate) const fn text(label: &'a str) -> Self { Self { m_label: label, m_icon: None } }
+}
+
+// draws a rail icon and returns the room left for its label
+fn icon(ui: &mut Ui<'_>, sprite: Sprite, rect: Rect, ink: Color) -> Rect {
+    let theme: Theme = *ui.theme();
+    let look: SideStyle = theme.style.side;
+    let side: Vec2 = Vec2::splat(look.icon);
+    let (slot, rest): (Rect, Rect) = match look.label {
+        RailLabel::Hidden => (Rect::centered(rect.center(), side), rect.splitLeft(0.0).0),
+
+        RailLabel::Beside => {
+            let slot: Rect = Rect::new(rect.x, rect.center().y - side.y * 0.5, side.x, side.y);
+            (slot, rect.splitLeft(side.x + theme.spacing.sm).1)
+        }
+    };
+    let shade: Color = theme.style.relief.color.color(&theme.palette);
+    let painter: &mut Painter = ui.painter();
+    for offset in look.relief.offsets() {
+        painter.sprite(sprite, slot.translated(Vec2::from_array(*offset)), shade);
+    }
+
+    painter.sprite(sprite, slot, ink);
+    rest
+}
+
 // act on pointer down
-pub(crate) fn press(ui: &mut Ui<'_>, id: Id, rect: Rect, label: &str, control: Control) -> bool {
+pub(crate) fn press(ui: &mut Ui<'_>, id: Id, rect: Rect, face: Face<'_>, control: Control) -> bool {
+    let label: &str = face.m_label;
     let theme: Theme = *ui.theme();
     let row: &PressRow = ROWS.iter().find(|row| row.m_control == control).unwrap_or(&ROWS[0]);
     let state: ItemState = ui.interact(id, rect, Sense::click().focusable());
@@ -89,7 +127,15 @@ pub(crate) fn press(ui: &mut Ui<'_>, id: Id, rect: Rect, label: &str, control: C
 
     let shift: f32 = widgets::sink(held, &theme.style);
     let [before, after]: [f32; 2] = (row.m_pads)(&theme.style);
-    let room: Rect = Rect::new(rect.x + before, rect.y + shift, (rect.w - before - after).max(0.0), rect.h);
+    let mut room: Rect = Rect::new(rect.x + before, rect.y + shift, (rect.w - before - after).max(0.0), rect.h);
+    if let Some(sprite) = face.m_icon {
+        let area: Rect = if theme.style.side.label == RailLabel::Hidden {
+            Rect::new(rect.x, room.y, rect.w, room.h)
+        } else {
+            room
+        };
+        room = icon(ui, sprite, area, body.ink(Color::WHITE));
+    }
     ui.caption(room, label, row.m_style, row.m_align, ink);
 
     let veil: Color = theme.palette.get(Slot::Veil);
@@ -101,6 +147,9 @@ pub(crate) fn press(ui: &mut Ui<'_>, id: Id, rect: Rect, label: &str, control: C
     let down: bool = state.m_pressed && ui.events().button(PointerButton::Primary).m_pressed;
     let picked: bool = down || state.m_clicked;
     let selected: bool = matches!(control, Control::ActiveTab | Control::ActiveSub);
-    ui.add(state, Look::None).note(row.m_role, label, selected);
+    let response: Response<'_, '_> = ui.add(state, Look::None).note(row.m_role, label, selected);
+    if face.m_icon.is_some() && theme.style.side.label == RailLabel::Hidden {
+        response.tip(label);
+    }
     picked
 }

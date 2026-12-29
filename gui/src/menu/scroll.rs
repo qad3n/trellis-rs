@@ -3,6 +3,7 @@ use crate::host::PointerButton;
 use crate::motion::{Clock, Fade, Motion, Part};
 use crate::paint::{Painter, grid};
 use crate::response::{ItemState, Sense};
+use crate::theme::style::MenuStyle;
 use crate::theme::{Slot, Style, Theme};
 use layout::{bar, fade};
 use trellis_core::math::easing::{edgeWeight, smoothStep};
@@ -139,7 +140,7 @@ impl Scroller {
 
         let theme: Theme = *ui.theme();
         let offset: f32 = self.m_offset.sample(ui.clock()).clamp(0.0, limit);
-        let backdrop: Color = theme.panelFill().over(theme.palette.get(Slot::Window));
+        let backdrop: Color = theme.pageFill().over(theme.palette.get(Slot::Window));
         let width: f32 = view.w - reserve(&theme) + skin.scroll.taper * 2.0;
         for (hidden, top) in [(offset, true), (limit - offset, false)] {
             let strength: f32 = (hidden / skin.scroll.band).clamp(0.0, 1.0) * light * light;
@@ -160,7 +161,10 @@ impl Scroller {
 
 // offset on whole device pixels
 // room for the bar beside the content
-pub(crate) fn reserve(theme: &Theme) -> f32 { theme.sizes.scrollbar + theme.style.menu.margin }
+pub(crate) fn reserve(theme: &Theme) -> f32 {
+    let menu: MenuStyle = theme.style.menu;
+    menu.reserve.unwrap_or(theme.sizes.scrollbar + menu.margin)
+}
 
 pub(crate) fn whole(offset: f32, scale: f32) -> f32 { grid::roundHalfUp(offset * scale) / scale }
 

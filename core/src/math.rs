@@ -102,6 +102,8 @@ impl Rect {
         )
     }
 
+    pub fn splitRight(&self, width: f32) -> (Self, Self) { self.splitLeft(self.w - width) }
+
     pub fn snapped(&self) -> Self { Self::new(self.x.round(), self.y.round(), self.w.round(), self.h.round()) }
 }
 

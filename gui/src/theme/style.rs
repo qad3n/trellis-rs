@@ -1,8 +1,8 @@
 use super::few::Few;
 use super::pattern::{Pattern, SHADES};
 use super::shape::{
-    CheckMark, Chosen, Columns, Corners, HeaderShape, LabelPlace, ListMark, Relief, TabMark, ThumbShape, TitlePlace,
-    ValuePlace,
+    CheckMark, Chosen, Columns, Corners, HeaderShape, LabelPlace, ListMark, RailLabel, RailMark, Relief, TabMark,
+    ThumbShape, TitlePlace, ValuePlace,
 };
 use super::tint::Tint;
 use crate::error::GuiError;
@@ -32,6 +32,8 @@ macro_rules! checked {
 }
 
 checked!(
+    RailLabel,
+    RailMark,
     Chosen,
     LabelPlace,
     ListMark,
@@ -359,6 +361,15 @@ sections! {
         meta: f32 = 22.0,
         edge: f32 = 2.0,
         edge_taper: f32 = 44.0,
+        // room around the page in place of margin
+        left: Option<f32> = None,
+        top: Option<f32> = None,
+        right: Option<f32> = None,
+        bottom: Option<f32> = None,
+        // room beside the page for its scroll bar
+        reserve: Option<f32> = None,
+        panel: Option<Tint> = None,
+        panel_edge: Option<Tint> = None,
     }
     modal: ModalStyle {
         scrim: f32 = 0.5,
@@ -504,6 +515,17 @@ sections! {
         gap: f32 = 2.0,
         accent: f32 = 3.0,
         inset: f32 = 4.0,
+        mark: RailMark = RailMark::Bar,
+        // room above rail
+        above: f32 = 0.0,
+        fill: Option<Tint> = None,
+        // line at page side and a second one inside it
+        edge: Option<Tint> = None,
+        shade: Option<Tint> = None,
+        icon: f32 = 20.0,
+        label: RailLabel = RailLabel::Beside,
+        // dark edge behind icons
+        relief: Relief = Relief::None,
     }
     slider: SliderStyle {
         thumb: ThumbShape = ThumbShape::Round,
@@ -584,6 +606,15 @@ impl CardStyle {
 
 impl CheckStyle {
     pub(crate) fn room(&self, usual: f32) -> f32 { self.gap.unwrap_or(usual) }
+}
+
+impl MenuStyle {
+    pub(crate) fn page(&self, panel: Rect) -> Rect {
+        let side = |side: Option<f32>| side.unwrap_or(self.margin);
+        let (left, top): (f32, f32) = (side(self.left), side(self.top));
+        let width: f32 = (panel.w - left - side(self.right)).max(0.0);
+        Rect::new(panel.x + left, panel.y + top, width, (panel.h - top - side(self.bottom)).max(0.0))
+    }
 }
 
 impl RowsStyle {
@@ -713,5 +744,16 @@ mod tests {
 
         refused("[style.slider]\nvalue = \"over\"\n", "over");
         refused("[style.item]\nheight = -4.0\n", "style.item.height");
+    }
+
+    #[test]
+    fn theMenuRailTakesItsLook() {
+        kept(
+            "[style.side]\nmark = \"join\"\nlabel = \"hidden\"\nrelief = \"shadow\"\nfill = \"#0c0c0c\"\nedge = \"#303030\"\n",
+        );
+        kept("[style.menu]\nleft = 19.0\nreserve = 16.0\npanel = \"#00000000\"\npanel_edge = \"#00000000\"\n");
+
+        refused("[style.side]\nicon = -1.0\n", "style.side.icon");
+        refused("[style.menu]\nreserve = -1.0\n", "style.menu.reserve");
     }
 }

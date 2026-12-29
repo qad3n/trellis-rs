@@ -27,6 +27,7 @@ use switch::Switch;
 use tabs::{TabState, fitTabs};
 use trellis_core::Vec2;
 use trellis_core::math::{Rect, spring};
+use trellis_render::Sprite;
 use window::Frame;
 
 #[derive(Clone, Copy, Debug)]
@@ -34,13 +35,20 @@ pub struct MenuTab<'a> {
     m_label: &'a str,
     m_subs: &'a [&'a str],
     m_ownsScroll: bool,
+    m_icon: Option<Sprite>,
 }
 
 impl<'a> MenuTab<'a> {
-    pub const fn new(label: &'a str) -> Self { Self { m_label: label, m_subs: &[], m_ownsScroll: false } }
+    pub const fn new(label: &'a str) -> Self { Self { m_label: label, m_subs: &[], m_ownsScroll: false, m_icon: None } }
 
     pub const fn withSubs(mut self, subs: &'a [&'a str]) -> Self {
         self.m_subs = subs;
+        self
+    }
+
+    // white icons take the tab colour
+    pub const fn withIcon(mut self, icon: Sprite) -> Self {
+        self.m_icon = Some(icon);
         self
     }
 

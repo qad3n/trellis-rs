@@ -72,6 +72,26 @@ pub enum ListMark {
     Triangle,
 }
 
+// how the menu rail shows its open tab
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RailMark {
+    #[default]
+    Bar,
+    // rail opens so tab joins page
+    Join,
+}
+
+// label of a rail tab with an icon
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RailLabel {
+    #[default]
+    Beside,
+    // shown as tip
+    Hidden,
+}
+
 // how a list shows its chosen rows
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

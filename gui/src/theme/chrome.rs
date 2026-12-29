@@ -1,5 +1,5 @@
 use super::style::MixesStyle;
-use super::{Shade, Slot, Theme, shade};
+use super::{Shade, Slot, Theme, Tint, shade};
 use trellis_core::math::Color;
 
 // a luminance past this takes dark text
@@ -212,7 +212,18 @@ impl Theme {
 
     pub fn blockFill(&self) -> Color { self.palette.get(Slot::Container).faded(self.look.block_opacity) }
 
-    pub fn sidebarFill(&self) -> Color { self.palette.get(Slot::TitleBar).faded(self.look.panel_opacity) }
+    pub fn sidebarFill(&self) -> Color {
+        let fill = |tint: Tint| tint.color(&self.palette);
+        self.style.side.fill.map_or(self.palette.get(Slot::TitleBar).faded(self.look.panel_opacity), fill)
+    }
+
+    // area behind menu pages
+    pub fn pageFill(&self) -> Color { self.style.menu.panel.map_or(self.panelFill(), |tint| tint.color(&self.palette)) }
+
+    // own colour of a part or the palette one
+    pub fn tinted(&self, tint: Option<Tint>, slot: Slot) -> Color {
+        tint.map_or(self.palette.get(slot), |tint| tint.color(&self.palette))
+    }
 
     pub fn logFill(&self) -> Color { self.palette.get(Slot::TitleBar).faded(self.look.block_opacity) }
 

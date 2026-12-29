@@ -208,7 +208,7 @@ fn paintValue(ui: &mut Ui<'_>, at: Vec2, text: &str) {
         return;
     }
 
-    let ink: Color = look.ink.map_or(theme.palette.get(Slot::Text), |ink| ink.color(&theme.palette));
+    let ink: Color = theme.tinted(look.ink, Slot::Text);
     let size: Vec2 = Vec2::new(ui.measure(look.text, text).x + layout::SLACK, theme.sizes.header);
     let room: Rect = Rect::centered(at + Vec2::new(0.0, look.drop), size);
     ui.captionEdged(room, text, look.text, Align::Center, ink, look.relief);

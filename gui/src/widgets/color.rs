@@ -28,7 +28,7 @@ pub(crate) fn paintSwatch(ui: &mut Ui<'_>, item: &Item, color: Color) {
     let rect: Rect = state.m_rect;
     let theme: Theme = *ui.theme();
     let look: SwatchStyle = theme.style.swatch;
-    let edge: Color = look.edge.map_or(theme.palette.get(Slot::WidgetPressed), |edge| edge.color(&theme.palette));
+    let edge: Color = theme.tinted(look.edge, Slot::WidgetPressed);
     let checker: Option<Sprite> = if color.m_a < 1.0 { ui.checker() } else { None };
     let painter: &mut Painter = ui.painter();
     if let Some(checker) = checker {
