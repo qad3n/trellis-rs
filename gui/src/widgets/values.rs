@@ -18,11 +18,20 @@ pub(crate) struct Segments {
     m_widths: Vec<f32>,
     pub(crate) m_chosen: usize,
     m_over: Option<usize>,
+    // one below the other where they do not fit beside each other
+    m_stacked: bool,
 }
 
 impl Segments {
     // each part's rect in the widget, parts keep their share of the measured width when the widget narrows
     fn parts(&self, rect: Rect, skin: &Style) -> Vec<Rect> {
+        if self.m_stacked {
+            let count: f32 = self.m_widths.len() as f32;
+            let tall: f32 = (rect.h - skin.segments.gap * (count - 1.0)) / count.max(1.0);
+            let top = |index: usize| rect.y + index as f32 * (tall + skin.segments.gap);
+            return (0..self.m_widths.len()).map(|index| Rect::new(rect.x, top(index), rect.w, tall)).collect();
+        }
+
         let total: f32 = self.m_widths.iter().sum();
         let gaps: f32 = skin.segments.gap * self.m_widths.len().saturating_sub(1) as f32;
         let scale: f32 = if total > 0.0 {
@@ -42,8 +51,8 @@ impl Segments {
     }
 
     fn at(&self, rect: Rect, pointer: Vec2, skin: &Style) -> Option<usize> {
-        let x: f32 = rect.x + pointer.x;
-        self.parts(rect, skin).iter().position(|part| x >= part.x && x < part.right())
+        let point: Vec2 = rect.pos() + pointer;
+        self.parts(rect, skin).iter().position(|part| part.contains(point))
     }
 }
 
@@ -94,13 +103,22 @@ impl<'f> Ui<'f> {
             .collect();
         let gaps: f32 = skin.segments.gap * widths.len().saturating_sub(1) as f32;
         let total: f32 = widths.iter().sum::<f32>() + gaps;
-        let rect: Rect = self.place(Vec2::new(total, theme.sizes.control));
+        let rows: f32 = widths.len() as f32;
+        let stacked: bool = self.breakAt(total).is_some();
+        let size: Vec2 = if stacked {
+            Vec2::new(widths.iter().copied().fold(0.0, f32::max), (theme.sizes.control + skin.segments.gap) * rows)
+                - Vec2::new(0.0, skin.segments.gap)
+        } else {
+            Vec2::new(total, theme.sizes.control)
+        };
+        let rect: Rect = self.place(size);
         let mut state: ItemState = self.interact(id, rect, Sense::click().focusable());
         let mut segments: Segments = Segments {
             m_options: options.iter().map(|option| option.to_string()).collect(),
             m_widths: widths,
             m_chosen: *selected,
             m_over: None,
+            m_stacked: stacked,
         };
         segments.m_over =
             state.m_pointer.filter(|_| state.m_hovered).and_then(|pointer| segments.at(rect, pointer, &skin));
@@ -115,6 +133,11 @@ impl<'f> Ui<'f> {
 
         let steps: f64 = if state.m_focused {
             self.keySteps(Key::Right, Key::Left)
+                + if stacked {
+                    self.keySteps(Key::Down, Key::Up)
+                } else {
+                    0.0
+                }
         } else {
             0.0
         };
@@ -195,7 +218,7 @@ mod tests {
     #[test]
     fn partsShareANarrowedWidth() {
         let segments: Segments =
-            Segments { m_options: Vec::new(), m_widths: vec![10.0, 30.0], m_chosen: 0, m_over: None };
+            Segments { m_options: Vec::new(), m_widths: vec![10.0, 30.0], m_chosen: 0, m_over: None, m_stacked: false };
         let parts: Vec<Rect> = segments.parts(Rect::new(0.0, 0.0, 20.0, 8.0), &Style::default());
         assert_eq!(parts[1], Rect::new(14.0, 0.0, 6.0, 8.0));
         assert_eq!(segments.at(Rect::new(0.0, 0.0, 20.0, 8.0), Vec2::new(15.0, 1.0), &Style::default()), Some(1));
