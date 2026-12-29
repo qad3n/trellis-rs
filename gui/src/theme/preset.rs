@@ -12,6 +12,7 @@ pub enum Preset {
     Trellis,
     Site,
     Paper,
+    Skoot,
 }
 
 struct PresetRow {
@@ -23,7 +24,7 @@ struct PresetRow {
 }
 
 // enum order, so a preset indexes its own row
-const PRESETS: [PresetRow; 3] = [
+const PRESETS: [PresetRow; 4] = [
     PresetRow { m_preset: Preset::Trellis, m_key: "trellis", m_label: "Trellis", m_text: "" },
     PresetRow {
         m_preset: Preset::Site,
@@ -36,6 +37,12 @@ const PRESETS: [PresetRow; 3] = [
         m_key: "paper",
         m_label: "Paper",
         m_text: include_str!("../../styles/paper.toml"),
+    },
+    PresetRow {
+        m_preset: Preset::Skoot,
+        m_key: "skoot",
+        m_label: "Skoot",
+        m_text: include_str!("../../styles/skoot.toml"),
     },
 ];
 
@@ -103,7 +110,7 @@ mod tests {
     #[test]
     fn cornersStaySquareUnlessAStyleRoundsThem() {
         assert_eq!(Theme::default().rounding, Rounding::default());
-        assert_eq!(Preset::Site.theme().unwrap().rounding, Rounding::default());
+        assert_eq!(Preset::Site.theme().unwrap().rounding.widget, 0.0);
 
         assert!(Preset::Paper.theme().unwrap().rounding.widget > 0.0);
     }

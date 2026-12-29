@@ -4,7 +4,7 @@ use crate::host::Cursor;
 use crate::layout::{Align, Region, Stack};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::{Face, Layout, TextStyle};
-use crate::theme::{Slot, Style};
+use crate::theme::{Slot, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 
@@ -131,7 +131,9 @@ pub(crate) fn paintLink(ui: &mut Ui<'_>, item: &Item, text: &str) {
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
     let lit: f32 = super::hovered(ui, state).max(super::ring(ui, state));
-    let ink: Color = ui.color(Slot::Accent).lerp(ui.color(Slot::AccentHover), lit);
+    let theme: Theme = *ui.theme();
+    let ink: Color =
+        theme.tinted(skin.link.ink, Slot::Accent).lerp(theme.tinted(skin.link.hover, Slot::AccentHover), lit);
     let size: f32 = ui.theme().fonts.body;
     let thickness: f32 = ui.theme().sizes.border;
     let shown: String = ui.fit(Face::Sans, size, text, rect.w);

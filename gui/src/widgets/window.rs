@@ -188,7 +188,7 @@ impl<'f> Ui<'f> {
         let pad: f32 = theme.spacing.md;
         let room: Rect = Rect::new(band.x + pad, band.y, (closeRect(band).x - band.x - pad * 2.0).max(0.0), band.h);
         let ink: Color = theme.palette.get(Slot::Text);
-        let radius: f32 = theme.rounding.panel;
+        let radius: f32 = theme.windowRadius();
         let corner: f32 = theme.sizes.grip * skin.window.corner;
         let mark: Vec2 = Vec2::new(rect.right(), rect.bottom()) - Vec2::splat(theme.sizes.grip * 0.5);
         let painter: &mut Painter = self.painter();

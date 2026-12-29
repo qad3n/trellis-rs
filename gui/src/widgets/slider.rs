@@ -5,14 +5,20 @@ use crate::host::PointerButton;
 use crate::input::Key;
 use crate::layout::Align;
 use crate::motion::Part;
-use crate::paint::Painter;
+use crate::paint::{Painter, grid};
 use crate::response::{ItemState, Response, Sense};
-use crate::text::{Face, TextStyle};
-use crate::theme::shape::ThumbShape;
+use crate::text::Face;
+use crate::theme::shape::{ThumbShape, ValuePlace};
+use crate::theme::style::SliderStyle;
 use crate::theme::{Control, Paint, Slot, Theme};
 use std::ops::RangeInclusive;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect, inverseLerp};
+
+mod layout {
+    // measured bold text runs a little short
+    pub const SLACK: f32 = 2.0;
+}
 
 // what a queued slider paints
 #[derive(Clone, Debug)]
@@ -28,7 +34,19 @@ struct Before(f64);
 
 // the track part of a slider rect once the value text took its room on the right
 fn track(theme: &Theme, rect: Rect, width: f32) -> Rect {
-    Rect::new(rect.x, rect.y, (rect.w - width - theme.spacing.sm).max(theme.sizes.thumb), rect.h)
+    if theme.style.slider.place == ValuePlace::End {
+        return rect;
+    }
+
+    Rect::new(rect.x, rect.y, (rect.w - width - theme.spacing.sm).max(thumb(theme)), rect.h)
+}
+
+// room a thumb takes on its track
+pub(crate) fn thumb(theme: &Theme) -> f32 {
+    match theme.style.slider.thumb {
+        ThumbShape::Round | ThumbShape::Square => theme.sizes.thumb,
+        ThumbShape::None => 0.0,
+    }
 }
 
 // the share of the track a pointer x sits at, the thumb centre stays inside
@@ -69,7 +87,7 @@ impl<'f> Ui<'f> {
             && state.m_pressed
             && !state.m_doubleClicked
         {
-            let ratio: f32 = ratioAt(bar, theme.sizes.thumb, pointer.x);
+            let ratio: f32 = ratioAt(bar, thumb(&theme), pointer.x);
             next = bounds.snap(bounds.m_min + (bounds.m_max - bounds.m_min) * f64::from(ratio));
         }
 
@@ -105,13 +123,19 @@ impl<'f> Ui<'f> {
 }
 
 // the track filled up to a round thumb
-pub(crate) fn paintTrack(ui: &mut Ui<'_>, state: &ItemState, bar: Rect, ratio: f32) {
+pub(crate) fn paintTrack(ui: &mut Ui<'_>, state: &ItemState, bar: Rect, ratio: f32, text: &str) {
     let theme: Theme = *ui.theme();
-    let side: f32 = theme.sizes.thumb;
+    let side: f32 = thumb(&theme);
     let held: bool = state.m_enabled && state.m_pressed;
     let ratio: f32 = ui.shown(state.m_id.with(super::lights::ON), ratio, held, bar.w);
     let hover: f32 =
         ui.lightOf(Part::Hover, state.m_id.with(super::lights::HOVER), state.m_hovered && state.m_enabled && !held);
+    if side <= 0.0 {
+        let end: f32 = paintFilled(ui, state, bar, [ratio, hover]);
+        paintValue(ui, Vec2::new(end, bar.center().y), text);
+        return;
+    }
+
     let body: Paint = theme.chrome(Control::Thumb).paint(hover, held);
     let center: Vec2 = Vec2::new(bar.x + side * 0.5 + ratio * (bar.w - side), bar.center().y);
 
@@ -131,7 +155,7 @@ pub(crate) fn paintTrack(ui: &mut Ui<'_>, state: &ItemState, bar: Rect, ratio: f
     if round {
         painter.disc(knob.center(), side * 0.5, body.m_fill);
     } else {
-        super::frame(painter, &theme, knob, body.m_fill, body.m_border);
+        super::body(painter, &theme, knob, &body);
     }
 
     let ring: f32 = super::ring(ui, state);
@@ -141,6 +165,53 @@ pub(crate) fn paintTrack(ui: &mut Ui<'_>, state: &ItemState, bar: Rect, ratio: f
     } else {
         ui.painter().border(knob.inset(-theme.sizes.bar), theme.rounding.widget, theme.sizes.border, accent);
     }
+
+    paintValue(ui, knob.center(), text);
+}
+
+// a boxed track with its fill inside the edge, returns where the fill ends
+fn paintFilled(ui: &mut Ui<'_>, state: &ItemState, bar: Rect, [ratio, hover]: [f32; 2]) -> f32 {
+    let theme: Theme = *ui.theme();
+    let held: bool = state.m_enabled && state.m_pressed;
+    let radius: f32 = theme.rounding.widget;
+    let [track, fill]: [Paint; 2] =
+        [Control::Track, Control::TrackFill].map(|control| theme.chrome(control).paint(hover, held));
+    let painter: &mut Painter = ui.painter();
+    let top: f32 = bar.y + (bar.h - theme.sizes.track) * 0.5;
+    let outer: Rect = painter.snap(Rect::new(bar.x, top, bar.w, theme.sizes.track));
+    let edge: f32 = if track.m_border.m_a > 0.0 {
+        grid::snapSize(theme.sizes.border, painter.scale())
+    } else {
+        0.0
+    };
+    super::body(painter, &theme, outer, &track);
+
+    let inner: Rect = outer.inset(edge);
+    let filled: Rect = painter.snap(Rect::new(inner.x, inner.y, inner.w * ratio, inner.h));
+    if filled.w > 0.0 {
+        painter.pushClip(filled);
+        // blend spans whole track
+        painter.blended(outer, radius, 0.0, [fill.m_fill, fill.m_foot], Color::CLEAR);
+        painter.popClip();
+    }
+
+    let accent: Color = theme.palette.get(Slot::HoverText).faded(super::ring(ui, state));
+    ui.painter().border(outer.inset(-theme.sizes.bar), radius, theme.sizes.border, accent);
+    filled.right()
+}
+
+// value text over the track for styles that place it there
+fn paintValue(ui: &mut Ui<'_>, at: Vec2, text: &str) {
+    let theme: Theme = *ui.theme();
+    let look: SliderStyle = theme.style.slider;
+    if look.place == ValuePlace::Beside {
+        return;
+    }
+
+    let ink: Color = theme.tinted(look.ink, Slot::Text);
+    let size: Vec2 = Vec2::new(ui.measure(look.text, text).x + layout::SLACK, theme.sizes.header);
+    let room: Rect = Rect::centered(at + Vec2::new(0.0, look.drop), size);
+    ui.captionEdged(room, text, look.text, Align::Center, ink, look.relief);
 }
 
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, slide: &Slide) {
@@ -148,10 +219,14 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, slide: &Slide) {
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
     let bar: Rect = track(&theme, rect, slide.m_width);
-    paintTrack(ui, state, bar, slide.m_ratio);
+    paintTrack(ui, state, bar, slide.m_ratio, &slide.m_text);
+
+    if theme.style.slider.place == ValuePlace::End {
+        return;
+    }
 
     let value: Rect = Rect::new(bar.right(), rect.y, rect.right() - bar.right(), rect.h);
-    ui.caption(value, &slide.m_text, TextStyle::Compact, Align::End, theme.palette.get(Slot::MutedText));
+    ui.caption(value, &slide.m_text, theme.style.slider.text, Align::End, theme.palette.get(Slot::MutedText));
 }
 
 #[cfg(test)]

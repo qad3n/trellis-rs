@@ -84,7 +84,7 @@ pub(crate) struct Planner {
 
 impl Plan {
     fn build(heights: &[f32], cap: usize, skin: &Style) -> Self {
-        let packing: Packing = pack(heights, cap, skin.blocks.gap);
+        let packing: Packing = pack(heights, cap, skin.blocks.below());
         Self { m_columns: packing.m_columns, m_order: (0..heights.len()).collect(), m_assigned: packing.m_assigned }
     }
 
@@ -113,7 +113,7 @@ impl Plan {
         stacks
     }
 
-    fn tail(&self, column: usize) -> Option<usize> {
+    pub(crate) fn tail(&self, column: usize) -> Option<usize> {
         self.m_order.iter().rev().find(|block| self.m_assigned[**block] == column).copied()
     }
 
@@ -123,7 +123,7 @@ impl Plan {
             .iter()
             .take_while(|other| **other != block)
             .filter(|other| self.m_assigned[**other] == column)
-            .map(|other| heights[*other] + skin.blocks.gap)
+            .map(|other| heights[*other] + skin.blocks.below())
             .sum()
     }
 
@@ -151,7 +151,7 @@ impl Plan {
 
             self.m_assigned[tail] = low;
 
-            stacks[high].m_height -= heights[tail] + skin.blocks.gap;
+            stacks[high].m_height -= heights[tail] + skin.blocks.below();
             stacks[high].m_count -= 1;
             stacks[low] = landed;
         }
@@ -168,7 +168,7 @@ struct Stack {
 impl Stack {
     fn add(&mut self, height: f32, skin: &Style) {
         self.m_height += if self.m_count > 0 {
-            height + skin.blocks.gap
+            height + skin.blocks.below()
         } else {
             height
         };
@@ -356,7 +356,7 @@ fn repair(
 ) -> (Rc<Plan>, Option<usize>) {
     let held: Option<usize> = anchor.and(cached.m_held);
     let kept: &Rc<Plan> = &cached.m_plan;
-    let best: f32 = partition(heights, kept.m_columns, skin.blocks.gap).m_height;
+    let best: f32 = partition(heights, kept.m_columns, skin.blocks.below()).m_height;
     let tolerated: f32 = best * (1.0 + packing::SLACK);
     let stacks: Vec<Stack> = kept.stacks(heights, skin);
     if stacks[tallest(&stacks)].m_height <= tolerated {

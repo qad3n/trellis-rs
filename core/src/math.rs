@@ -78,8 +78,10 @@ impl Rect {
 
     pub fn translated(&self, offset: Vec2) -> Self { Self::new(self.x + offset.x, self.y + offset.y, self.w, self.h) }
 
-    pub fn inset(&self, amount: f32) -> Self {
-        Self::new(self.x + amount, self.y + amount, (self.w - amount * 2.0).max(0.0), (self.h - amount * 2.0).max(0.0))
+    pub fn inset(&self, amount: f32) -> Self { self.insetBy(Vec2::splat(amount)) }
+
+    pub fn insetBy(&self, by: Vec2) -> Self {
+        Self::new(self.x + by.x, self.y + by.y, (self.w - by.x * 2.0).max(0.0), (self.h - by.y * 2.0).max(0.0))
     }
 
     pub fn splitTop(&self, height: f32) -> (Self, Self) {
@@ -99,6 +101,8 @@ impl Rect {
             Self::new(self.x + leftWidth, self.y, self.w - leftWidth, self.h),
         )
     }
+
+    pub fn splitRight(&self, width: f32) -> (Self, Self) { self.splitLeft(self.w - width) }
 
     pub fn snapped(&self) -> Self { Self::new(self.x.round(), self.y.round(), self.w.round(), self.h.round()) }
 }

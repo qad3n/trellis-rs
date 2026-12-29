@@ -97,7 +97,7 @@ impl<'f> Ui<'f> {
         let width: f32 = self.available().w;
         let span: f32 = self.state::<Span>(id).0;
         let reserve: f32 = if side.is_some() { span } else { 0.0 };
-        let lead: f32 = check::slotSize(&theme).x + theme.spacing.sm;
+        let lead: f32 = check::slotSize(&theme).x + skin.check.room(theme.spacing.sm);
         let most: f32 = (width - lead - reserve).max(0.0);
         let wanted: f32 = self.measure(skin.inline.text, text).x + layout::label::SLACK;
         let wraps: bool = wanted > most || text.contains('\n');
@@ -108,7 +108,8 @@ impl<'f> Ui<'f> {
         } else {
             0.0
         };
-        let row: Rect = self.place(Vec2::new(width, tall.max(theme.sizes.entry)));
+        let line: f32 = skin.inline.height.unwrap_or(theme.sizes.entry);
+        let row: Rect = self.place(Vec2::new(width, tall.max(line)));
         let press: Rect = Rect::new(row.x, row.y, lead + written, row.h);
         let mut state: ItemState = self.interact(id, press, Sense::click().focusable());
         if state.m_clicked {
@@ -117,7 +118,7 @@ impl<'f> Ui<'f> {
         }
 
         if let Some(side) = side {
-            let line: Rect = Rect::new(row.x, row.y, row.w, theme.sizes.entry);
+            let line: Rect = Rect::new(row.x, row.y, row.w, line);
             let blocked: bool = !state.m_enabled && self.interactive();
 
             self.m_nextDisabled = false;
@@ -175,13 +176,14 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, flag: &Flag) {
     let rect: Rect = state.m_rect;
     let over: bool = state.m_hovered && state.m_enabled;
     let slot: Vec2 = check::slotSize(&theme);
-    let square: Rect = Rect::new(rect.x, rect.y + (theme.sizes.entry - slot.y) * 0.5, slot.x, slot.y);
+    let square: Rect =
+        Rect::new(rect.x, rect.y + (skin.inline.height.unwrap_or(theme.sizes.entry) - slot.y) * 0.5, slot.x, slot.y);
     check::mark(ui, state.m_id, square, flag.m_on, over);
 
     let face: Face = skin.inline.text.face();
     let ink: Color = theme.palette.get(if over { Slot::HoverText } else { Slot::Text });
-    let left: f32 = square.right() + theme.spacing.sm;
-    let at: Vec2 = Vec2::new(left, rect.y + skin.inline.pad * 0.5);
+    let left: f32 = square.right() + skin.check.room(theme.spacing.sm);
+    let at: Vec2 = Vec2::new(left, rect.y + skin.inline.pad * 0.5 - skin.check.lift);
     ui.painter().textWrapped(at, face, skin.inline.text.size(&theme.fonts), rect.right() - left, &flag.m_text, ink);
 
     let lit: f32 = super::ring(ui, state);

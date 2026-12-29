@@ -4,7 +4,9 @@ use crate::context::{Id, Ui};
 use crate::layout::Stack;
 use crate::motion::{Clock, Part};
 use crate::paint::Painter;
+use crate::theme::shape::Columns;
 use crate::theme::{Slot, Style, Theme};
+use crate::widgets::casing;
 use std::hash::Hash;
 use std::rc::Rc;
 use std::time::Duration;
@@ -39,6 +41,8 @@ struct Anchor {
 pub(crate) struct Pages {
     m_planner: Planner,
     m_blocks: FxHashMap<Id, Block>,
+    // grids each page drew last frame
+    m_grids: FxHashMap<Id, usize>,
     m_anchor: Option<Anchor>,
 }
 
@@ -97,8 +101,12 @@ pub struct MenuView<'a> {
     pub(crate) m_tab: usize,
     pub(crate) m_sub: usize,
     pub(crate) m_rect: Rect,
+    // view foot while page rests at top
+    pub(crate) m_foot: f32,
     pub(crate) m_stage: Stage,
     pub(crate) m_wave: Option<Wave>,
+    // grids drawn so far
+    pub(crate) m_grid: usize,
     // false for page fading out
     pub(crate) m_live: bool,
 }
@@ -108,12 +116,28 @@ struct Slotted {
     m_target: Rect,
     m_room: Rect,
     m_measuring: bool,
+    // height that reaches view foot
+    m_least: f32,
 }
 
 impl MenuView<'_> {
     pub fn tab(&self) -> usize { self.m_tab }
 
     pub fn sub(&self) -> usize { self.m_sub }
+
+    // last grid alone reaches view foot
+    pub(crate) fn close(&mut self) -> bool {
+        let page: Id = Id::new(("page grids", self.m_tab, self.m_sub));
+        self.m_pages.m_grids.insert(page, self.m_grid).unwrap_or(1) != self.m_grid
+    }
+
+    // room between grids for a style that sets one
+    fn part(&self, ui: &mut Ui<'_>) {
+        let (gap, usual): (Option<f32>, f32) = (ui.theme().style.blocks.row_gap, ui.theme().spacing.snug);
+        if let Some(gap) = gap.filter(|_| self.m_grid > 0) {
+            ui.region().advance(gap - usual);
+        }
+    }
 
     // part of tab in sight
     pub fn rect(&self) -> Rect { self.m_rect }
@@ -127,6 +151,9 @@ impl MenuView<'_> {
     ) {
         let skin: Style = ui.theme().style;
         let ids: Vec<Id> = blocks.iter().map(|key| ui.makeId(("block", key))).collect();
+
+        self.part(ui);
+
         let room: Rect = ui.available();
         let request: Request<'_> = self.m_stage.request(ui, self.m_pages, &ids, room.w);
         let planned: Planned = self.m_pages.m_planner.plan(&request, &skin);
@@ -145,6 +172,9 @@ impl MenuView<'_> {
         let declared: Vec<usize> =
             columns.iter().enumerate().flat_map(|(column, blocks)| std::iter::repeat_n(column, blocks.len())).collect();
         let ids: Vec<Id> = blocks.iter().map(|key| ui.makeId(("block", key))).collect();
+
+        self.part(ui);
+
         let room: Rect = ui.available();
         let request: Request<'_> = self.m_stage.request(ui, self.m_pages, &ids, room.w);
         let planned: Planned = self.m_pages.m_planner.pinned(&request, &declared, columns.len(), &skin);
@@ -166,15 +196,28 @@ impl MenuView<'_> {
         let plan: Rc<Plan> = Rc::clone(&planned.m_plan);
         let width: f32 = columnWidth(room.w, plan.m_columns, &skin);
         let mut tops: Vec<f32> = vec![0.0; plan.m_columns];
+        let page: Id = Id::new(("page grids", self.m_tab, self.m_sub));
+        let known: usize = self.m_pages.m_grids.get(&page).copied().unwrap_or(0);
+
+        self.m_grid += 1;
+
+        let filled: bool = skin.blocks.columns == Columns::Filled && self.m_grid >= known;
+        let foot: f32 = if filled { self.m_foot } else { room.y };
         let mut draw = |ui: &mut Ui<'_>| {
             for index in &plan.m_order {
                 let column: usize = plan.m_assigned[*index];
                 let x: f32 = room.x + column as f32 * (width + skin.blocks.gap);
                 let height: f32 = self.m_pages.m_planner.live(ids[*index], &skin);
                 let target: Rect = Rect::new(x, room.y + tops[column], width.min(room.w), height);
-                let slotted: Slotted =
-                    Slotted { m_id: ids[*index], m_target: target, m_room: room, m_measuring: planned.m_measuring };
-                tops[column] += self.block(ui, &slotted, |ui| add(ui, *index)) + skin.blocks.gap;
+                let last: bool = plan.tail(column) == Some(*index);
+                let slotted: Slotted = Slotted {
+                    m_id: ids[*index],
+                    m_target: target,
+                    m_room: room,
+                    m_measuring: planned.m_measuring,
+                    m_least: if last { foot - target.y } else { 0.0 },
+                };
+                tops[column] += self.block(ui, &slotted, |ui| add(ui, *index)) + skin.blocks.below();
             }
         };
         if planned.m_measuring {
@@ -183,7 +226,7 @@ impl MenuView<'_> {
             draw(ui);
         }
 
-        let height: f32 = tops.into_iter().fold(0.0, f32::max) - skin.blocks.gap;
+        let height: f32 = tops.into_iter().fold(0.0, f32::max) - skin.blocks.below();
         ui.place(Vec2::new(room.w, height.max(0.0)));
     }
 
@@ -193,9 +236,10 @@ impl MenuView<'_> {
         let (id, target): (Id, Rect) = (slotted.m_id, slotted.m_target);
         let (place, glow): (Vec2, f32) = self.glide(ui, id, target);
         let left: f32 = place.x.min(slotted.m_room.right() - target.w).max(slotted.m_room.x);
-        let rect: Rect = Rect::new(left, place.y, target.w, target.h.max(self.m_pages.m_planner.chrome(id, &skin)));
+        let height: f32 = target.h.max(self.m_pages.m_planner.chrome(id, &skin)).max(slotted.m_least);
+        let rect: Rect = Rect::new(left, place.y, target.w, height);
         if !slotted.m_measuring && self.culled(rect) {
-            return target.h;
+            return target.h.max(slotted.m_least);
         }
 
         let (light, offset): (f32, Vec2) = if slotted.m_measuring {
@@ -208,14 +252,15 @@ impl MenuView<'_> {
         ui.painter().pushOrigin(offset);
 
         let measure: Measure = ui.faded(light, |ui| {
-            drawBox(ui, rect, glow);
-            content(ui, id, rect, add)
+            let (_, frame): (Rect, Rect) = rect.splitTop(casing::lift(ui.theme()));
+            drawBox(ui, frame, glow);
+            content(ui, id, frame, add)
         });
 
         ui.painter().popOrigin();
 
         self.note(ui, id, measure);
-        measure.m_live
+        measure.m_live.max(slotted.m_least)
     }
 
     fn glide(&mut self, ui: &mut Ui<'_>, id: Id, target: Rect) -> (Vec2, f32) {
@@ -286,8 +331,11 @@ fn drawBox(ui: &mut Ui<'_>, rect: Rect, glow: f32) {
     let theme: Theme = *ui.theme();
     let (radius, border): (f32, f32) = (theme.rounding.panel, theme.sizes.border);
     let painter: &mut Painter = ui.painter();
-    painter.roundRect(rect, radius, theme.blockFill());
-    painter.border(rect, radius, border, theme.palette.get(Slot::ContainerBorder));
+    casing::casing(painter, &theme, rect, |painter, radius| {
+        painter.roundRect(rect, radius, theme.blockFill());
+        painter.border(rect, radius, border, theme.palette.get(Slot::ContainerBorder));
+    });
+
     if glow > 0.0 {
         painter.border(rect.inset(-border), radius, border, theme.glow().faded(glow));
     }
@@ -295,11 +343,18 @@ fn drawBox(ui: &mut Ui<'_>, rect: Rect, glow: f32) {
 
 fn content(ui: &mut Ui<'_>, id: Id, rect: Rect, add: impl FnOnce(&mut Ui<'_>)) -> Measure {
     let skin: Style = ui.theme().style;
+    let pad: Vec2 = skin.card.pad(skin.blocks.pad);
     let outer: f32 = std::mem::take(&mut ui.m_unsettled);
     let (_, content): ((), Vec2) = ui.id(id, |ui| {
-        ui.stackAt("block", rect.inset(skin.blocks.pad), Stack::vertical(), |ui| ui.flowRows("rows", true, add))
+        ui.stackAt("block", rect.insetBy(pad), Stack::vertical(), |ui| {
+            ui.flowRows("rows", true, |ui| {
+                ui.m_frame = Some(rect);
+
+                add(ui);
+            });
+        })
     });
     let drift: f32 = std::mem::replace(&mut ui.m_unsettled, outer);
-    let live: f32 = content.y + skin.blocks.pad * 2.0;
+    let live: f32 = content.y + pad.y * 2.0 + casing::lift(ui.theme());
     Measure { m_live: live, m_settled: live + drift }
 }

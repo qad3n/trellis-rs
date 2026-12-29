@@ -87,8 +87,7 @@ impl<'f> Ui<'f> {
         self.listen(id, chord);
 
         let width: f32 = self.keyWidth(id, chord, row.m_rect.w);
-        let rect: Rect = Rect::new(row.m_rect.right() - width, row.m_rect.y, width, row.m_rect.h);
-        let name: Rect = Rect::new(row.m_rect.x, row.m_rect.y, rect.x - skin.keybind.gap - row.m_rect.x, row.m_rect.h);
+        let (name, rect): (Rect, Rect) = self.endParts(row.m_rect, width, skin.keybind.gap);
         self.rowLabel(&row, name, label);
 
         self.enabled(row.m_enabled);
@@ -221,7 +220,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, pick: &Pick) {
         Control::Dropdown
     };
     let body: Paint = super::chrome(ui, state, control);
-    super::frame(ui.painter(), &theme, rect, body.m_fill, body.m_border);
+    super::body(ui.painter(), &theme, rect, &body);
 
     let shift: f32 = if super::held(state) {
         skin.keybind.drop
@@ -230,7 +229,8 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, pick: &Pick) {
     };
     let left: f32 = rect.x + skin.keybind.left;
     let label: Rect = Rect::new(left, rect.y + shift, (rect.right() - left).max(0.0), rect.h);
-    ui.caption(label, &pick.m_text, skin.keybind.text, Align::Start, theme.palette.get(Slot::Text));
+    let ink: Color = body.ink(theme.palette.get(Slot::Text));
+    ui.caption(label, &pick.m_text, skin.keybind.text, Align::Start, ink);
 
     let lit: f32 = ui.light(state.m_id.with(super::lights::ON), capturing);
     let tint: Color = if pick.m_wash == Wash::Clash {

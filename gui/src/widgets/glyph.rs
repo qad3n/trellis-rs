@@ -59,6 +59,12 @@ pub(crate) fn caret(painter: &mut Painter, rect: Rect, open: f32, color: Color, 
     painter.triangle([point(-reach, -reach), point(reach, 0.0), point(-reach, reach)], color);
 }
 
+// a solid triangle that fills a rect and points down
+pub(crate) fn wedge(painter: &mut Painter, rect: Rect, color: Color) {
+    let tip: Vec2 = Vec2::new(rect.center().x, rect.bottom());
+    painter.triangle([rect.pos(), Vec2::new(rect.right(), rect.y), tip], color);
+}
+
 // two crossed strokes for close buttons
 pub(crate) fn cross(painter: &mut Painter, center: Vec2, size: f32, thickness: f32, color: Color, skin: &Style) {
     let reach: f32 = size * skin.glyph.span;

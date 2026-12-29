@@ -100,7 +100,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, nav: &Nav) {
         Control::Tab
     };
     let body: Paint = super::chrome(ui, state, control);
-    super::frame(ui.painter(), &theme, rect, body.m_fill, body.m_border);
+    super::body(ui.painter(), &theme, rect, &body);
 
     let gap: f32 = theme.spacing.sm;
     let held: bool = super::held(state);
@@ -118,11 +118,11 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, nav: &Nav) {
     let badge: f32 = ui.measure(TextStyle::Small, &nav.m_badge).x;
     let label: Rect = Rect::new(left, rect.y + shift, rect.right() - gap - badge - gap - left, rect.h);
     let (style, slot): (TextStyle, Slot) = if nav.m_active {
-        (TextStyle::CompactStrong, Slot::Text)
+        (skin.nav.open, Slot::Text)
     } else {
-        (TextStyle::Compact, Slot::MutedText)
+        (skin.nav.text, Slot::MutedText)
     };
-    ui.caption(label, &nav.m_label, style, Align::Start, theme.palette.get(slot));
+    ui.caption(label, &nav.m_label, style, Align::Start, body.ink(theme.palette.get(slot)));
 
     let end: Rect = Rect::new(rect.x, rect.y, rect.w - gap, rect.h);
     ui.caption(end, &nav.m_badge, TextStyle::Small, Align::End, theme.palette.get(Slot::MutedText));

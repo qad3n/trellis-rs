@@ -1,7 +1,15 @@
-use super::shape::{CheckMark, HeaderShape, TabMark, ThumbShape};
+use super::few::Few;
+use super::pattern::{Pattern, SHADES};
+use super::shape::{
+    CheckMark, Chosen, Columns, Corners, HeaderShape, LabelPlace, ListMark, RailLabel, RailMark, Relief, TabMark,
+    ThumbShape, TitlePlace, ValuePlace,
+};
+use super::tint::Tint;
 use crate::error::GuiError;
 use crate::text::TextStyle;
 use serde::{Deserialize, Serialize};
+use trellis_core::Vec2;
+use trellis_core::math::Rect;
 
 // largest measurement a style file may hold
 const MOST: f32 = 4096.0;
@@ -23,7 +31,50 @@ macro_rules! checked {
     };
 }
 
-checked!(TextStyle, CheckMark, TabMark, HeaderShape, ThumbShape);
+checked!(
+    RailLabel,
+    RailMark,
+    Chosen,
+    LabelPlace,
+    ListMark,
+    ValuePlace,
+    TextStyle,
+    CheckMark,
+    Columns,
+    Corners,
+    HeaderShape,
+    Pattern,
+    Relief,
+    TabMark,
+    ThumbShape,
+    Tint,
+    TitlePlace
+);
+
+impl<T: Checked> Checked for Option<T> {
+    fn check(&self, name: &str) -> Result<(), GuiError> { self.as_ref().map_or(Ok(()), |value| value.check(name)) }
+}
+
+impl<T: Checked, const N: usize> Checked for Few<T, N> {
+    fn check(&self, name: &str) -> Result<(), GuiError> { self.iter().try_for_each(|item| item.check(name)) }
+}
+
+mod capacity {
+    pub const RINGS: usize = 6;
+    pub const CROWN: usize = 8;
+}
+
+// one line of a window frame
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ring {
+    pub color: Tint,
+    pub width: f32,
+}
+
+impl Checked for Ring {
+    fn check(&self, name: &str) -> Result<(), GuiError> { self.width.check(name) }
+}
 
 // one struct per widget with its trellis values
 macro_rules! sections {
@@ -50,7 +101,7 @@ macro_rules! sections {
         impl Style {
             pub(super) fn validate(&self) -> Result<(), GuiError> {
                 $($(self.$section.$field.check(concat!("style.", stringify!($section), ".", stringify!($field)))?;)*)*
-                Ok(())
+                self.texture.agree()
             }
         }
     };
@@ -89,11 +140,39 @@ sections! {
         block: f32 = 340.0,
         widest: f32 = 520.0,
         unknown: f32 = 80.0,
+        // room between stacked blocks in place of gap
+        row_gap: Option<f32> = None,
+        columns: Columns = Columns::Ragged,
     }
     button: ButtonStyle {
         pad: f32 = 8.0,
         primary: f32 = 12.0,
         gap: f32 = 8.0,
+        text: TextStyle = TextStyle::Body,
+    }
+    // content boxes such as cards and menu blocks
+    card: CardStyle {
+        title: TitlePlace = TitlePlace::Above,
+        text: TextStyle = TextStyle::Strong,
+        ink: Option<Tint> = None,
+        relief: Relief = Relief::None,
+        // title start from box edge
+        left: f32 = 12.0,
+        // break in border around title
+        gap: f32 = 4.0,
+        // room above box for border title
+        lift: f32 = 7.0,
+        // how far title sits below middle
+        drop: f32 = 0.0,
+        // title bar
+        height: f32 = 24.0,
+        bar: Option<Tint> = None,
+        // second line inside border
+        line: Option<Tint> = None,
+        corners: Corners = Corners::All,
+        // room around content in place of the usual pad
+        pad_x: Option<f32> = None,
+        pad_y: Option<f32> = None,
     }
     chart: ChartStyle {
         line: f32 = 2.0,
@@ -106,6 +185,11 @@ sections! {
         knob: f32 = 3.0,
         edge: f32 = 1.0,
         below: f32 = 2.0,
+        text: TextStyle = TextStyle::Strong,
+        // room between box and label in place of the usual one
+        gap: Option<f32> = None,
+        // how far label sits above box middle
+        lift: f32 = 0.0,
     }
     chip: ChipStyle {
         height: f32 = 18.0,
@@ -128,6 +212,18 @@ sections! {
         row: f32 = 20.0,
         gap: f32 = 8.0,
     }
+    // strip along top edge of a window
+    crown: CrownStyle {
+        // left to right
+        colors: Few<Tint, { capacity::CROWN }> = Few::default(),
+        height: f32 = 2.0,
+        // room above strip and at both ends
+        inset: f32 = 0.0,
+        back: Option<Tint> = None,
+        // rows at strip foot under a second colour
+        foot: f32 = 0.0,
+        foot_color: Tint = Tint::default(),
+    }
     divider: DividerStyle {
         pad: f32 = 10.0,
         inset: f32 = 2.0,
@@ -141,6 +237,14 @@ sections! {
     dropdown: DropdownStyle {
         left: f32 = 10.0,
         right: f32 = 20.0,
+        mark: ListMark = ListMark::Letter,
+        // triangle size and its room from right edge
+        mark_width: f32 = 8.0,
+        mark_height: f32 = 4.0,
+        mark_right: f32 = 8.0,
+        mark_ink: Option<Tint> = None,
+        // copy one line above triangle
+        mark_shade: Option<Tint> = None,
     }
     empty: EmptyStyle {
         header: TextStyle = TextStyle::Heading,
@@ -169,6 +273,14 @@ sections! {
         caret: f32 = 1.0,
         selection: f32 = 0.35,
         blink: f32 = 0.53,
+        // line under focused field in place of the usual one
+        rule: Option<f32> = None,
+    }
+    // lines around a window from outside in
+    frame: FrameStyle {
+        rings: Few<Ring, { capacity::RINGS }> = Few::default(),
+        // window corners in place of panel rounding
+        radius: Option<f32> = None,
     }
     glyph: GlyphStyle {
         span: f32 = 0.3,
@@ -190,11 +302,16 @@ sections! {
         swatch: f32 = 30.0,
         text: TextStyle = TextStyle::Strong,
         pad: f32 = 4.0,
+        // row height in place of the usual one
+        height: Option<f32> = None,
     }
     item: ItemStyle {
         left: f32 = 10.0,
         right: f32 = 10.0,
         slack: f32 = 10.0,
+        // row height in place of the usual one
+        height: Option<f32> = None,
+        chosen: Chosen = Chosen::Bar,
     }
     keybind: KeybindStyle {
         text: TextStyle = TextStyle::Compact,
@@ -220,6 +337,10 @@ sections! {
         reset_width: f32 = 58.0,
         reset_gap: f32 = 6.0,
     }
+    link: LinkStyle {
+        ink: Option<Tint> = None,
+        hover: Option<Tint> = None,
+    }
     list: ListStyle {
         branch: f32 = 0.4,
         dot: f32 = 0.75,
@@ -237,7 +358,10 @@ sections! {
         // least size as well as first
         width: f32 = 850.0,
         height: f32 = 750.0,
+        // zero hides title
         band: f32 = 32.0,
+        // least height that moves window
+        handle: f32 = 0.0,
         reach: f32 = 10.0,
         grip: f32 = 80.0,
         pad: f32 = 10.0,
@@ -250,6 +374,15 @@ sections! {
         meta: f32 = 22.0,
         edge: f32 = 2.0,
         edge_taper: f32 = 44.0,
+        // room around the page in place of margin
+        left: Option<f32> = None,
+        top: Option<f32> = None,
+        right: Option<f32> = None,
+        bottom: Option<f32> = None,
+        // room beside the page for its scroll bar
+        reserve: Option<f32> = None,
+        panel: Option<Tint> = None,
+        panel_edge: Option<Tint> = None,
     }
     modal: ModalStyle {
         scrim: f32 = 0.5,
@@ -280,6 +413,9 @@ sections! {
         pad: f32 = 14.0,
         bar: f32 = 3.0,
         inset: f32 = 4.0,
+        // closed entries then open one
+        text: TextStyle = TextStyle::Compact,
+        open: TextStyle = TextStyle::CompactStrong,
     }
     note: NoteStyle {
         size: f32 = 10.0,
@@ -318,13 +454,27 @@ sections! {
     popup: PopupStyle {
         gap: f32 = 2.0,
         beside: f32 = 6.0,
+        // room above first row and below last
+        pad: f32 = 0.0,
+        fill: Option<Tint> = None,
+        edge: Option<Tint> = None,
     }
     progress: ProgressStyle {
         busy: f32 = 0.3,
     }
+    // dark edge behind text that asks for one
+    relief: ReliefStyle {
+        color: Tint = Tint::Fixed([0, 0, 0, u8::MAX]),
+    }
     rows: RowsStyle {
         label: f32 = 125.0,
         name: TextStyle = TextStyle::Strong,
+        place: LabelPlace = LabelPlace::Beside,
+        // height of a label above its control
+        above: f32 = 14.0,
+        // start and widest size of rows with labels above
+        indent: f32 = 0.0,
+        width: Option<f32> = None,
     }
     scroll: ScrollStyle {
         least: f32 = 20.0,
@@ -381,11 +531,31 @@ sections! {
         gap: f32 = 2.0,
         accent: f32 = 3.0,
         inset: f32 = 4.0,
+        mark: RailMark = RailMark::Bar,
+        // closed tabs then open one
+        text: TextStyle = TextStyle::Compact,
+        open: TextStyle = TextStyle::CompactStrong,
+        // room above rail
+        above: f32 = 0.0,
+        fill: Option<Tint> = None,
+        // line at page side and a second one inside it
+        edge: Option<Tint> = None,
+        shade: Option<Tint> = None,
+        icon: f32 = 20.0,
+        label: RailLabel = RailLabel::Beside,
+        // dark edge behind icons
+        relief: Relief = Relief::None,
     }
     slider: SliderStyle {
         thumb: ThumbShape = ThumbShape::Round,
         // least room of the number
         value: f32 = 40.0,
+        place: ValuePlace = ValuePlace::Beside,
+        text: TextStyle = TextStyle::Compact,
+        ink: Option<Tint> = None,
+        relief: Relief = Relief::None,
+        // how far a value on the fill hangs below the track middle
+        drop: f32 = 0.0,
     }
     stripe: StripeStyle {
         tint: f32 = 0.12,
@@ -401,9 +571,32 @@ sections! {
     }
     swatch: SwatchStyle {
         size: f32 = 22.0,
+        // same as size while unset
+        height: Option<f32> = None,
+        // colour strength at foot
+        fade: f32 = 1.0,
+        edge: Option<Tint> = None,
+    }
+    table: TableStyle {
+        head: Option<Tint> = None,
+        text: TextStyle = TextStyle::Compact,
+        ink: Option<Tint> = None,
+        // line under head
+        rule: Option<f32> = None,
+        rule_color: Option<Tint> = None,
+        row: Option<Tint> = None,
+        // line under each row
+        line: Option<Tint> = None,
     }
     tabs: TabsStyle {
         mark: TabMark = TabMark::Under,
+    }
+    // pattern repeated over window background
+    texture: TextureStyle {
+        rows: Pattern = Pattern::default(),
+        // one per digit
+        colors: Few<Tint, SHADES> = Few::default(),
+        cell: f32 = 1.0,
     }
     tip: TipStyle {
         pad_x: f32 = 10.0,
@@ -432,5 +625,189 @@ sections! {
     window: WindowStyle {
         reach: f32 = 5.0,
         corner: f32 = 2.0,
+    }
+}
+
+impl BlocksStyle {
+    pub(crate) fn below(&self) -> f32 { self.row_gap.unwrap_or(self.gap) }
+}
+
+impl CardStyle {
+    pub(crate) fn pad(&self, usual: f32) -> Vec2 { Vec2::new(self.pad_x.unwrap_or(usual), self.pad_y.unwrap_or(usual)) }
+}
+
+impl CheckStyle {
+    pub(crate) fn room(&self, usual: f32) -> f32 { self.gap.unwrap_or(usual) }
+}
+
+impl MenuStyle {
+    pub(crate) fn page(&self, panel: Rect) -> Rect {
+        let side = |side: Option<f32>| side.unwrap_or(self.margin);
+        let (left, top): (f32, f32) = (side(self.left), side(self.top));
+        let width: f32 = (panel.w - left - side(self.right)).max(0.0);
+        Rect::new(panel.x + left, panel.y + top, width, (panel.h - top - side(self.bottom)).max(0.0))
+    }
+}
+
+impl RowsStyle {
+    // part of a row with labels above that holds label and control
+    pub(crate) fn body(&self, row: Rect) -> Rect {
+        if self.place == LabelPlace::Beside {
+            return row;
+        }
+
+        let room: f32 = (row.w - self.indent).max(0.0);
+        Rect::new(row.x + self.indent, row.y, self.width.map_or(room, |width| width.min(room)), row.h)
+    }
+
+    // label then control
+    pub(crate) fn split(&self, row: Rect) -> (Rect, Rect) {
+        match self.place {
+            LabelPlace::Beside => row.splitLeft(self.label),
+            LabelPlace::Above => self.body(row).splitTop(self.above),
+        }
+    }
+
+    pub(crate) fn height(&self, control: f32) -> f32 {
+        match self.place {
+            LabelPlace::Beside => control,
+            LabelPlace::Above => control + self.above,
+        }
+    }
+}
+
+impl TextureStyle {
+    fn agree(&self) -> Result<(), GuiError> {
+        let (needed, given): (usize, usize) = (self.rows.shades(), self.colors.len());
+        if needed <= given {
+            return Ok(());
+        }
+
+        Err(GuiError::Theme(format!("style.texture.rows needs {needed} colors, it has {given}")))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::RowsStyle;
+    use crate::theme::{Slot, Theme};
+    use trellis_core::Vec2;
+    use trellis_core::math::Rect;
+
+    fn refused(text: &str, field: &str) {
+        let error: String = Theme::parse(text).unwrap_err().to_string();
+        assert!(error.contains(field), "{error}");
+    }
+
+    fn kept(text: &str) -> Theme {
+        let theme: Theme = Theme::parse(text).unwrap();
+        assert_eq!(Theme::parse(&theme.toToml().unwrap()).unwrap(), theme);
+
+        assert_ne!(theme, Theme::default());
+        theme
+    }
+
+    #[test]
+    fn aTextureNeedsAColourForEveryDigit() {
+        kept("[style.texture]\nrows = [\"01\", \"10\"]\ncolors = [\"#000000\", \"accent 5%\"]\n");
+
+        refused("[style.texture]\nrows = [\"02\"]\ncolors = [\"#000000\"]\n", "style.texture.rows");
+        refused("[style.texture]\ncell = -1.0\n", "style.texture.cell");
+    }
+
+    #[test]
+    fn aFrameChecksEveryRing() {
+        let theme: Theme = kept("[style.frame]\nrings = [{ color = \"border\", width = 2.0 }]\n");
+        assert_eq!(theme.style.frame.rings.len(), 1);
+
+        refused("[style.frame]\nrings = [{ color = \"border\", width = -2.0 }]\n", "style.frame.rings");
+        refused("[style.frame]\nrings = [{ color = \"rim\", width = 2.0 }]\n", "rim");
+    }
+
+    #[test]
+    fn aCrownKeepsItsColours() {
+        kept("[style.crown]\ncolors = [\"accent\"]\nheight = 3.0\nfoot = 1.0\nfoot_color = \"#000000\"\n");
+
+        let many: String = ["\"accent\""; 9].join(", ");
+        refused(&format!("[style.crown]\ncolors = [{many}]\n"), "the most is 8");
+    }
+
+    #[test]
+    fn tablesLinksAndTabsTakeTheirOwnColours() {
+        let theme: Theme = kept("[style.table]\nhead = \"#353534\"\nrule = 2.0\nrule_color = \"accent\"\n");
+        assert_eq!(theme.tinted(theme.style.table.rule_color, Slot::Border), theme.palette.get(Slot::Accent));
+
+        kept("[style.table]\ntext = \"small\"\nink = \"#777777\"\nrow = \"#252524\"\nline = \"#333333\"\n");
+        kept("[style.link]\nink = \"#60a0dc\"\nhover = \"#80d6ff\"\n");
+        kept("[style.side]\ntext = \"strong\"\nopen = \"strong\"\n[style.nav]\ntext = \"strong\"\nopen = \"strong\"\n");
+        kept("[style.button]\ntext = \"compact\"\n[style.field]\nrule = 0.0\n[style.frame]\nradius = 0.0\n");
+
+        refused("[style.table]\nrule = -1.0\n", "style.table.rule");
+        refused("[style.link]\nink = \"blue\"\n", "blue");
+    }
+
+    #[test]
+    fn aRailColourLeavesTheTitleBandAlone() {
+        let theme: Theme = kept("[style.side]\nfill = \"#30302f\"\n");
+        assert_eq!(theme.bandFill(), Theme::default().bandFill());
+
+        assert_ne!(theme.sidebarFill(), theme.bandFill());
+    }
+
+    #[test]
+    fn aBoxTakesItsTitleAndLines() {
+        let theme: Theme = kept(
+            "[style.card]\ntitle = \"border\"\nrelief = \"shadow\"\nline = \"#303030\"\ncorners = \"top\"\ndrop = 1.0\npad_y = 6.0\n",
+        );
+        assert_eq!(theme.style.card.pad(12.0), Vec2::new(12.0, 6.0));
+
+        refused("[style.card]\ntitle = \"below\"\n", "below");
+        refused("[style.card]\nlift = -1.0\n", "style.card.lift");
+    }
+
+    #[test]
+    fn stackedBlocksUseTheirOwnGapWhenSet() {
+        assert_eq!(kept("[style.blocks]\ncolumns = \"filled\"\nrow_gap = 4.0\n").style.blocks.below(), 4.0);
+
+        assert_eq!(Theme::default().style.blocks.below(), 12.0);
+    }
+
+    #[test]
+    fn labelsAboveSplitTheIndentedRow() {
+        let row: Rect = Rect::new(10.0, 10.0, 300.0, 35.0);
+        let beside: RowsStyle = Theme::default().style.rows;
+        assert_eq!(beside.split(row), row.splitLeft(125.0));
+        assert_eq!(beside.height(21.0), 21.0);
+
+        let above: RowsStyle =
+            kept("[style.rows]\nplace = \"above\"\nabove = 14.0\nindent = 20.0\nwidth = 158.0\n").style.rows;
+        let (label, control): (Rect, Rect) = above.split(row);
+        assert_eq!(label, Rect::new(30.0, 10.0, 158.0, 14.0));
+        assert_eq!(control, Rect::new(30.0, 24.0, 158.0, 21.0));
+        assert_eq!(above.height(21.0), 35.0);
+    }
+
+    #[test]
+    fn controlsTakeTheirShapes() {
+        kept("[style.slider]\nthumb = \"none\"\nplace = \"end\"\nrelief = \"outline\"\nink = \"text\"\n");
+        kept("[style.dropdown]\nmark = \"triangle\"\nmark_ink = \"#a2a2a2\"\nmark_shade = \"#000000\"\n");
+        kept("[style.item]\nchosen = \"ink\"\nheight = 14.0\n");
+        kept("[style.swatch]\nheight = 8.0\nfade = 0.6\nedge = \"#0a0a0a\"\n");
+        kept("[style.check]\ntext = \"body\"\ngap = 12.0\nlift = 1.0\n");
+        kept("[style.popup]\npad = 1.5\nfill = \"#232323\"\nedge = \"border\"\n");
+
+        refused("[style.slider]\nplace = \"over\"\n", "over");
+        refused("[style.item]\nheight = -4.0\n", "style.item.height");
+    }
+
+    #[test]
+    fn theMenuRailTakesItsLook() {
+        kept(
+            "[style.side]\nmark = \"join\"\nlabel = \"hidden\"\nrelief = \"shadow\"\nfill = \"#0c0c0c\"\nedge = \"#303030\"\n",
+        );
+        kept("[style.menu]\nleft = 19.0\nreserve = 16.0\npanel = \"#00000000\"\npanel_edge = \"#00000000\"\n");
+
+        refused("[style.side]\nicon = -1.0\n", "style.side.icon");
+        refused("[style.menu]\nreserve = -1.0\n", "style.menu.reserve");
     }
 }

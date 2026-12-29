@@ -1,4 +1,4 @@
-use super::press::press;
+use super::press::{Face, press};
 use crate::context::{Hold, Id, Ui};
 use crate::input::{Input, Key, Shortcut};
 use crate::layout::Align;
@@ -85,7 +85,7 @@ impl Notice {
 
             let scrim: Color =
                 ui.color(Slot::Veil).withAlpha((skin.modal.scrim * ui.prefs().m_dim).clamp(0.0, 1.0) * light);
-            ui.painter().roundRect(window, theme.rounding.panel, scrim);
+            ui.painter().roundRect(window, theme.windowRadius(), scrim);
             ui.sealed(!self.m_open, |ui| {
                 ui.faded(light, |ui| {
                     floating(
@@ -117,12 +117,12 @@ impl Notice {
         let cell = |place: f32| Rect::new(left + step * place, top, skin.modal.button_width, skin.modal.button_height);
         let asks: bool = self.m_key.is_some();
         let confirm: Id = ui.makeId(CONFIRM);
-        if press(ui, confirm, cell(0.0), CONFIRM, Control::Primary) {
+        if press(ui, confirm, cell(0.0), Face::text(CONFIRM), Control::Primary) {
             self.close(true);
         }
 
         let cancel: Id = ui.makeId(CANCEL);
-        if asks && press(ui, cancel, cell(1.0), CANCEL, Control::Button) {
+        if asks && press(ui, cancel, cell(1.0), Face::text(CANCEL), Control::Button) {
             self.close(false);
         }
     }

@@ -1,5 +1,5 @@
 use super::style::MixesStyle;
-use super::{Shade, Slot, Theme, shade};
+use super::{Shade, Slot, Theme, Tint, shade};
 use trellis_core::math::Color;
 
 // a luminance past this takes dark text
@@ -25,20 +25,45 @@ pub enum Control {
     CheckOn,
     Thumb,
     Item,
+    Track,
+    TrackFill,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Paint {
     pub m_fill: Color,
+    // fill at bottom edge
+    pub m_foot: Color,
     pub m_border: Color,
+    // label colour in place of the widget's own
+    pub m_ink: Option<Color>,
 }
 
 impl Paint {
-    const fn new(fill: Color, border: Color) -> Self { Self { m_fill: fill, m_border: border } }
+    const fn new(fill: Color, border: Color) -> Self {
+        Self { m_fill: fill, m_foot: fill, m_border: border, m_ink: None }
+    }
 
     pub fn lerp(self, other: Self, share: f32) -> Self {
-        Self::new(self.m_fill.lerpVisible(other.m_fill, share), self.m_border.lerpVisible(other.m_border, share))
+        let ink: Option<Color> = match (self.m_ink, other.m_ink) {
+            (Some(ink), Some(over)) => Some(ink.lerpVisible(over, share)),
+            (ink, over) => {
+                if share < 0.5 {
+                    ink
+                } else {
+                    over
+                }
+            }
+        };
+        Self {
+            m_fill: self.m_fill.lerpVisible(other.m_fill, share),
+            m_foot: self.m_foot.lerpVisible(other.m_foot, share),
+            m_border: self.m_border.lerpVisible(other.m_border, share),
+            m_ink: ink,
+        }
     }
+
+    pub fn ink(&self, plain: Color) -> Color { self.m_ink.unwrap_or(plain) }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -60,7 +85,12 @@ impl Chrome {
 }
 
 impl Theme {
+    // box colours of a control with what the theme sets for it on top
     pub fn chrome(&self, control: Control) -> Chrome {
+        self.controls.get(control).over(self.derived(control), &self.palette)
+    }
+
+    fn derived(&self, control: Control) -> Chrome {
         let get = |slot: Slot| self.palette.get(slot);
         let plain = |fill: Color| Paint::new(fill, Color::CLEAR);
         let flat = |normal: Color, hover: Color, active: Color| Chrome {
@@ -148,6 +178,13 @@ impl Theme {
                 let lit: Paint = Paint::new(self.accentAt(self.style.accents.hover), dim);
                 Chrome { m_normal: plain(Color::CLEAR), m_hover: lit, m_active: lit }
             }
+
+            Control::Track => {
+                let track: Color = get(Slot::SliderTrack);
+                flat(track, track, track)
+            }
+
+            Control::TrackFill => flat(accent, accent, accent),
         }
     }
 
@@ -175,7 +212,21 @@ impl Theme {
 
     pub fn blockFill(&self) -> Color { self.palette.get(Slot::Container).faded(self.look.block_opacity) }
 
-    pub fn sidebarFill(&self) -> Color { self.palette.get(Slot::TitleBar).faded(self.look.panel_opacity) }
+    pub fn sidebarFill(&self) -> Color {
+        self.style.side.fill.map_or(self.bandFill(), |tint| tint.color(&self.palette))
+    }
+
+    pub fn bandFill(&self) -> Color { self.palette.get(Slot::TitleBar).faded(self.look.panel_opacity) }
+
+    // area behind menu pages
+    pub fn pageFill(&self) -> Color { self.style.menu.panel.map_or(self.panelFill(), |tint| tint.color(&self.palette)) }
+
+    pub(crate) fn windowRadius(&self) -> f32 { self.style.frame.radius.unwrap_or(self.rounding.panel) }
+
+    // own colour of a part or the palette one
+    pub fn tinted(&self, tint: Option<Tint>, slot: Slot) -> Color {
+        tint.map_or(self.palette.get(slot), |tint| tint.color(&self.palette))
+    }
 
     pub fn logFill(&self) -> Color { self.palette.get(Slot::TitleBar).faded(self.look.block_opacity) }
 
@@ -346,8 +397,12 @@ mod tests {
 
     #[test]
     fn textOnAnAccentTakesTheOppositeShadeInEveryStyle() {
-        let rows: [(Preset, Slot); 3] =
-            [(Preset::Trellis, Slot::Text), (Preset::Site, Slot::Window), (Preset::Paper, Slot::Window)];
+        let rows: [(Preset, Slot); 4] = [
+            (Preset::Trellis, Slot::Text),
+            (Preset::Site, Slot::Window),
+            (Preset::Paper, Slot::Window),
+            (Preset::Skoot, Slot::Window),
+        ];
         for (preset, wanted) in rows {
             let theme: Theme = preset.theme().unwrap();
             assert_eq!(theme.onAccent(), theme.palette.get(wanted), "{}", preset.key());

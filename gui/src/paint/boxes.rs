@@ -1,6 +1,7 @@
-use super::{BoxMetrics, Painter, grid};
+use super::{BoxMetrics, Painter, Shape, grid};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
+use trellis_render::Sprite;
 
 mod trim {
     // device pixels off the fill radius under a border
@@ -35,6 +36,18 @@ impl Painter {
         self.fillCore(&metrics, fill);
 
         self.border(rect, radius, thickness, edge.over(fill));
+    }
+
+    // a box whose fill blends from top to foot under its border
+    pub fn blended(&mut self, rect: Rect, radius: f32, thickness: f32, [top, foot]: [Color; 2], edge: Color) {
+        if top == foot {
+            self.framed(rect, radius, thickness, top, edge);
+            return;
+        }
+
+        self.roundGradient(rect, radius, [top, top, foot, foot]);
+
+        self.border(rect, radius, thickness, edge);
     }
 
     // a light film over a whole box
@@ -117,6 +130,34 @@ impl Painter {
         self.stroke(Rect::new(snapped.x, snapped.bottom() - thickness, snapped.w, thickness), color);
     }
 
+    // colours blending from left to right at even steps
+    pub(crate) fn sweep(&mut self, rect: Rect, colors: &[Color]) {
+        let [first, rest @ ..] = colors else {
+            return;
+        };
+
+        if rest.is_empty() {
+            self.rect(rect, *first);
+            return;
+        }
+
+        let step: f32 = rect.w / rest.len() as f32;
+        for (index, pair) in colors.windows(2).enumerate() {
+            let part: Rect = Rect::new(rect.x + step * index as f32, rect.y, step, rect.h);
+            self.gradient(part, [pair[0], pair[1], pair[1], pair[0]]);
+        }
+    }
+
+    // a sprite repeated from the top left at one texel per device pixel
+    pub(crate) fn tiled(&mut self, sprite: &Sprite, rect: Rect) {
+        let area: Rect = self.deviceRect(self.snap(rect));
+        let tint: Color = self.faded(Color::WHITE);
+        for rect in grid::tiles(area, sprite.m_size) {
+            let part: Sprite = sprite.sub(Rect::fromPosSize(Vec2::ZERO, rect.size()));
+            self.push(Shape::Sprite { sprite: part, rect, tint });
+        }
+    }
+
     // a ring just outside a box
     pub(crate) fn halo(&mut self, rect: Rect, radius: f32, thickness: f32, color: Color) {
         let metrics: BoxMetrics = self.metrics(rect, radius, thickness);
@@ -175,7 +216,7 @@ impl Painter {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Layer, Shape};
+    use super::super::Layer;
     use super::*;
 
     const RECT: Rect = Rect::new(0.0, 0.0, 40.0, 20.0);

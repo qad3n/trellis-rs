@@ -4,6 +4,8 @@ use crate::headless::Role;
 use crate::layout::{Align, Axis};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::{Face, TextStyle};
+use crate::theme::shape::LabelPlace;
+use crate::theme::style::RowsStyle;
 use crate::theme::{Slot, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
@@ -162,7 +164,8 @@ impl<'f> Ui<'f> {
 
     // takes a full width row one field high, its state covers the label and the control
     pub(crate) fn openRow(&mut self, kind: &str, label: &str) -> ItemState {
-        let height: f32 = self.theme().sizes.entry;
+        let theme: &Theme = self.theme();
+        let height: f32 = theme.style.rows.height(theme.sizes.entry);
         self.openTall(kind, label, height)
     }
 
@@ -171,6 +174,17 @@ impl<'f> Ui<'f> {
         let width: f32 = self.available().w;
         let rect: Rect = self.place(Vec2::new(width, height));
         self.interact(id, rect, Sense::hover())
+    }
+
+    // label and a control of the given width at the end of a row
+    pub(crate) fn endParts(&self, row: Rect, width: f32, gap: f32) -> (Rect, Rect) {
+        let rows: RowsStyle = self.theme().style.rows;
+        if rows.place == LabelPlace::Above {
+            return rows.split(row);
+        }
+
+        let rect: Rect = Rect::new(row.right() - width, row.y, width, row.h);
+        (Rect::new(row.x, row.y, rect.x - gap - row.x, row.h), rect)
     }
 
     // the bold label of a row, lit while the row is pointed at

@@ -23,8 +23,8 @@ pub enum Rolled {
 // the rects of a field and the buttons after it, from the left
 fn parts<const COUNT: usize>(row: Rect, widths: [f32; COUNT], skin: &Style) -> (Rect, [Rect; COUNT]) {
     let taken: f32 = widths.iter().map(|width| width + skin.entry.gap).sum();
-    let left: f32 = row.x + skin.rows.label;
-    let text: Rect = Rect::new(left, row.y, (row.right() - taken - left).max(0.0), row.h);
+    let (_, row): (Rect, Rect) = skin.rows.split(row);
+    let text: Rect = Rect::new(row.x, row.y, (row.w - taken).max(0.0), row.h);
     let mut at: f32 = row.right() - taken;
     let buttons: [Rect; COUNT] = widths.map(|width| {
         let rect: Rect = Rect::new(at + skin.entry.gap, row.y, width, row.h);
@@ -40,7 +40,7 @@ impl<'f> Ui<'f> {
     pub fn passwordRow(&mut self, label: &str, text: &mut String) -> Response<'_, 'f> {
         let skin: Style = self.theme().style;
         let row: ItemState = self.openRow("password", label);
-        self.rowLabel(&row, Rect::new(row.m_rect.x, row.m_rect.y, skin.rows.label, row.m_rect.h), label);
+        self.rowLabel(&row, skin.rows.split(row.m_rect).0, label);
 
         let (field, [button]): (Rect, [Rect; 1]) = parts(row.m_rect, [skin.entry.reveal], &skin);
         let shown: bool = self.state::<Reveal>(row.m_id).0;
@@ -112,7 +112,7 @@ impl<'f> Ui<'f> {
     // the label and the field of an open row
     fn entryAt(&mut self, row: &ItemState, rect: Rect, label: &str, text: &mut String) -> ItemState {
         let skin: Style = self.theme().style;
-        self.rowLabel(row, Rect::new(row.m_rect.x, row.m_rect.y, skin.rows.label, row.m_rect.h), label);
+        self.rowLabel(row, skin.rows.split(row.m_rect).0, label);
 
         self.enabled(row.m_enabled);
 

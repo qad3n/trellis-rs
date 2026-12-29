@@ -5,6 +5,8 @@ use crate::motion::Part;
 use crate::paint::{BoxMetrics, Painter};
 use crate::response::ItemState;
 use crate::text::{Face, Fitted, TextStyle};
+use crate::theme::shape::Relief;
+use crate::theme::style::PopupStyle;
 use crate::theme::{Chrome, Control, Paint, Slot, Style, Theme};
 pub use badge::Status;
 pub use board::{Board, View as BoardView};
@@ -35,6 +37,7 @@ pub use select::{Picked, SelectItem, SelectStyle};
 pub use selection::Selection;
 pub use shell::{Shell, ShellAction};
 pub(crate) use slider::Slide;
+pub(crate) use surround::within;
 pub use table::{Cell, Column, Sort, Table};
 pub(crate) use tabs::{Shift, crossRect, keyedTip};
 pub use tabs::{Tab, TabBar};
@@ -51,6 +54,7 @@ mod banner;
 mod board;
 mod button;
 mod buttons;
+pub(crate) mod casing;
 mod chart;
 mod check;
 mod chips;
@@ -88,6 +92,7 @@ mod select;
 mod selection;
 mod shell;
 mod slider;
+mod surround;
 mod table;
 mod tabs;
 mod toast;
@@ -132,6 +137,7 @@ pub(crate) enum Look {
     Dropdown { text: String, open: bool },
     Section { title: String, trailing: String, open: f32 },
     Header { text: String, trailing: String },
+    BoxTitle { text: String, trailing: String },
     Badge { text: String, status: Status, press: bool },
     Progress(Option<f32>),
     Image { sprite: Option<trellis_render::Sprite>, fit: Fit },
@@ -193,7 +199,10 @@ pub(crate) fn describe(item: &Item) -> Option<Note> {
         Look::Slide(slide) => Note::new(Role::Slider, "", &slide.m_text, false),
         Look::Dropdown { text, open } => Note::new(Role::Dropdown, "", text, *open),
         Look::Section { title, open, .. } => Note::new(Role::Section, title, "", *open > 0.0),
-        Look::Header { text, trailing } => Note::new(Role::Header, text, trailing, false),
+        Look::Header { text, trailing } | Look::BoxTitle { text, trailing } => {
+            Note::new(Role::Header, text, trailing, false)
+        }
+
         Look::Badge { text, .. } => Note::new(Role::Badge, text, "", false),
         Look::Progress(amount) => Note::new(Role::Progress, "", &amount.map_or(String::new(), percent), false),
         Look::Image { .. } => Note::new(Role::Image, "", "", false),
@@ -237,6 +246,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item) {
         Look::Dropdown { text, open } => dropdown::paint(ui, item, text, *open),
         Look::Section { title, trailing, open } => section::paint(ui, item, [title, trailing], *open),
         Look::Header { text, trailing } => section::paintHeader(ui, item, text, trailing),
+        Look::BoxTitle { text, trailing } => casing::paintTitle(ui, item, text, trailing),
         Look::Badge { text, status, press } => badge::paint(ui, item, text, *status, *press),
         Look::Progress(amount) => progress::paint(ui, item, *amount),
         Look::Image { sprite, fit } => image::paint(ui, item, sprite.as_ref(), *fit),
@@ -300,6 +310,25 @@ impl Ui<'_> {
         }
     }
 
+    // the same over a dark edge
+    pub(crate) fn captionEdged(
+        &mut self,
+        rect: Rect,
+        text: &str,
+        style: TextStyle,
+        align: Align,
+        color: Color,
+        relief: Relief,
+    ) {
+        let theme: &Theme = self.theme();
+        let shade: Color = theme.style.relief.color.color(&theme.palette);
+        for [x, y] in relief.offsets() {
+            self.caption(Rect::new(rect.x + x, rect.y + y, rect.w, rect.h), text, style, align, shade);
+        }
+
+        self.caption(rect, text, style, align, color);
+    }
+
     // the text cut with an ellipsis to the width, a cut text shows in full as the painted widget's tip
     pub fn fit(&mut self, face: Face, size: f32, text: &str, width: f32) -> String {
         let shown: String = self.fonts().ellipsize(face, size, text, width).into_owned();
@@ -360,10 +389,18 @@ pub(crate) fn frame(painter: &mut Painter, theme: &Theme, rect: Rect, fill: Colo
     painter.framed(rect, theme.rounding.widget, theme.sizes.border, fill, edge);
 }
 
+// the box of a control in one of its states
+pub(crate) fn body(painter: &mut Painter, theme: &Theme, rect: Rect, paint: &Paint) {
+    let blend: [Color; 2] = [paint.m_fill, paint.m_foot];
+    painter.blended(rect, theme.rounding.widget, theme.sizes.border, blend, paint.m_border);
+}
+
 // a container box with the theme rounding and border
 pub(crate) fn block(painter: &mut Painter, theme: &Theme, rect: Rect) {
     let edge: Color = theme.palette.get(Slot::ContainerBorder);
-    painter.framed(rect, theme.rounding.panel, theme.sizes.border, theme.blockFill(), edge);
+    casing::casing(painter, theme, rect, |painter, radius| {
+        painter.framed(rect, radius, theme.sizes.border, theme.blockFill(), edge);
+    });
 }
 
 // a box over the page with the shade at its foot
@@ -377,7 +414,8 @@ pub(crate) fn floating(painter: &mut Painter, theme: &Theme, rect: Rect, fill: C
 
 // the sheet behind menus and dropdowns
 pub(crate) fn sheet(painter: &mut Painter, theme: &Theme, rect: Rect) {
-    floating(painter, theme, rect, theme.palette.get(Slot::Window), theme.palette.get(Slot::Border));
+    let look: PopupStyle = theme.style.popup;
+    floating(painter, theme, rect, theme.tinted(look.fill, Slot::Window), theme.tinted(look.edge, Slot::Border));
 }
 
 // the box behind tooltips
@@ -405,7 +443,7 @@ pub(crate) fn titleBand(painter: &mut Painter, theme: &Theme, band: Rect, radius
 
 // a title band with its rules and the shade below
 pub(crate) fn bandIn(painter: &mut Painter, theme: &Theme, metrics: &BoxMetrics, height: f32, rule: Color) {
-    let fill: Color = theme.sidebarFill();
+    let fill: Color = theme.bandFill();
     let foot: f32 = painter.band(metrics, height, fill);
     painter.bandRule(metrics, foot, theme.sizes.border, theme.palette.get(Slot::Border));
     painter.bandRule(metrics, foot, theme.sizes.bar, rule);

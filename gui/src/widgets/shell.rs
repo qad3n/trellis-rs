@@ -58,21 +58,24 @@ impl Ui<'_> {
         let skin: Style = self.theme().style;
         let theme: Theme = *self.theme();
         let screen: Rect = self.screen();
-        let stripe: f32 = if shell.m_stripe {
+        let room: Rect = super::within(screen, &skin, self.painter().scale());
+        let striped: bool = shell.m_stripe && skin.crown.colors.is_empty();
+        let stripe: f32 = if striped {
             skin.shell.stripe + theme.sizes.border
         } else {
             0.0
         };
-        let band: Rect = Rect::new(screen.x, screen.y + stripe, screen.w, theme.sizes.title_band);
-        let painter: &mut Painter = self.painter();
-        painter.rect(screen, theme.palette.get(Slot::Window));
+        let band: Rect = Rect::new(room.x, room.y + stripe, room.w, theme.sizes.title_band);
 
+        self.backing(screen, 0.0);
+
+        let painter: &mut Painter = self.painter();
         super::titleBand(painter, &theme, band, 0.0, theme.glow());
 
-        if shell.m_stripe {
-            painter.rect(Rect::new(screen.x, screen.y, screen.w, skin.shell.stripe), theme.palette.get(Slot::Accent));
+        if striped {
+            painter.rect(Rect::new(room.x, room.y, room.w, skin.shell.stripe), theme.palette.get(Slot::Accent));
             painter.rect(
-                Rect::new(screen.x, screen.y + skin.shell.stripe, screen.w, theme.sizes.border),
+                Rect::new(room.x, room.y + skin.shell.stripe, room.w, theme.sizes.border),
                 theme.palette.get(Slot::Veil),
             );
         }
@@ -89,8 +92,8 @@ impl Ui<'_> {
             skin.shell.pad
         };
         let top: f32 = band.bottom() + skin.shell.pad;
-        let tall: f32 = (screen.bottom() - foot - top).max(0.0);
-        let panel: Rect = Rect::new(screen.x + skin.shell.pad, top, screen.w - skin.shell.pad * 2.0, tall);
+        let tall: f32 = (room.bottom() - foot - top).max(0.0);
+        let panel: Rect = Rect::new(room.x + skin.shell.pad, top, room.w - skin.shell.pad * 2.0, tall);
         let painter: &mut Painter = self.painter();
         super::frame(painter, &theme, panel, theme.panelFill(), theme.palette.get(Slot::Border));
 
@@ -100,12 +103,12 @@ impl Ui<'_> {
 
         self.painter().popClip();
 
-        let line: Rect = Rect::new(panel.x, screen.bottom() - foot, panel.w, foot);
+        let line: Rect = Rect::new(panel.x, room.bottom() - foot, panel.w, foot);
         let muted: Color = theme.palette.get(Slot::MutedText);
         self.caption(line, shell.m_footer[0], TextStyle::Small, Align::Start, muted);
         self.caption(line, shell.m_footer[1], TextStyle::Small, Align::End, muted);
 
-        self.painter().border(screen, 0.0, theme.sizes.border, theme.palette.get(Slot::Border));
+        self.surround(screen, 0.0);
         action
     }
 

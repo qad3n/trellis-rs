@@ -4,7 +4,7 @@ use trellis_core::Vec2;
 use trellis_core::math::Rect;
 use trellis_gui::headless::{self, Capture, Script, Shot, Widget};
 use trellis_gui::host::{App, Commands, Frame, WindowKey};
-use trellis_gui::{Gui, GuiError, Menu, MenuTab, MenuView, Theme, Ui};
+use trellis_gui::{Gui, GuiError, Menu, MenuTab, MenuView, Preset, Theme, Ui};
 use trellis_render::Gpu;
 
 const TABS: [MenuTab<'static>; 3] =
@@ -13,6 +13,7 @@ const LONG: [usize; 8] = [0, 1, 2, 3, 4, 5, 6, 7];
 const QUESTION: &str = "wipe";
 
 struct Seen {
+    m_theme: Theme,
     m_gui: Option<Gui>,
     m_menu: Menu,
     m_wiped: bool,
@@ -22,10 +23,10 @@ struct Seen {
 }
 
 impl Seen {
-    fn new(open: bool) -> Self {
+    fn new(theme: Theme, open: bool) -> Self {
         let mut menu: Menu = Menu::new("TEST").withMeta("meta");
         menu.setOpen(open);
-        Self { m_gui: None, m_menu: menu, m_wiped: false, m_extra: false, m_mode: 0, m_frames: 0 }
+        Self { m_theme: theme, m_gui: None, m_menu: menu, m_wiped: false, m_extra: false, m_mode: 0, m_frames: 0 }
     }
 
     fn draw(&mut self, ui: &mut Ui<'_>) {
@@ -44,7 +45,7 @@ impl App for Seen {
     fn start(&mut self, _commands: &mut Commands) {}
 
     fn load(&mut self, gpu: &mut Gpu) -> Result<(), GuiError> {
-        self.m_gui = Some(Gui::new(gpu, Theme::default())?);
+        self.m_gui = Some(Gui::new(gpu, self.m_theme)?);
         Ok(())
     }
 
@@ -89,13 +90,18 @@ fn fill(ui: &mut Ui<'_>, view: &mut MenuView<'_>, seen: (&mut bool, &mut usize),
             }
         }),
         (1, _) => view.page(ui, &[2], |ui, _| block(ui, "Other", 2)),
-        _ => view.columns(ui, &[&["Left", "Under"], &["Right"], &["Folded"]], |ui, name| block(ui, name, 1)),
+        _ => {
+            view.columns(ui, &[&["Left", "Under"], &["Right"], &["Folded"]], |ui, name| block(ui, name, 1));
+            view.columns(ui, &[&["Foot"]], |ui, name| block(ui, name, 1));
+        }
     }
 }
 
 // need gpu adapter
-fn drive(live: bool, steps: &[&str]) -> (Seen, Capture) {
-    let mut seen: Seen = Seen::new(true);
+fn drive(live: bool, steps: &[&str]) -> (Seen, Capture) { styled(Theme::default(), live, steps) }
+
+fn styled(theme: Theme, live: bool, steps: &[&str]) -> (Seen, Capture) {
+    let mut seen: Seen = Seen::new(theme, true);
     let shot: Shot = Shot::new(1400, 900).withLive(live);
     let capture: Capture = headless::run(&mut seen, shot, &Script::parse(steps).unwrap()).unwrap();
     (seen, capture)
@@ -213,7 +219,46 @@ fn aRowJoinsItsBlockWithMotionAndTheOthersFollow() {
 
 #[test]
 fn aShutMenuDrawsNothing() {
-    let mut seen: Seen = Seen::new(false);
+    let mut seen: Seen = Seen::new(Theme::default(), false);
     let capture: Capture = headless::run(&mut seen, Shot::new(1400, 900), &Script::default()).unwrap();
     assert!(capture.m_tree.find("Main", 0).is_none());
+}
+
+#[test]
+fn everyStyleKeepsTheMenuWorking() {
+    for preset in Preset::all() {
+        let run = |steps: &[&str]| styled(preset.theme().unwrap(), false, steps);
+        let key: &str = preset.key();
+
+        let (seen, capture): (Seen, Capture) = run(&["click:Subs", "click:SECOND"]);
+        assert_eq!((seen.m_menu.tab(), seen.m_menu.sub(1)), (1, 1), "{key}");
+
+        assert!(capture.m_tree.find("Other 0", 0).is_some(), "{key}");
+
+        let (_, capture): (Seen, Capture) = run(&["click:Subs"]);
+        let list: Vec2 = capture.m_tree.m_widgets.iter().find(|item| item.m_value == "Calm").unwrap().m_rect.center();
+        let press: String = format!("at:{},{}", list.x, list.y);
+        assert_eq!(run(&["click:Subs", &press, "click:Busy"]).0.m_mode, 1, "{key}");
+
+        assert!(run(&["click:Wipe", "click:OK"]).0.m_wiped, "{key}");
+        assert!(!run(&["click:Wipe", "click:Cancel"]).0.m_wiped, "{key}");
+        assert!(run(&["click:Extra"]).0.m_extra, "{key}");
+
+        let (seen, capture): (Seen, Capture) = run(&[]);
+        let (window, start): (Rect, f32) = (seen.m_menu.rect(), rect(&capture, "Block 0").y);
+        let wheeled: f32 = rect(&run(&["at:300,560", "wheel:-100"]).1, "Block 0").y;
+        assert_eq!(wheeled, start - 100.0, "{key}");
+
+        let moved: Rect = run(&["drag:400,60>500,90"]).0.m_menu.rect();
+        assert_eq!(moved, window.translated(Vec2::new(100.0, 30.0)), "{key}");
+    }
+}
+
+#[test]
+fn onlyTheLastGridOfAPageReachesItsFoot() {
+    let theme: Theme = Theme::parse("[style.blocks]\ncolumns = \"filled\"\nrow_gap = 30.0\n").unwrap();
+    let (_, plain): (Seen, Capture) = still(&["click:Pinned"]);
+    let (_, filled): (Seen, Capture) = styled(theme, false, &["click:Pinned"]);
+    let below = |capture: &Capture| rect(capture, "Foot").y - rect(capture, "Left").y;
+    assert!((below(&filled) - below(&plain)).abs() < 100.0, "{} {}", below(&filled), below(&plain));
 }

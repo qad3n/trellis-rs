@@ -1,49 +1,171 @@
-# warm greys with a pale accent and quiet headers
+# warm greys in titled boxes with blue links and a pale accent
 
-disabled = 0.4
+disabled = 0.5
 
 [look]
+surface_contrast = 1.0
 panel_opacity = 1.0
 block_opacity = 1.0
 
 [palette]
 accent = "#facade"
 window = "#151514"
-title_bar = "#252524"
-panel = "#1d1d1c"
+title_bar = "#272726"
+panel = "#151514"
 container = "#272726"
-widget = "#353534"
-widget_hover = "#3e3e3d"
-widget_pressed = "#444444"
-border = "#333333"
+widget = "#212120"
+widget_hover = "#1b1b1a"
+widget_pressed = "#1b1b1a"
+border = "#353534"
 widget_border = "#3e3e3d"
-container_border = "#333333"
+container_border = "#353534"
+popup_border = "#3e3e3d"
 text = "#d4d4d3"
 muted_text = "#888888"
-header_title = "#eaeaea"
+header_title = "#bbbbbb"
+scroll_thumb = "#bbbbbb"
+slider_track = "#212120"
 warning = "#d29922"
 danger = "#ba2323"
 danger_text = "#ec7070"
 
+[rounding]
+panel = 4.0
+
 [fonts]
-body = 13.0
-compact = 12.0
-small = 11.0
-popup = 13.0
-heading = 15.0
-mono = 12.0
+body = 11.0
+compact = 10.0
+small = 10.0
+popup = 11.0
+heading = 12.0
+mono = 10.0
+
+[sizes]
+row = 21.0
+control = 17.0
+entry = 17.0
+header = 20.0
+check = 14.0
+thumb = 11.0
+scrollbar = 6.0
+
+[controls]
+button = { edge = "#3e3e3d", ink = "#cccccc", hover = { edge = "#444444", ink = "#aaaaaa" }, active = { edge = "#666666", ink = "#aaaaaa" } }
+primary = { edge = "#3e3e3d", ink = "#cccccc", normal = { top = "#212120" }, hover = { top = "#1b1b1a", edge = "#444444", ink = "#aaaaaa" }, active = { top = "#1b1b1a", edge = "#666666", ink = "#aaaaaa" } }
+tab = { ink = "#60a0dc", hover = { top = "#00000000", ink = "#80d6ff" }, active = { top = "#00000000", ink = "#80d6ff" } }
+active_tab = { ink = "text", normal = { top = "#00000000" }, hover = { top = "#00000000" }, active = { top = "#00000000" } }
+sub_tab = { ink = "text", normal = { top = "#353534" }, hover = { top = "#383837" }, active = { top = "#383837" } }
+active_sub = { ink = "accent", normal = { top = "#353534" }, hover = { top = "#353534" }, active = { top = "#353534" } }
+dropdown = { edge = "#3e3e3d", ink = "#cccccc", hover = { edge = "#444444", ink = "#aaaaaa" }, active = { edge = "#666666", ink = "#aaaaaa" } }
+dropdown_open = { edge = "#666666", ink = "#cccccc", normal = { top = "#212120" }, hover = { top = "#1b1b1a" }, active = { top = "#1b1b1a" } }
+field = { edge = "#3e3e3d", ink = "#cccccc", hover = { edge = "#444444" }, active = { top = "#212120", edge = "#666666" } }
+check_off = { edge = "#8f8f9d", normal = { top = "#ffffff" }, hover = { top = "#f0f0f4", edge = "#676774" }, active = { top = "#e0e0e6", edge = "#484851" } }
+check_on = { ink = "#ffffff", normal = { top = "#3584e4", edge = "#3584e4" }, hover = { top = "#3076cd", edge = "#3076cd" }, active = { top = "#2a69b6", edge = "#2a69b6" } }
+item = { hover = { top = "#20201f", edge = "#00000000" }, active = { top = "#20201f", edge = "#00000000" } }
+track = { edge = "#3e3e3d" }
+thumb = { edge = "#3e3e3d", normal = { top = "#353534" }, hover = { top = "#383837" }, active = { top = "#383837" } }
 
 [style.accents]
-glow = 0.25
+glow = 0.0
+
+[style.frame]
+radius = 0.0
+
+[style.crown]
+colors = ["accent"]
+inset = 1.0
+height = 3.0
+foot = 1.0
+foot_color = "#000000"
+
+[style.card]
+title = "bar"
+height = 33.0
+left = 9.0
+bar = "#353534"
+corners = "top"
+pad_x = 13.0
+pad_y = 9.0
+
+[style.blocks]
+block = 320.0
+
+[style.menu]
+tabs = 106.0
+reserve = 18.0
+panel = "#00000000"
+panel_edge = "#00000000"
+
+[style.side]
+fill = "#30302f"
+edge = "#353534"
+text = "strong"
+open = "strong"
+before = 13.0
+top = 10.0
+height = 21.0
+gap = 0.0
+accent = 0.0
+
+[style.nav]
+text = "strong"
+open = "strong"
+height = 21.0
+bar = 0.0
+
+[style.subs]
+height = 33.0
+gap = 12.0
+accent = 0.0
+
+[style.button]
+text = "compact"
 
 [style.chip]
 shade = 0.4
 
 [style.check]
 mark = "tick"
+text = "body"
+gap = 10.0
+
+[style.dropdown]
+left = 5.0
+
+[style.field]
+rule = 0.0
+
+[style.item]
+left = 5.0
+
+[style.link]
+ink = "#60a0dc"
+hover = "#80d6ff"
+
+[style.modal]
+scrim = 0.667
+button_height = 17.0
+
+[style.overlay]
+scrim = 0.667
+
+[style.rows]
+place = "above"
+above = 15.0
 
 [style.section]
 header = "rule"
+
+[style.slider]
+thumb = "square"
+
+[style.table]
+head = "#353534"
+ink = "#777777"
+rule = 2.0
+rule_color = "accent"
+row = "#252524"
+line = "#333333"
 
 [style.tabs]
 mark = "over"

@@ -1,17 +1,18 @@
 use super::geometry::Layout;
 use super::page::{MenuView, Stage};
-use super::press::press;
+use super::press::{Face, press};
 use super::scroll::{Scroller, reserve, whole};
 use super::switch::{Switch, Wave};
 use super::{Menu, MenuTab};
 use crate::context::{Id, Ui};
 use crate::layout::Stack;
 use crate::motion::{Clock, Fade, Part};
-use crate::paint::{Tape, Touch};
+use crate::paint::{Painter, Tape, Touch, grid};
+use crate::theme::shape::RailMark;
 use crate::theme::{Control, Slot, Style, Theme};
 use crate::widgets::frame;
 use trellis_core::Vec2;
-use trellis_core::math::{Rect, lerp};
+use trellis_core::math::{Color, Rect, lerp};
 
 mod layout {
     pub mod subs {
@@ -46,14 +47,15 @@ impl Menu {
         add: &mut impl FnMut(&mut Ui<'_>, &mut MenuView<'_>),
     ) {
         let skin: Style = ui.theme().style;
-        let layout: Layout = Layout::new(self.m_frame.m_rect, &skin);
+        let layout: Layout = Layout::new(self.m_frame.room(ui), &skin);
         let clock: Clock = ui.clock().of(Part::Tabs);
 
         self.sidebar(ui, tabs, &layout);
 
         let tape: Tape = ui.painter().startTape();
         let theme: Theme = *ui.theme();
-        frame(ui.painter(), &theme, layout.m_panel, theme.panelFill(), theme.palette.get(Slot::Border));
+        let edge: Color = theme.tinted(skin.menu.panel_edge, Slot::Border);
+        frame(ui.painter(), &theme, layout.m_panel, theme.pageFill(), edge);
 
         let popups: usize = ui.m_gui.m_popupRects.len();
         let shut: bool = !self.m_open || std::mem::take(&mut self.m_shut);
@@ -83,13 +85,28 @@ impl Menu {
         let theme: Theme = *ui.theme();
         let column: Rect = layout.m_tabs;
 
-        ui.painter().rect(layout.m_sidebar, theme.sidebarFill());
-        ui.painter().pushClip(column);
-
         let cell = |index: usize| {
             let top: f32 = column.y + skin.side.top + (skin.side.height + skin.side.gap) * index as f32;
             Rect::new(column.x, top, column.w, skin.side.height)
         };
+        let open: Rect = cell(self.m_tab);
+        let marker: Id = ui.makeId("tab accent");
+        match skin.side.mark {
+            RailMark::Bar => rail(ui.painter(), &theme, layout.m_sidebar, [false; 2]),
+
+            RailMark::Join => {
+                let gap: Rect = ui.anchored(marker, column.pos(), open, false);
+                let (above, below): (Rect, Rect) = (
+                    layout.m_sidebar.splitTop(gap.y - column.y).0,
+                    layout.m_sidebar.splitTop(gap.bottom() - column.y).1,
+                );
+                rail(ui.painter(), &theme, above, [false, true]);
+                rail(ui.painter(), &theme, below, [true, false]);
+            }
+        }
+
+        ui.painter().pushClip(column);
+
         for (index, tab) in tabs.iter().enumerate() {
             let control: Control = if index == self.m_tab {
                 Control::ActiveTab
@@ -97,16 +114,16 @@ impl Menu {
                 Control::Tab
             };
             let id: Id = ui.makeId(("tab", index));
-            if press(ui, id, cell(index), tab.m_label, control) {
+            if press(ui, id, cell(index), Face { m_label: tab.m_label, m_icon: tab.m_icon }, control) {
                 self.pick(ui, index, cell(index).center());
             }
         }
 
-        let open: Rect = cell(self.m_tab);
-        let target: Rect =
-            Rect::new(open.x, open.y + skin.side.inset, skin.side.accent, open.h - skin.side.inset * 2.0);
-        let marker: Id = ui.makeId("tab accent");
-        ui.accent(marker, column.pos(), target, false);
+        if skin.side.mark == RailMark::Bar {
+            let target: Rect =
+                Rect::new(open.x, open.y + skin.side.inset, skin.side.accent, open.h - skin.side.inset * 2.0);
+            ui.accent(marker, column.pos(), target, false);
+        }
         ui.painter().popClip();
     }
 
@@ -170,6 +187,7 @@ impl Menu {
     fn header(&mut self, ui: &mut Ui<'_>, tab: &MenuTab<'_>, index: usize, grid: Rect) {
         let skin: Style = ui.theme().style;
         let count: usize = tab.m_subs.len();
+        let grid: Rect = Rect::new(grid.x, grid.y, grid.w - skin.menu.reserve.unwrap_or(0.0), grid.h);
         let width: f32 = (grid.w - skin.subs.gap * (count as f32 - 1.0)) / count as f32;
         let cell =
             |place: usize| Rect::new(grid.x + (width + skin.subs.gap) * place as f32, grid.y, width, skin.subs.height);
@@ -180,7 +198,7 @@ impl Menu {
                 Control::SubTab
             };
             let id: Id = ui.makeId(("sub", place));
-            if press(ui, id, cell(place), &label.to_uppercase(), control) {
+            if press(ui, id, cell(place), Face::text(&label.to_uppercase()), control) {
                 self.pickSub(ui, index, place, cell(place).center());
             }
         }
@@ -238,15 +256,21 @@ impl Menu {
                 m_tab: scene.m_tab,
                 m_sub: sub,
                 m_rect: view,
+                m_foot: region.y + view.h,
                 m_stage: stage,
                 m_wave: wave.filter(|_| live),
+                m_grid: 0,
                 m_live: live,
             };
-            ui.sealed(!live, |ui| {
+            let size: Vec2 = ui.sealed(!live, |ui| {
                 ui.faded(light, |ui| {
                     ui.id(("page", sub), |ui| ui.stackAt("page", region, Stack::vertical(), |ui| add(ui, &mut page))).1
                 })
-            })
+            });
+            if page.close() {
+                ui.repaint();
+            }
+            size
         };
         ui.painter().pushClip(view);
 
@@ -298,6 +322,36 @@ impl Menu {
 
         scroll.bar(ui, id, view, frozen);
         scroll.fades(ui, view, light);
+    }
+}
+
+// one closed stretch of the rail, joined tells which ends an open tab touches
+fn rail(painter: &mut Painter, theme: &Theme, rect: Rect, [top, foot]: [bool; 2]) {
+    let rect: Rect = painter.snap(rect);
+    if rect.h <= 0.0 {
+        return;
+    }
+
+    painter.rect(rect, theme.sidebarFill());
+
+    let line: f32 = grid::snapSize(theme.sizes.border, painter.scale());
+    let mut area: Rect = rect;
+    for tint in [theme.style.side.edge, theme.style.side.shade] {
+        if let Some(tint) = tint {
+            let color: Color = tint.color(&theme.palette);
+            painter.rect(area.splitRight(line).1, color);
+
+            if top {
+                painter.rect(area.splitTop(line).0, color);
+            }
+
+            if foot {
+                painter.rect(area.splitBottom(line).1, color);
+            }
+        }
+
+        let (above, below): (f32, f32) = (if top { line } else { 0.0 }, if foot { line } else { 0.0 });
+        area = Rect::new(area.x, area.y + above, area.w - line, area.h - above - below);
     }
 }
 

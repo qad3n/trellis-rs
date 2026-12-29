@@ -355,7 +355,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, field: &Field) {
     let painter: &mut Painter = &mut gui.m_painter;
     let layout: Layout = shape.layout(&mut fonts, &shown);
     let accent: Color = theme.palette.get(Slot::Accent);
-    let ink: Color = theme.palette.get(Slot::Text);
+    let ink: Color = body.ink(theme.palette.get(Slot::Text));
     let top = |row: usize| start.y + row as f32 * line - scroll.y;
     let rule: f32 = theme.sizes.border + theme.sizes.bar;
     let band = |row: usize| {
@@ -366,7 +366,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, field: &Field) {
         }
     };
 
-    super::frame(painter, &theme, rect, body.m_fill, body.m_border);
+    super::body(painter, &theme, rect, &body);
 
     // text at rest stops at the padding
     let clip: Rect = if focused || spec.multiline() {
@@ -416,8 +416,10 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, field: &Field) {
     let metrics: BoxMetrics = painter.metrics(rect, theme.rounding.widget, theme.sizes.border);
     let inner: Rect = metrics.inner();
     let rule: f32 = (inner.w - metrics.innerRadius() * 2.0).max(0.0) * lit;
-    let foot: f32 = inner.bottom() - theme.sizes.bar;
-    painter.stroke(Rect::new(inner.center().x - rule * 0.5, foot, rule, theme.sizes.bar), accent);
+    let line: f32 = skin.field.rule.unwrap_or(theme.sizes.bar);
+    if line > 0.0 {
+        painter.stroke(Rect::new(inner.center().x - rule * 0.5, inner.bottom() - line, rule, line), accent);
+    }
 
     drop(fonts);
 
@@ -435,6 +437,7 @@ mod tests {
         let (rect, bar): (Rect, f32) = (Rect::new(0.0, 10.0, 80.0, 26.0), 2.0);
         let (top, tall): (f32, f32) = clearBand(rect, 3.0, bar + 2.0);
         assert!(top + tall < rect.bottom() - bar - 1.0);
+
         assert_eq!(top - rect.y, rect.bottom() - top - tall);
     }
 

@@ -41,6 +41,118 @@ pub enum ThumbShape {
     #[default]
     Round,
     Square,
+    // fill runs to value with no thumb
+    None,
+}
+
+// where a slider shows its value
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ValuePlace {
+    #[default]
+    Beside,
+    // centred on end of fill
+    End,
+}
+
+// where the label of a control row goes
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LabelPlace {
+    #[default]
+    Beside,
+    Above,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ListMark {
+    #[default]
+    Letter,
+    Triangle,
+}
+
+// how the menu rail shows its open tab
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RailMark {
+    #[default]
+    Bar,
+    // rail opens so tab joins page
+    Join,
+}
+
+// label of a rail tab with an icon
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RailLabel {
+    #[default]
+    Beside,
+    // shown as tip
+    Hidden,
+}
+
+// how a list shows its chosen rows
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Chosen {
+    // wash with an accent bar or tick box
+    #[default]
+    Bar,
+    // bold accent text
+    Ink,
+}
+
+// where the title of a box goes
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TitlePlace {
+    // header row over content
+    #[default]
+    Above,
+    // on top border line
+    Border,
+    // bar across box top
+    Bar,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Corners {
+    #[default]
+    All,
+    Top,
+}
+
+// dark edge behind text
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Relief {
+    #[default]
+    None,
+    // one line down and right
+    Shadow,
+    // one line to every side
+    Outline,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Columns {
+    #[default]
+    Ragged,
+    // last block of a column reaches view foot
+    Filled,
+}
+
+impl Relief {
+    pub(crate) fn offsets(self) -> &'static [[f32; 2]] {
+        match self {
+            Self::None => &[],
+            Self::Shadow => &[[1.0, 1.0]],
+            Self::Outline => &[[1.0, 0.0], [-1.0, 0.0], [0.0, 1.0], [0.0, -1.0]],
+        }
+    }
 }
 
 impl TabMark {
