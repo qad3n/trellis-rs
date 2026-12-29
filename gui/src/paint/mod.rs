@@ -37,6 +37,8 @@ const LAYERS: [Layer; 6] =
 
 // furthest an arc chord strays from the true curve in device pixels, the imgui default
 const ARC_ERROR: f32 = 0.3;
+// furthest a widget paints past its rect
+const GLOW_REACH: f32 = 32.0;
 // arrow barb lean in radians
 const BARB: f32 = 0.5;
 
@@ -172,6 +174,12 @@ impl Painter {
 
     // the current clip in window logical units
     pub fn clip(&self) -> Option<Rect> { self.m_clips[self.layer() as usize].last().copied() }
+
+    // rect in clip or close enough for its glow to show
+    pub(crate) fn near(&self, rect: Rect) -> bool {
+        let absolute: Rect = rect.translated(self.origin());
+        self.clip().is_none_or(|clip| clip.inset(-GLOW_REACH).intersects(&absolute))
+    }
 
     pub fn pushClip(&mut self, rect: Rect) {
         let absolute: Rect = rect.translated(self.origin());

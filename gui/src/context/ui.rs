@@ -464,7 +464,9 @@ impl<'f> Ui<'f> {
 
         self.m_cut = None;
 
-        widgets::paint(self, &item);
+        if self.m_gui.m_painter.near(item.m_state.m_rect) {
+            widgets::paint(self, &item);
+        }
 
         self.m_gui.m_painter.setAlpha(previous);
 
