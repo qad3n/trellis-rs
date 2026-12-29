@@ -56,26 +56,42 @@ impl Layout {
 
 // the line, the next start, ended by a break
 fn cut(text: &str, start: usize, width: f32, measure: &mut impl FnMut(Range<usize>) -> f32) -> (Line, usize, bool) {
-    let mut space: Option<usize> = None;
-    for (offset, character) in text[start..].char_indices() {
-        let index: usize = start + offset;
-        let next: usize = index + character.len_utf8();
-        if character == '\n' {
-            return (Line { m_start: start, m_end: index }, next, true);
-        }
-
-        if character == ' ' {
-            space = Some(next);
+    let broken: Option<usize> = text[start..].find('\n').map(|offset| start + offset);
+    let end: usize = broken.unwrap_or(text.len());
+    let mut from: usize = start;
+    for word in text[start..end].split_inclusive(' ') {
+        let next: usize = from + word.len();
+        let bare: usize = from + word.trim_end_matches(' ').len();
+        if bare == from || measure(start..bare) <= width {
+            from = next;
             continue;
         }
 
-        let fits: bool = index == start || measure(start..next) <= width;
-        if !fits {
-            let end: usize = space.unwrap_or(index);
-            return (Line { m_start: start, m_end: end }, end, false);
+        // first word of line break inside
+        let stop: usize = if from > start {
+            from
+        } else {
+            inside(text, start..bare, width, measure)
+        };
+        if stop < bare {
+            return (Line { m_start: start, m_end: stop }, stop, false);
         }
+        from = next;
     }
-    (Line { m_start: start, m_end: text.len() }, text.len(), false)
+    (Line { m_start: start, m_end: end }, broken.map_or(end, |at| at + 1), broken.is_some())
+}
+
+// end of the characters of one word that fit, one at least
+fn inside(text: &str, word: Range<usize>, width: f32, measure: &mut impl FnMut(Range<usize>) -> f32) -> usize {
+    let mut ends = text[word.clone()].char_indices().map(|(offset, letter)| word.start + offset + letter.len_utf8());
+    let mut end: usize = ends.next().unwrap_or(word.end);
+    for next in ends {
+        if measure(word.start..next) > width {
+            break;
+        }
+        end = next;
+    }
+    end
 }
 
 #[cfg(test)]
@@ -113,5 +129,68 @@ mod tests {
         assert_eq!(layout.reach(text, 0), 0..7);
         assert_eq!(layout.reach(text, 9), 8..13);
         assert_eq!(layout.row(8), 1);
+    }
+
+    // breaks as measuring every prefix does
+    fn slow(text: &str, columns: usize) -> Vec<Range<usize>> {
+        let mut lines: Vec<Range<usize>> = Vec::new();
+        let (mut start, mut space): (usize, Option<usize>) = (0, None);
+        let mut index: usize = 0;
+        while index < text.len() {
+            let letter: char = text[index..].chars().next().expect("index sits on a character");
+            let next: usize = index + letter.len_utf8();
+            if letter == '\n' {
+                lines.push(start..index);
+
+                (start, space, index) = (next, None, next);
+                continue;
+            }
+
+            if letter == ' ' {
+                space = Some(next);
+            } else if index != start && text[start..next].chars().count() > columns {
+                let end: usize = space.unwrap_or(index);
+                lines.push(start..end);
+
+                (start, space, index) = (end, None, end);
+                continue;
+            }
+            index = next;
+        }
+        if start < text.len() || text.is_empty() || text.ends_with('\n') {
+            lines.push(start..text.len());
+        }
+        lines
+    }
+
+    #[test]
+    fn wordsBreakWhereEveryPrefixWould() {
+        let texts: [&str; 8] = [
+            "one two  three   four",
+            "  leading spaces stay",
+            "extraordinarily long words split",
+            "a\nb\n\nc ",
+            "",
+            "h\u{e9}llo w\u{f6}rld \u{e9}\u{e9}\u{e9}\u{e9}\u{e9}\u{e9}\u{e9}",
+            "ends with a break\n",
+            "     ",
+        ];
+        for text in texts {
+            for columns in 0..24 {
+                let ranges: Vec<Range<usize>> = layout(text, columns).ranges().collect();
+                assert_eq!(ranges, slow(text, columns), "{text:?} at {columns}");
+            }
+        }
+    }
+
+    #[test]
+    fn aLongLineIsMeasuredOncePerWord() {
+        let text: String = "word ".repeat(200);
+        let mut calls: usize = 0;
+        Layout::new(&text, f32::INFINITY, |_| {
+            calls += 1;
+            0.0
+        });
+        assert_eq!(calls, 200);
     }
 }
