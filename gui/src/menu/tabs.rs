@@ -187,6 +187,7 @@ impl Menu {
     fn header(&mut self, ui: &mut Ui<'_>, tab: &MenuTab<'_>, index: usize, grid: Rect) {
         let skin: Style = ui.theme().style;
         let count: usize = tab.m_subs.len();
+        let grid: Rect = Rect::new(grid.x, grid.y, grid.w - skin.menu.reserve.unwrap_or(0.0), grid.h);
         let width: f32 = (grid.w - skin.subs.gap * (count as f32 - 1.0)) / count as f32;
         let cell =
             |place: usize| Rect::new(grid.x + (width + skin.subs.gap) * place as f32, grid.y, width, skin.subs.height);
