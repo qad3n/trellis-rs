@@ -1,7 +1,7 @@
 use crate::batch::TextureId;
 use crate::canvas::PixelCanvas;
 use crate::error::RenderError;
-use crate::gpu::Gpu;
+use crate::textures::Textures;
 
 // the smallest box around every change since the last upload kept as left top right bottom
 #[derive(Clone, Copy, Debug, Default)]
@@ -39,8 +39,8 @@ pub struct LiveTexture {
 }
 
 impl LiveTexture {
-    pub fn new<T: AsMut<Gpu>>(gpu: &mut T, canvas: PixelCanvas) -> Self {
-        let texture: TextureId = gpu.as_mut().createTexture(&canvas);
+    pub fn new<T: Textures + ?Sized>(gpu: &mut T, canvas: PixelCanvas) -> Self {
+        let texture: TextureId = gpu.create(&canvas);
         Self { m_texture: texture, m_canvas: canvas, m_dirty: DirtyArea::default() }
     }
 
@@ -74,12 +74,12 @@ impl LiveTexture {
         Ok(())
     }
 
-    pub fn flush<T: AsMut<Gpu>>(&mut self, gpu: &mut T) -> Result<(), RenderError> {
+    pub fn flush<T: Textures + ?Sized>(&mut self, gpu: &mut T) -> Result<(), RenderError> {
         let Some(area) = self.m_dirty.take() else {
             return Ok(());
         };
 
-        gpu.as_mut().updateRegion(self.m_texture, &self.m_canvas, area)
+        gpu.patch(self.m_texture, &self.m_canvas, area)
     }
 }
 

@@ -1,8 +1,8 @@
 use crate::batch::{Sprite, TextureId};
 use crate::canvas::PixelCanvas;
 use crate::error::RenderError;
-use crate::gpu::Gpu;
 use crate::live::DirtyArea;
+use crate::textures::Textures;
 use trellis_core::math::Rect;
 use trellis_core::{FxHashMap, Vec2};
 
@@ -109,12 +109,12 @@ impl AtlasBuilder {
     pub fn finish(self) -> PixelCanvas { self.m_image }
 
     // a shelf filled while the game runs sends only what was packed since the last flush
-    pub fn flush<T: AsMut<Gpu>>(&mut self, gpu: &mut T) -> Result<(), RenderError> {
+    pub fn flush<T: Textures + ?Sized>(&mut self, gpu: &mut T) -> Result<(), RenderError> {
         let Some(area) = self.m_dirty.take() else {
             return Ok(());
         };
 
-        gpu.as_mut().updateRegion(self.m_texture, &self.m_image, area)
+        gpu.patch(self.m_texture, &self.m_image, area)
     }
 
     fn place(&mut self, canvas: &PixelCanvas, hash: u64) -> Result<(u32, u32), RenderError> {

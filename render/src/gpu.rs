@@ -4,6 +4,7 @@ use crate::error::RenderError;
 use crate::renderer::SurfaceSettings;
 use crate::shape::ShapeVertex;
 use crate::surface::Surface;
+use crate::textures::Textures;
 use trellis_core::Vec2;
 use trellis_core::math::Rect;
 
@@ -342,8 +343,20 @@ impl Gpu {
     }
 }
 
-impl AsMut<Gpu> for Gpu {
-    fn as_mut(&mut self) -> &mut Gpu { self }
+impl Textures for Gpu {
+    fn white(&self) -> Sprite { self.whiteSprite() }
+
+    fn create(&mut self, canvas: &PixelCanvas) -> TextureId { self.createTexture(canvas) }
+
+    fn free(&mut self, id: TextureId) { self.freeTexture(id); }
+
+    fn replace(&mut self, id: TextureId, canvas: &PixelCanvas) -> Result<(), RenderError> {
+        self.updateTexture(id, canvas)
+    }
+
+    fn patch(&mut self, id: TextureId, canvas: &PixelCanvas, area: [u32; 4]) -> Result<(), RenderError> {
+        self.updateRegion(id, canvas, area)
+    }
 }
 
 fn newInstance() -> wgpu::Instance {

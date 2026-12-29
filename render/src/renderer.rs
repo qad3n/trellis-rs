@@ -4,6 +4,7 @@ use crate::error::RenderError;
 use crate::gpu::Gpu;
 use crate::post::PostPass;
 use crate::surface::Surface;
+use crate::textures::Textures;
 use trellis_core::math::Color;
 
 #[derive(Clone, Copy, Debug)]
@@ -70,6 +71,18 @@ impl Renderer {
     }
 }
 
-impl AsMut<Gpu> for Renderer {
-    fn as_mut(&mut self) -> &mut Gpu { &mut self.m_gpu }
+impl Textures for Renderer {
+    fn white(&self) -> Sprite { self.m_gpu.white() }
+
+    fn create(&mut self, canvas: &PixelCanvas) -> TextureId { self.m_gpu.create(canvas) }
+
+    fn free(&mut self, id: TextureId) { self.m_gpu.free(id); }
+
+    fn replace(&mut self, id: TextureId, canvas: &PixelCanvas) -> Result<(), RenderError> {
+        self.m_gpu.replace(id, canvas)
+    }
+
+    fn patch(&mut self, id: TextureId, canvas: &PixelCanvas, area: [u32; 4]) -> Result<(), RenderError> {
+        self.m_gpu.patch(id, canvas, area)
+    }
 }

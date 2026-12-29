@@ -135,6 +135,7 @@ impl DrawList {
 
     pub(crate) fn commands(&self) -> &[DrawCommand] { &self.m_commands }
 
+    #[cfg(feature = "gpu")]
     pub(crate) fn splitCommands(&self) -> (&[DrawCommand], &[DrawCommand]) {
         self.m_commands.split_at(self.m_overlayStart.unwrap_or(self.m_commands.len()))
     }
@@ -403,6 +404,7 @@ mod tests {
         assert_eq!(found, vec![Rect::new(2.0, 0.0, 1.0, 1.0)]);
     }
 
+    #[cfg(feature = "gpu")]
     #[test]
     fn overlayStartsANewCommand() {
         let mut list: DrawList = DrawList::new(solid());

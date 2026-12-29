@@ -3,8 +3,8 @@ use crate::batch::{DrawList, Sprite, TextureId};
 use crate::canvas::PixelCanvas;
 use crate::error::RenderError;
 use crate::fallback::{self, Drawn};
-use crate::gpu::Gpu;
 use crate::live::DirtyArea;
+use crate::textures::Textures;
 use trellis_core::math::{Color, Rect};
 use trellis_core::{FxHashMap, Vec2};
 
@@ -49,11 +49,11 @@ pub struct Font {
 }
 
 impl Font {
-    pub fn load<T: AsMut<Gpu>>(bytes: &[u8], gpu: &mut T) -> Result<Self, RenderError> {
+    pub fn load<T: Textures + ?Sized>(bytes: &[u8], gpu: &mut T) -> Result<Self, RenderError> {
         let font: fontdue::Font = fontdue::Font::from_bytes(bytes, fontdue::FontSettings::default())
             .map_err(|error| RenderError::Font(error.to_string()))?;
         let canvas: PixelCanvas = PixelCanvas::new(GLYPH_ATLAS_SIZE, GLYPH_ATLAS_SIZE);
-        let texture: TextureId = gpu.as_mut().createTexture(&canvas);
+        let texture: TextureId = gpu.create(&canvas);
         Ok(Self {
             m_font: font,
             m_texture: texture,
@@ -333,11 +333,11 @@ impl Font {
         height
     }
 
-    pub fn flush<T: AsMut<Gpu>>(&mut self, gpu: &mut T) -> Result<(), RenderError> {
+    pub fn flush<T: Textures + ?Sized>(&mut self, gpu: &mut T) -> Result<(), RenderError> {
         let Some(area) = self.m_dirty.take() else {
             return Ok(());
         };
 
-        gpu.as_mut().updateRegion(self.m_texture, &self.m_canvas, area)
+        gpu.patch(self.m_texture, &self.m_canvas, area)
     }
 }
