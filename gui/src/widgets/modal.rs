@@ -179,7 +179,7 @@ impl<'f> Ui<'f> {
     pub(super) fn answers(&mut self, texts: &[&str]) -> [Rect; 2] {
         let skin: Style = self.theme().style;
         let pad: f32 = self.theme().spacing.sm;
-        let widest: f32 = texts.iter().map(|text| self.measure(TextStyle::Body, text).x).fold(0.0, f32::max);
+        let widest: f32 = texts.iter().map(|text| self.measure(TextStyle::Strong, text).x).fold(0.0, f32::max);
         let width: f32 = (widest + pad * 2.0).max(skin.modal.button_width);
         let count: f32 = texts.len() as f32;
         let whole: f32 = width * count + skin.modal.button_gap * (count - 1.0);
