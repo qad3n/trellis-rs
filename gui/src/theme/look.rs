@@ -58,6 +58,11 @@ impl Look {
         within("look.block_opacity", self.block_opacity, 0.55, 1.0)
     }
 
+    // false while every knob that changes a colour rests
+    pub(super) fn recolors(&self) -> bool {
+        self.surface_tint > 0.0 || self.surface_contrast != 1.0 || self.brightness != 1.0 || self.text_brightness != 1.0
+    }
+
     // an accent alpha scaled by the intensity
     pub fn accentAlpha(&self, alpha: f32) -> f32 { (alpha * self.accent_intensity).clamp(0.0, 1.0) }
 

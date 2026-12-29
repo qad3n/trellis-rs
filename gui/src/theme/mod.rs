@@ -1,6 +1,7 @@
 use crate::error::GuiError;
 pub use chrome::{Chrome, Control, Paint};
 pub use controls::{Coat, Controls, Skin};
+pub use dress::Dress;
 pub use few::Few;
 pub use look::Look;
 pub use motion::{Dwell, Load, Solver, Tokens};
@@ -16,6 +17,7 @@ pub(crate) use tint::stepped;
 
 mod chrome;
 mod controls;
+mod dress;
 mod few;
 mod look;
 mod motion;

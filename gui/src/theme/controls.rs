@@ -64,6 +64,10 @@ pub struct Controls {
     m_skins: [Skin; CONTROLS.len()],
 }
 
+impl Control {
+    pub(super) fn all() -> impl Iterator<Item = Self> { CONTROLS.iter().map(|row| row.m_control) }
+}
+
 impl Controls {
     pub fn get(&self, control: Control) -> &Skin { &self.m_skins[control as usize] }
 

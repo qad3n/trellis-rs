@@ -226,6 +226,27 @@ impl Palette {
         self.derive();
     }
 
+    // the look over colours a style set itself
+    pub(super) fn relight(&mut self, look: &Look) {
+        let accent: Color = self.get(Slot::Accent);
+        for slot in Slot::all().filter(|slot| self.m_explicit[*slot as usize]) {
+            let (own, window): (Color, Color) = (self.get(slot), self.get(Slot::Window));
+            let color: Color = match SLOTS[slot as usize].m_source {
+                Source::Base(_) => look.surface(own, accent),
+                Source::Surface(_) => look.contrasted(look.surface(own, accent), window),
+                Source::Edge(_, beside) => {
+                    look.edge(look.contrasted(look.surface(own, accent), window), self.get(beside))
+                }
+
+                Source::Text(_) => look.text(own, accent),
+                _ => own,
+            };
+            self.m_colors[slot as usize] = color.withAlpha(own.m_a);
+        }
+
+        self.retune(look);
+    }
+
     // the accent comes first since tints and mixes read it
     fn derive(&mut self) {
         self.resolve(Slot::Accent);
