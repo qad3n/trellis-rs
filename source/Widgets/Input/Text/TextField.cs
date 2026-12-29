@@ -20,7 +20,7 @@ namespace Trellis
 
 		private static class ApplyField
 		{
-			internal const float kWidth = 60f;
+			internal const float kWidth = 72f;
 			internal const float kRollWidth = 44f;
 			internal const float kGap = 4f;
 			internal const float kNoRoll = 0f;
@@ -52,6 +52,7 @@ namespace Trellis
 				MenuHost.hoverTooltip(RectMath.create(offsetX, offsetY + y, w, MenuHost.kFieldH), tooltip);
 
 			Widgets.beginDisabled(disabled);
+
 			UiText.fittedLabel(RectMath.create(offsetX, offsetY + y, MenuHost.kLabelW, MenuHost.kFieldH), UiText.bold(label), Widgets.labelStyle(rowHovered), TextAnchor.MiddleLeft);
 
 			string result = Widgets.fixedField(RectMath.create(offsetX + MenuHost.kLabelW, offsetY + y, w - MenuHost.kLabelW, MenuHost.kFieldH), value ?? string.Empty, Theme.textField, controlName);
@@ -59,6 +60,7 @@ namespace Trellis
 			Widgets.endDisabled();
 
 			y += MenuHost.kFieldH + Widgets.kFieldGap;
+
 			Widgets.endRow(ref y, ref row);
 			return result;
 		}
@@ -84,6 +86,7 @@ namespace Trellis
 			string result = Widgets.fixedArea(RectMath.create(offsetX + MenuHost.kLabelW, offsetY + y, w - MenuHost.kLabelW, Widgets.kAreaH), value ?? string.Empty, Theme.textArea, controlName);
 
 			y += Widgets.kAreaH + Widgets.kFieldGap;
+
 			Widgets.endRow(ref y, ref row);
 			return result;
 		}
@@ -100,13 +103,14 @@ namespace Trellis
 
 			const float kRevealGap = 4f;
 
-			const float kRevealWidth = 46f;
+			const float kRevealWidth = 60f;
 
 			float fieldW = w - MenuHost.kLabelW - kRevealWidth - kRevealGap;
 
 			bool rowHovered = Widgets.rowHovered(offsetX, offsetY + y, w, disabled);
 
 			Widgets.beginDisabled(disabled);
+
 			UiText.fittedLabel(RectMath.create(offsetX, offsetY + y, MenuHost.kLabelW, MenuHost.kFieldH), UiText.bold(label), Widgets.labelStyle(rowHovered), TextAnchor.MiddleLeft);
 
 			Rect fieldRect = RectMath.create(offsetX + MenuHost.kLabelW, offsetY + y, fieldW, MenuHost.kFieldH);
@@ -121,6 +125,7 @@ namespace Trellis
 				reveal = !reveal;
 
 			y += MenuHost.kFieldH + Widgets.kFieldGap;
+
 			Widgets.endRow(ref y, ref row);
 			return result;
 		}
@@ -222,6 +227,7 @@ namespace Trellis
 			applied = Widgets.scaledButton(RectMath.create(applyX, offsetY + y, ApplyField.kWidth, MenuHost.kFieldH), action, Theme.button, MenuHost.scrollMouse);
 
 			y += MenuHost.kFieldH + Widgets.kFieldGap;
+
 			Widgets.endRow(ref y, ref row);
 			return result;
 		}
