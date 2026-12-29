@@ -12,9 +12,15 @@ use trellis_core::math::Rect;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Side {
     Below,
+    // right edges in line
+    BelowEnd,
     Right,
     // a panel past a gap that only fades in
     Beside,
+}
+
+impl Side {
+    fn under(self) -> bool { matches!(self, Side::Below | Side::BelowEnd) }
 }
 
 // open flag, last size and open submenu of one popup kept by id
@@ -50,6 +56,7 @@ pub(crate) fn place(anchor: Rect, size: Vec2, screen: Rect, side: Side, skin: &S
     let (x, y): (f32, f32) = match side {
         // a popup with no room below moves up over its anchor
         Side::Below => (anchor.x, anchor.bottom() + skin.popup.gap),
+        Side::BelowEnd => (anchor.right() - size.x, anchor.bottom() + skin.popup.gap),
 
         Side::Right | Side::Beside => {
             let gap: f32 = if side == Side::Beside {
@@ -72,7 +79,7 @@ pub(crate) fn place(anchor: Rect, size: Vec2, screen: Rect, side: Side, skin: &S
 // the height a popup may take, one taller than the screen stays below its anchor where most of the screen is
 fn room(anchor: Rect, height: f32, screen: Rect, side: Side, skin: &Style) -> f32 {
     let below: f32 = screen.bottom() - anchor.bottom() - skin.popup.gap;
-    if side == Side::Below && height > screen.h && below > screen.h * 0.5 {
+    if side.under() && height > screen.h && below > screen.h * 0.5 {
         return below;
     }
     screen.h
@@ -123,7 +130,7 @@ pub(crate) fn show<'f>(
     ui.m_popups.m_stack.push(id);
 
     // one step deeper than its owner so a popup inside a modal still blocks the modal below it
-    let up: bool = side == Side::Below && rect.y < anchor.bottom();
+    let up: bool = side.under() && rect.y < anchor.bottom();
     let from: Option<bool> = (side != Side::Beside).then_some(up);
     let content: Vec2 = ui.layer(layer, |ui| {
         let depth: u32 = ui.m_gui.m_painter.depth() + 1;
@@ -217,6 +224,9 @@ mod tests {
         let size: Vec2 = Vec2::new(20.0, 20.0);
         assert_eq!(place(anchor, size, SCREEN, Side::Below, &Style::default()).pos(), Vec2::new(10.0, 17.0));
         assert_eq!(place(anchor, size, SCREEN, Side::Right, &Style::default()).pos(), Vec2::new(20.0, 10.0));
+
+        let last: Rect = Rect::new(35.0, 10.0, 10.0, 5.0);
+        assert_eq!(place(last, size, SCREEN, Side::BelowEnd, &Style::default()).pos(), Vec2::new(25.0, 17.0));
 
         let low: Rect = Rect::new(10.0, 40.0, 10.0, 5.0);
         assert_eq!(place(low, size, SCREEN, Side::Below, &Style::default()).y, 30.0);

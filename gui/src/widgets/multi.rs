@@ -115,7 +115,8 @@ impl<'f> Ui<'f> {
         let rect: Rect = self.placeFit(options);
         let mut state: ItemState = self.opener(id, rect);
         let column: f32 = names.iter().map(|name| self.measure(skin.multi.noted, name).x).fold(0.0, f32::max);
-        popup::show(self, id, rect, Side::Below, rect.w, |ui| {
+        let side: Side = self.nearSide(rect);
+        popup::show(self, id, rect, side, rect.w, |ui| {
             for (index, (option, at)) in options.iter().zip(states.iter_mut()).enumerate() {
                 let row: ItemState =
                     ui.entryRow(index, option, skin.multi.pad, skin.multi.state + column + skin.multi.pad, 0.0);
@@ -165,7 +166,8 @@ impl<'f> Ui<'f> {
         keepOne(chosen, choices.m_pinned);
 
         let mut state: ItemState = self.opener(id, rect);
-        popup::show(self, id, rect, Side::Below, rect.w, |ui| {
+        let side: Side = self.nearSide(rect);
+        popup::show(self, id, rect, side, rect.w, |ui| {
             for (index, option) in choices.m_options.iter().enumerate().take(chosen.len()) {
                 let hint: Hint<'_> = choices.hint(index);
                 let column: f32 = ui.measure(skin.multi.noted, hint.m_note).x;
@@ -198,6 +200,16 @@ impl<'f> Ui<'f> {
         let look: Look =
             Look::Dropdown { text: summary(count, choices.m_options.len()), open: popup::opened(self, id) };
         (state, look)
+    }
+
+    // the side a list wider than its button lines up with
+    fn nearSide(&mut self, rect: Rect) -> Side {
+        let room: Rect = self.region().m_rect;
+        if rect.x - room.x > room.right() - rect.right() {
+            Side::BelowEnd
+        } else {
+            Side::Below
+        }
     }
 
     // a button that opens and shuts the popup kept under its id
