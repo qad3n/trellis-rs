@@ -423,7 +423,7 @@ namespace Trellis
 			return FastMath.pow(channel, Srgb.kHdrGamma);
 		}
 
-		private static float contrast(Color a, Color b)
+		internal static float contrast(Color a, Color b)
 		{
 			float lumaA = ColorMath.relativeLuminance(a);
 

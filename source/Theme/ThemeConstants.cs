@@ -18,12 +18,10 @@
 			internal const float kCaptureAlpha = 0.16f;
 			internal const float kConflictAlpha = 0.22f;
 			internal const float kHoverLift = 0.3f;
-			internal const float kChipShade = 0.62f;
 			internal const float kChipBorder = 0.55f;
 			internal const float kAccentLine = 2f;
 			internal const float kStatusStripe = 3f;
 			internal const float kShadowLine = 1f;
-			internal const float kShadowShade = 0.7f;
 		}
 
 		internal static class CaptureTint

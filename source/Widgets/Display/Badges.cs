@@ -76,7 +76,7 @@ namespace Trellis
 			Rect box = RectMath.create(drawX, y, width, Badges.kHeight);
 			Badges.drawChip(box, color);
 
-			Gui.label(box, text, Theme.badgeLabel);
+			Gui.label(box, text, Theme.badgeStyle(color));
 			return rightAligned ? drawX - Badges.kGap : drawX + width + Badges.kGap;
 		}
 
@@ -127,7 +127,7 @@ namespace Trellis
 			UiAt.popupTitle(headerRect, pad, badgesLeft, title, titleStyle);
 		}
 
-		internal static void drawChip(Rect rect, Color color) => Theme.drawBox(rect, ColorMath.shade(color, ThemeConstants.Chrome.kChipShade), ColorMath.rgba(0f, 0f, 0f, ThemeConstants.Chrome.kChipBorder), Theme.controlR, Theme.borderWidth);
+		internal static void drawChip(Rect rect, Color color) => Theme.drawBox(rect, Theme.chipFill(color), ColorMath.rgba(0f, 0f, 0f, ThemeConstants.Chrome.kChipBorder), Theme.controlR, Theme.borderWidth);
 
 		private static bool known(int badge) => badge >= 0 && badge < Badges.m_rows.Length;
 		private static BadgeRow row(int badge) => Badges.known(badge) ? Badges.m_rows[badge] : default;
