@@ -23,7 +23,7 @@ pub(crate) struct Segments {
 }
 
 impl Segments {
-    // each part's rect in the widget, parts keep their share of the measured width when the widget narrows
+    // each part's rect in the widget, a wide one shares its room evenly while a narrow one keeps measured shares
     fn parts(&self, rect: Rect, skin: &Style) -> Vec<Rect> {
         if self.m_stacked {
             let count: f32 = self.m_widths.len() as f32;
@@ -34,16 +34,16 @@ impl Segments {
 
         let total: f32 = self.m_widths.iter().sum();
         let gaps: f32 = skin.segments.gap * self.m_widths.len().saturating_sub(1) as f32;
-        let scale: f32 = if total > 0.0 {
-            (rect.w - gaps).max(0.0) / total
-        } else {
-            0.0
-        };
+        let room: f32 = (rect.w - gaps).max(0.0);
+        let even: f32 = room / self.m_widths.len().max(1) as f32;
+        let roomy: bool = room > total && self.m_widths.iter().all(|width| *width <= even);
+        let scale: f32 = if total > 0.0 { room / total } else { 0.0 };
         let mut left: f32 = rect.x;
         self.m_widths
             .iter()
             .map(|width| {
-                let part: Rect = Rect::new(left, rect.y, width * scale, rect.h);
+                let wide: f32 = if roomy { even } else { width * scale };
+                let part: Rect = Rect::new(left, rect.y, wide, rect.h);
                 left += part.w + skin.segments.gap;
                 part
             })
@@ -215,10 +215,20 @@ mod tests {
         assert_eq!(ordered(7, 5, false), (5, 5));
     }
 
+    fn pair() -> Segments {
+        Segments { m_options: Vec::new(), m_widths: vec![10.0, 30.0], m_chosen: 0, m_over: None, m_stacked: false }
+    }
+
+    #[test]
+    fn partsShareAWideRowEvenly() {
+        let gap: f32 = Style::default().segments.gap;
+        let parts: Vec<Rect> = pair().parts(Rect::new(0.0, 0.0, 80.0 + gap, 8.0), &Style::default());
+        assert_eq!(parts.iter().map(|part| part.w).collect::<Vec<f32>>(), [40.0, 40.0]);
+    }
+
     #[test]
     fn partsShareANarrowedWidth() {
-        let segments: Segments =
-            Segments { m_options: Vec::new(), m_widths: vec![10.0, 30.0], m_chosen: 0, m_over: None, m_stacked: false };
+        let segments: Segments = pair();
         let parts: Vec<Rect> = segments.parts(Rect::new(0.0, 0.0, 20.0, 8.0), &Style::default());
         assert_eq!(parts[1], Rect::new(14.0, 0.0, 6.0, 8.0));
         assert_eq!(segments.at(Rect::new(0.0, 0.0, 20.0, 8.0), Vec2::new(15.0, 1.0), &Style::default()), Some(1));
