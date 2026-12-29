@@ -2,6 +2,7 @@ use crate::atlas::ShelfPacker;
 use crate::batch::{DrawList, Sprite, TextureId};
 use crate::canvas::PixelCanvas;
 use crate::error::RenderError;
+use crate::fallback::{self, Drawn};
 use crate::gpu::Gpu;
 use trellis_core::math::{Color, Rect};
 use trellis_core::{FxHashMap, Vec2};
@@ -81,16 +82,32 @@ impl Font {
             return *glyph;
         }
 
-        let (metrics, coverage): (fontdue::Metrics, Vec<u8>) = self.m_font.rasterize(character, size as f32);
-        let offset: Vec2 = Vec2::new(metrics.xmin as f32, -(metrics.height as i32 + metrics.ymin) as f32);
-        let sprite: Option<Sprite> = if metrics.width == 0 || metrics.height == 0 {
+        let known: bool = character.is_control() || self.m_font.lookup_glyph_index(character) != 0;
+        let borrowed: Option<Drawn> = if known {
             None
         } else {
-            self.packGlyph(metrics.width as u32, metrics.height as u32, &coverage)
+            fallback::draw(character, size as f32)
         };
-        let glyph: Glyph = Glyph { m_sprite: sprite, m_offset: offset, m_advance: metrics.advance_width };
+        let drawn: Drawn = borrowed.unwrap_or_else(|| self.rasterize(character, size));
+        let sprite: Option<Sprite> = if drawn.m_width == 0 || drawn.m_height == 0 {
+            None
+        } else {
+            self.packGlyph(drawn.m_width, drawn.m_height, &drawn.m_coverage)
+        };
+        let glyph: Glyph = Glyph { m_sprite: sprite, m_offset: drawn.m_offset, m_advance: drawn.m_advance };
         self.m_glyphs.insert(key, glyph);
         glyph
+    }
+
+    fn rasterize(&self, character: char, size: u32) -> Drawn {
+        let (metrics, coverage): (fontdue::Metrics, Vec<u8>) = self.m_font.rasterize(character, size as f32);
+        Drawn {
+            m_width: metrics.width as u32,
+            m_height: metrics.height as u32,
+            m_offset: Vec2::new(metrics.xmin as f32, -(metrics.height as i32 + metrics.ymin) as f32),
+            m_advance: metrics.advance_width,
+            m_coverage: coverage,
+        }
     }
 
     fn packGlyph(&mut self, width: u32, height: u32, coverage: &[u8]) -> Option<Sprite> {

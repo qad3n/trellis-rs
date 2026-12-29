@@ -2,6 +2,7 @@ mod atlas;
 mod batch;
 mod canvas;
 mod error;
+mod fallback;
 mod gpu;
 mod live;
 mod post;

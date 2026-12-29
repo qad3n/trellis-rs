@@ -107,7 +107,7 @@ mark = "over"
 | `motion` | Animation profile and length |
 | `style.<widget>` | Measurements and shapes of one widget |
 
-Styles that ship: `trellis` (default, same as C#), `site` and `paper` (light, rounded). Unknown keys and values out of range are errors. The Theme page of the gallery lists and saves every value.
+Styles that ship: `trellis` (default, same as C#), `site` and `paper` (light, rounded). Unknown keys and values out of range are errors. The Theme page of the gallery edits colours, text sizes and rounding and saves the whole theme.
 
 For a project with its own brand, keep one theme file in the project and pass it to `Gui::new`. Nothing about a brand belongs in this repository.
 
@@ -123,7 +123,7 @@ For a project with its own brand, keep one theme file in the project and pass it
 
 ## Differences from C#
 
-- Widgets act when the mouse is released, C# acts when it is pressed. `Menu` controls act on press as in C#.
+- Widgets act when the mouse is released, C# acts when it is pressed. Tabs and dialog buttons of `Menu` act on press as in C#.
 - Text fields have no length limit unless one is set.
 - Dropdowns gain a search box on long lists, arrow keys and a maximum height.
 - Text fields gain undo, shift click, double click and input methods, and Tab reaches every widget.
@@ -131,6 +131,7 @@ For a project with its own brand, keep one theme file in the project and pass it
 - Toasts have a fixed scale, reading time and count, and do not colour `[id]` text.
 - Dialog width comes from the theme, C# picks one of two widths.
 - Markup works in `ui.rich` only and has no italics, gradients or links.
+- Characters missing from the theme's fonts come from the fonts installed on the machine.
 - Rows animate in and out through `ui.present`.
 - Unity hooks such as cursor locking and game input blocking are left out.
 
