@@ -52,6 +52,8 @@ pub struct Ui<'f> {
     pub(crate) m_muted: u32,
     // height content still has to grow
     pub(crate) m_unsettled: f32,
+    // box whose content just began
+    pub(crate) m_frame: Option<Rect>,
     pub(crate) m_popups: Popups,
     m_item: Option<Item>,
     // flows whose rows are running, innermost last
@@ -98,6 +100,7 @@ impl<'f> Ui<'f> {
             m_nextDisabled: false,
             m_muted: 0,
             m_unsettled: 0.0,
+            m_frame: None,
             m_popups: Popups::default(),
             m_item: None,
             m_flows: Vec::new(),
@@ -439,6 +442,8 @@ impl<'f> Ui<'f> {
     pub(crate) fn item(&mut self) -> Option<&mut Item> { self.m_item.as_mut() }
 
     pub(crate) fn flushItem(&mut self) {
+        self.m_frame = None;
+
         let Some(item) = self.m_item.take() else {
             return;
         };

@@ -238,6 +238,7 @@ impl Menu {
                 m_tab: scene.m_tab,
                 m_sub: sub,
                 m_rect: view,
+                m_foot: region.y + view.h,
                 m_stage: stage,
                 m_wave: wave.filter(|_| live),
                 m_live: live,

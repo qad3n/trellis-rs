@@ -6,6 +6,7 @@ use crate::paint::{Layer, Mark};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
 use crate::theme::{Slot, Space, Theme};
+use crate::widgets::casing;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 
@@ -18,7 +19,7 @@ struct Edge {
 
 impl Ui<'_> {
     // opens a child region where the parent would put its next item
-    fn open(&mut self, key: &str, padding: f32, build: impl FnOnce(Id, Rect, Memory) -> Region) -> Size {
+    fn open(&mut self, key: &str, padding: Vec2, build: impl FnOnce(Id, Rect, Memory) -> Region) -> Size {
         self.flushItem();
 
         let id: Id = self.makeId(key);
@@ -32,19 +33,19 @@ impl Ui<'_> {
 
         let size: Size = std::mem::take(&mut parent.m_next);
         let outer: Rect = parent.peek(size);
-        let region: Region = build(id, outer.inset(padding), memory);
+        let region: Region = build(id, outer.insetBy(padding), memory);
         self.m_regions.push(region);
         size
     }
 
     // closes the child region and gives its size to the parent, a limit caps the main axis
-    fn close(&mut self, size: Size, padding: f32, limit: Option<f32>) -> (Rect, Vec2) {
+    fn close(&mut self, size: Size, padding: Vec2, limit: Option<f32>) -> (Rect, Vec2) {
         let Some(region) = self.closeRegion() else {
             tracing::warn!("scope closed with no open region");
             return (Rect::new(0.0, 0.0, 0.0, 0.0), Vec2::ZERO);
         };
 
-        let content: Vec2 = region.content() + Vec2::splat(padding * 2.0);
+        let content: Vec2 = region.content() + padding * 2.0;
         let parent: &mut Region = self.region();
         let axis: Axis = parent.axis();
         let main: f32 = limit.map_or(axis.main(content), |limit| limit.min(axis.main(content)));
@@ -74,11 +75,22 @@ impl Ui<'_> {
         limit: Option<f32>,
         add: impl FnOnce(&mut Self) -> R,
     ) -> (R, Rect, Vec2) {
+        let padding: Vec2 = Vec2::splat(self.theme().spacing.get(stack.m_padding));
+        self.scopePadded(stack, padding, cross, limit, add)
+    }
+
+    fn scopePadded<R>(
+        &mut self,
+        stack: Stack,
+        padding: Vec2,
+        cross: Option<f32>,
+        limit: Option<f32>,
+        add: impl FnOnce(&mut Self) -> R,
+    ) -> (R, Rect, Vec2) {
         let theme: &Theme = self.theme();
-        let padding: f32 = theme.spacing.get(stack.m_padding);
         let gap: f32 = theme.spacing.get(stack.m_gap);
         let size: Size = self.open("stack", padding, |id, rect, memory| {
-            let least: Option<f32> = cross.map(|least| least - padding * 2.0);
+            let least: Option<f32> = cross.map(|least| least - stack.m_axis.cross(padding) * 2.0);
             let known: Option<f32> = least.map(|least| least.max(memory.m_cross));
             Region::new(id, rect, stack.m_axis, gap, stack.m_align, known, memory).withLeast(least.unwrap_or(0.0))
         });
@@ -103,10 +115,10 @@ impl Ui<'_> {
     pub fn wrap<R>(&mut self, add: impl FnOnce(&mut Self) -> R) -> R {
         let theme: &Theme = self.theme();
         let (line, gap): (f32, f32) = (theme.sizes.row, theme.spacing.sm);
-        let size: Size = self.open("wrap", 0.0, |id, rect, memory| Region::wrap(id, rect, gap, line, memory));
+        let size: Size = self.open("wrap", Vec2::ZERO, |id, rect, memory| Region::wrap(id, rect, gap, line, memory));
         let result: R = add(self);
 
-        self.close(size, 0.0, None);
+        self.close(size, Vec2::ZERO, None);
         result
     }
 
@@ -240,10 +252,10 @@ impl Ui<'_> {
     // equal columns that fill row by row
     pub fn grid<R>(&mut self, columns: usize, add: impl FnOnce(&mut Self) -> R) -> R {
         let gap: f32 = self.theme().spacing.sm;
-        let size: Size = self.open("grid", 0.0, |id, rect, memory| Region::grid(id, rect, columns, gap, memory));
+        let size: Size = self.open("grid", Vec2::ZERO, |id, rect, memory| Region::grid(id, rect, columns, gap, memory));
         let result: R = add(self);
 
-        self.close(size, 0.0, None);
+        self.close(size, Vec2::ZERO, None);
         result
     }
 
@@ -387,16 +399,26 @@ impl Ui<'_> {
         self.flushItem();
 
         let mark: Mark = self.m_gui.m_painter.reserve();
-        let stack: Stack = Stack::vertical().withPadding(Space::Md);
-        let (result, rect): (R, Rect) = self.scope(stack, None, add);
         let theme: Theme = self.m_gui.m_theme;
+        let (pad, lift): (Vec2, f32) = (theme.style.card.pad(theme.spacing.md), casing::lift(&theme));
+        let (result, taken, _): (R, Rect, Vec2) = self.scopePadded(Stack::vertical(), pad, None, None, |ui| {
+            let content: Rect = ui.available();
+
+            ui.region().advance(lift);
+
+            ui.m_frame = Some(content.insetBy(-pad).splitTop(lift).1);
+            add(ui)
+        });
+        let rect: Rect = taken.splitTop(lift).1;
         let (fill, edge): (Color, Slot) = match slot {
             Slot::Panel => (theme.panelFill(), Slot::Border),
             Slot::Container => (theme.blockFill(), Slot::ContainerBorder),
             other => (theme.palette.get(other), Slot::Border),
         };
         self.m_gui.m_painter.fillMark(mark, |painter| {
-            painter.framed(rect, theme.rounding.panel, theme.sizes.border, fill, theme.palette.get(edge));
+            casing::casing(painter, &theme, rect, |painter, radius| {
+                painter.framed(rect, radius, theme.sizes.border, fill, theme.palette.get(edge));
+            });
         });
         (result, rect)
     }

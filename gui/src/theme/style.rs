@@ -1,10 +1,11 @@
 use super::few::Few;
 use super::pattern::{Pattern, SHADES};
-use super::shape::{CheckMark, HeaderShape, TabMark, ThumbShape};
+use super::shape::{CheckMark, Columns, Corners, HeaderShape, Relief, TabMark, ThumbShape, TitlePlace};
 use super::tint::Tint;
 use crate::error::GuiError;
 use crate::text::TextStyle;
 use serde::{Deserialize, Serialize};
+use trellis_core::Vec2;
 
 // largest measurement a style file may hold
 const MOST: f32 = 4096.0;
@@ -26,7 +27,7 @@ macro_rules! checked {
     };
 }
 
-checked!(TextStyle, CheckMark, TabMark, HeaderShape, ThumbShape, Pattern, Tint);
+checked!(TextStyle, CheckMark, Columns, Corners, HeaderShape, Pattern, Relief, TabMark, ThumbShape, Tint, TitlePlace);
 
 impl<T: Checked> Checked for Option<T> {
     fn check(&self, name: &str) -> Result<(), GuiError> { self.as_ref().map_or(Ok(()), |value| value.check(name)) }
@@ -117,11 +118,36 @@ sections! {
         block: f32 = 340.0,
         widest: f32 = 520.0,
         unknown: f32 = 80.0,
+        // room between stacked blocks in place of gap
+        row_gap: Option<f32> = None,
+        columns: Columns = Columns::Ragged,
     }
     button: ButtonStyle {
         pad: f32 = 8.0,
         primary: f32 = 12.0,
         gap: f32 = 8.0,
+    }
+    // content boxes such as cards and menu blocks
+    card: CardStyle {
+        title: TitlePlace = TitlePlace::Above,
+        text: TextStyle = TextStyle::Strong,
+        ink: Option<Tint> = None,
+        relief: Relief = Relief::None,
+        // title start from box edge
+        left: f32 = 12.0,
+        // break in border around title
+        gap: f32 = 4.0,
+        // room above box for border title
+        lift: f32 = 7.0,
+        // title bar
+        height: f32 = 24.0,
+        bar: Option<Tint> = None,
+        // second line inside border
+        line: Option<Tint> = None,
+        corners: Corners = Corners::All,
+        // room around content in place of the usual pad
+        pad_x: Option<f32> = None,
+        pad_y: Option<f32> = None,
     }
     chart: ChartStyle {
         line: f32 = 2.0,
@@ -369,6 +395,10 @@ sections! {
     progress: ProgressStyle {
         busy: f32 = 0.3,
     }
+    // dark edge behind text that asks for one
+    relief: ReliefStyle {
+        color: Tint = Tint::Fixed([0, 0, 0, u8::MAX]),
+    }
     rows: RowsStyle {
         label: f32 = 125.0,
         name: TextStyle = TextStyle::Strong,
@@ -487,6 +517,14 @@ sections! {
     }
 }
 
+impl BlocksStyle {
+    pub(crate) fn below(&self) -> f32 { self.row_gap.unwrap_or(self.gap) }
+}
+
+impl CardStyle {
+    pub(crate) fn pad(&self, usual: f32) -> Vec2 { Vec2::new(self.pad_x.unwrap_or(usual), self.pad_y.unwrap_or(usual)) }
+}
+
 impl TextureStyle {
     fn agree(&self) -> Result<(), GuiError> {
         let (needed, given): (usize, usize) = (self.rows.shades(), self.colors.len());
@@ -501,6 +539,7 @@ impl TextureStyle {
 #[cfg(test)]
 mod tests {
     use crate::theme::Theme;
+    use trellis_core::Vec2;
 
     fn refused(text: &str, field: &str) {
         let error: String = Theme::parse(text).unwrap_err().to_string();
@@ -538,5 +577,23 @@ mod tests {
 
         let many: String = ["\"accent\""; 9].join(", ");
         refused(&format!("[style.crown]\ncolors = [{many}]\n"), "the most is 8");
+    }
+
+    #[test]
+    fn aBoxTakesItsTitleAndLines() {
+        let theme: Theme = kept(
+            "[style.card]\ntitle = \"border\"\nrelief = \"shadow\"\nline = \"#303030\"\ncorners = \"top\"\npad_y = 6.0\n",
+        );
+        assert_eq!(theme.style.card.pad(12.0), Vec2::new(12.0, 6.0));
+
+        refused("[style.card]\ntitle = \"below\"\n", "below");
+        refused("[style.card]\nlift = -1.0\n", "style.card.lift");
+    }
+
+    #[test]
+    fn stackedBlocksUseTheirOwnGapWhenSet() {
+        assert_eq!(kept("[style.blocks]\ncolumns = \"filled\"\nrow_gap = 4.0\n").style.blocks.below(), 4.0);
+
+        assert_eq!(Theme::default().style.blocks.below(), 12.0);
     }
 }

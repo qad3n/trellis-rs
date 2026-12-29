@@ -4,7 +4,7 @@ use crate::layout::Align;
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
-use crate::theme::shape::HeaderShape;
+use crate::theme::shape::{HeaderShape, TitlePlace};
 use crate::theme::style::SectionStyle;
 use crate::theme::{Shade, Slot, Style, Theme, shade};
 use std::hash::Hash;
@@ -78,6 +78,10 @@ impl<'f> Ui<'f> {
     // the same with a note at its right end
     pub fn headerWith(&mut self, text: &str, trailing: &str) -> Response<'_, 'f> {
         let id: Id = self.makeId(("header", text));
+        if let Some(frame) = self.m_frame.take().filter(|_| self.theme().style.card.title != TitlePlace::Above) {
+            return self.boxTitle(id, frame, text, trailing);
+        }
+
         let width: f32 = self.available().w;
         let height: f32 = self.theme().sizes.header;
         let rect: Rect = self.place(Vec2::new(width, height));
