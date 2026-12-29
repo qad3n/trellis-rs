@@ -29,7 +29,8 @@ impl Ui<'_> {
                 ui.block(screen);
             }
 
-            ui.painter().rect(screen, theme.palette.get(Slot::Veil).withAlpha(skin.overlay.scrim * light));
+            let dim: f32 = (skin.overlay.scrim * ui.prefs().m_dim).clamp(0.0, 1.0);
+            ui.painter().rect(screen, theme.palette.get(Slot::Veil).withAlpha(dim * light));
             ui.sealed(!open, |ui| {
                 ui.faded(light, |ui| {
                     drawFrame(ui.painter(), &theme, rect, band, content);
