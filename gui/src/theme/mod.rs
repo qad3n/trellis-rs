@@ -1,20 +1,26 @@
 use crate::error::GuiError;
 pub use chrome::{Chrome, Control, Paint};
+pub use few::Few;
 pub use look::Look;
 pub use motion::{Dwell, Load, Solver, Tokens};
 pub use palette::{Palette, Shade, Slot, shade};
+pub use pattern::Pattern;
 pub use preset::Preset;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 pub use style::Style;
+pub use tint::Tint;
 
 mod chrome;
+mod few;
 mod look;
 mod motion;
 mod palette;
+mod pattern;
 mod preset;
 pub mod shape;
 pub mod style;
+mod tint;
 
 // what a theme file may hold before the editor refuses it
 mod limits {

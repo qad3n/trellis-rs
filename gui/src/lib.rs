@@ -31,8 +31,8 @@ pub use response::{ItemState, Response, Sense};
 pub use text::{CharFilter, EditResult, Face, Faces, Fitted, FontSet, Markup, Move, TextEdit, TextStyle};
 pub use theme::shape::{CheckMark, HeaderShape, TabMark, ThumbShape};
 pub use theme::{
-    Chrome, Control, Dwell, Fonts, Load, Look, Paint, Palette, Preset, Rounding, Shade, Sizes, Slot, Solver, Space,
-    Spacing, Style, Theme, Tokens, shade, style,
+    Chrome, Control, Dwell, Few, Fonts, Load, Look, Paint, Palette, Pattern, Preset, Rounding, Shade, Sizes, Slot,
+    Solver, Space, Spacing, Style, Theme, Tint, Tokens, shade, style,
 };
 pub use trellis_render::{PixelCanvas, Sprite};
 pub use widgets::{
