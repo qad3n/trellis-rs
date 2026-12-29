@@ -402,7 +402,7 @@ pub(crate) fn body(painter: &mut Painter, theme: &Theme, rect: Rect, paint: &Pai
 
 // a container box with the theme rounding and border
 pub(crate) fn block(painter: &mut Painter, theme: &Theme, rect: Rect) {
-    let edge: Color = theme.palette.get(Slot::ContainerBorder);
+    let edge: Color = theme.blockEdge();
     casing::casing(painter, theme, rect, |painter, radius| {
         painter.framed(rect, radius, theme.sizes.border, theme.blockFill(), edge);
     });

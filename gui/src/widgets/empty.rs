@@ -43,7 +43,7 @@ impl<'f> Ui<'f> {
         let rect: Rect = Rect::new(left, area.y + ((area.h - tall) * 0.5).max(0.0), wide, tall);
         let light: f32 = self.light(id.with(FADE), true);
         self.faded(light, |ui| {
-            super::frame(ui.painter(), &theme, rect, theme.blockFill(), theme.palette.get(Slot::ContainerBorder));
+            super::frame(ui.painter(), &theme, rect, theme.blockFill(), theme.blockEdge());
 
             let stripe: Rect = Rect::new(rect.x, rect.y, rect.w, skin.empty.stripe);
             ui.painter().stroke(stripe, theme.palette.get(Slot::Accent));

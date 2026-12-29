@@ -25,7 +25,7 @@ pub enum TabMark {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum HeaderShape {
-    // wash with an accent rule below
+    // flat title bar
     #[default]
     Band,
     // text with a thin line below

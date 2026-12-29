@@ -79,6 +79,10 @@ foot_color = "#000000"
 
 [style.card]
 title = "bar"
+text = "strong"
+ink = "header_title"
+fill = "container"
+edge = "container_border"
 height = 33.0
 left = 9.0
 bar = "#353534"
@@ -164,7 +168,7 @@ place = "above"
 above = 15.0
 
 [style.section]
-header = "rule"
+ink = "header_title"
 
 [style.shell]
 margin = 0.0

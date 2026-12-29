@@ -5,7 +5,7 @@ use crate::layout::Stack;
 use crate::motion::{Clock, Part};
 use crate::paint::Painter;
 use crate::theme::shape::Columns;
-use crate::theme::{Slot, Style, Theme};
+use crate::theme::{Style, Theme};
 use crate::widgets::casing;
 use std::hash::Hash;
 use std::rc::Rc;
@@ -333,7 +333,7 @@ fn drawBox(ui: &mut Ui<'_>, rect: Rect, glow: f32) {
     let painter: &mut Painter = ui.painter();
     casing::casing(painter, &theme, rect, |painter, radius| {
         painter.roundRect(rect, radius, theme.blockFill());
-        painter.border(rect, radius, border, theme.palette.get(Slot::ContainerBorder));
+        painter.border(rect, radius, border, theme.blockEdge());
     });
 
     if glow > 0.0 {

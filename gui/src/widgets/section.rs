@@ -77,18 +77,20 @@ impl<'f> Ui<'f> {
 }
 
 impl<'f> Ui<'f> {
-    // a title over an accent rule that opens a group of rows
+    // title that opens a group of rows
     pub fn header(&mut self, text: &str) -> Response<'_, 'f> { self.headerWith(text, "") }
 
     // the same with a note at its right end
     pub fn headerWith(&mut self, text: &str, trailing: &str) -> Response<'_, 'f> {
         let id: Id = self.makeId(("header", text));
-        if let Some(frame) = self.m_frame.take().filter(|_| self.theme().style.card.title != TitlePlace::Above) {
+        let theme: Theme = *self.theme();
+        let boxed: bool = theme.style.card.title != TitlePlace::Above && !theme.look.tactical_headers;
+        if let Some(frame) = self.m_frame.take().filter(|_| boxed) {
             return self.boxTitle(id, frame, text, trailing);
         }
 
         let width: f32 = self.available().w;
-        let height: f32 = self.theme().sizes.header;
+        let height: f32 = theme.sizes.header;
         let rect: Rect = self.place(Vec2::new(width, height));
         let state: ItemState = self.interact(id, rect, Sense::hover());
         self.add(state, Look::Header { text: text.to_string(), trailing: trailing.to_string() })
@@ -147,15 +149,11 @@ pub(crate) fn paintHeader(ui: &mut Ui<'_>, item: &Item, text: &str, trailing: &s
         }
 
         HeaderShape::Band => {
-            let painter: &mut Painter = ui.painter();
-            painter.rect(rect, theme.faint());
-            if hovered {
-                painter.rect(rect, theme.whisper());
-            }
-            painter.underline(rect, theme.sizes.bar, theme.glow());
+            ui.painter().rect(rect, theme.tinted(skin.card.bar, Slot::TitleBar));
 
             let room: Rect = Rect::new(rect.x + inset, rect.y, (rect.w - inset - past).max(0.0), rect.h);
-            ui.caption(room, text, TextStyle::Strong, Align::Start, title);
+            let ink: Color = theme.tinted(skin.section.ink, Slot::HeaderTitle);
+            ui.caption(room, text, TextStyle::Strong, Align::Start, ink);
         }
 
         HeaderShape::Rule | HeaderShape::Plain => {

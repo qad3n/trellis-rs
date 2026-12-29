@@ -444,14 +444,15 @@ impl Ui<'_> {
             add(ui)
         });
         let rect: Rect = taken.splitTop(lift).1;
-        let (fill, edge): (Color, Slot) = match slot {
-            Slot::Panel => (theme.panelFill(), Slot::Border),
-            Slot::Container => (theme.blockFill(), Slot::ContainerBorder),
-            other => (theme.palette.get(other), Slot::Border),
+        let border: Color = theme.palette.get(Slot::Border);
+        let (fill, edge): (Color, Color) = match slot {
+            Slot::Panel => (theme.panelFill(), border),
+            Slot::Container => (theme.blockFill(), theme.blockEdge()),
+            other => (theme.palette.get(other), border),
         };
         self.m_gui.m_painter.fillMark(mark, |painter| {
             casing::casing(painter, &theme, rect, |painter, radius| {
-                painter.framed(rect, radius, theme.sizes.border, fill, theme.palette.get(edge));
+                painter.framed(rect, radius, theme.sizes.border, fill, edge);
             });
         });
         (result, rect)

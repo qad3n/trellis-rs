@@ -113,7 +113,7 @@ fn cut(painter: &mut Painter, theme: &Theme, rect: Rect) {
     } else {
         1.0
     };
-    painter.rect(Rect::new(rect.x, rect.y, rect.w, width * lines), theme.blockFill());
+    painter.rect(Rect::new(rect.x, rect.y, rect.w, width * lines), theme.blockTone());
 }
 
 fn band(painter: &mut Painter, theme: &Theme, rect: Rect) {

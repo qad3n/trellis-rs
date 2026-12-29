@@ -210,7 +210,12 @@ impl Theme {
 
     pub fn panelFill(&self) -> Color { self.palette.get(Slot::Panel).faded(self.look.panel_opacity) }
 
-    pub fn blockFill(&self) -> Color { self.palette.get(Slot::Container).faded(self.look.block_opacity) }
+    pub fn blockFill(&self) -> Color { self.blockTone().faded(self.look.block_opacity) }
+
+    // block fill before its opacity
+    pub(crate) fn blockTone(&self) -> Color { self.tinted(self.style.card.fill, Slot::Container) }
+
+    pub(crate) fn blockEdge(&self) -> Color { self.tinted(self.style.card.edge, Slot::ContainerBorder) }
 
     pub fn sidebarFill(&self) -> Color {
         self.style.side.fill.map_or(self.bandFill(), |tint| tint.color(&self.palette))

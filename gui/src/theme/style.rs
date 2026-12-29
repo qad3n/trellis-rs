@@ -1,3 +1,4 @@
+use super::Slot;
 use super::few::Few;
 use super::pattern::{Pattern, SHADES};
 use super::shape::{
@@ -159,27 +160,29 @@ sections! {
     }
     // content boxes such as cards and menu blocks
     card: CardStyle {
-        title: TitlePlace = TitlePlace::Above,
-        text: TextStyle = TextStyle::Strong,
-        ink: Option<Tint> = None,
+        title: TitlePlace = TitlePlace::Border,
+        text: TextStyle = TextStyle::Small,
+        ink: Option<Tint> = Some(legend::INK),
+        fill: Option<Tint> = Some(Tint::Slot(Slot::Panel, u8::MAX)),
+        edge: Option<Tint> = Some(legend::EDGE),
         relief: Relief = Relief::None,
         // title start from box edge
-        left: f32 = 12.0,
+        left: f32 = 18.0,
         // break in border around title
-        gap: f32 = 4.0,
+        gap: f32 = 6.0,
         // room above box for border title
         lift: f32 = 7.0,
         // how far title sits below middle
         drop: f32 = 0.0,
         // title bar
-        height: f32 = 24.0,
-        bar: Option<Tint> = None,
+        height: f32 = 30.0,
+        bar: Option<Tint> = Some(Tint::Slot(Slot::Widget, u8::MAX)),
         // second line inside border
         line: Option<Tint> = None,
         corners: Corners = Corners::All,
         // room around content in place of the usual pad
         pad_x: Option<f32> = None,
-        pad_y: Option<f32> = None,
+        pad_y: Option<f32> = Some(18.0),
     }
     chart: ChartStyle {
         line: f32 = 2.0,
@@ -511,6 +514,7 @@ sections! {
     }
     section: SectionStyle {
         header: HeaderShape = HeaderShape::Band,
+        ink: Option<Tint> = Some(Tint::Slot(Slot::Text, u8::MAX)),
         height: f32 = 20.0,
         caret: f32 = 10.0,
         pad: f32 = 10.0,
@@ -518,7 +522,7 @@ sections! {
         rule: f32 = 1.0,
         edge: f32 = 1.0,
         // room beside title and note on a band
-        title: f32 = 8.0,
+        title: f32 = 12.0,
     }
     select: SelectStyle {
         inset: f32 = 4.0,

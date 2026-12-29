@@ -89,6 +89,9 @@ columns = "filled"
 [style.card]
 title = "border"
 text = "small_strong"
+ink = "header_title"
+fill = "container"
+edge = "container_border"
 relief = "shadow"
 left = 14.0
 gap = 3.0
