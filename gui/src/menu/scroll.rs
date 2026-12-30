@@ -39,8 +39,31 @@ pub(crate) struct Scroller {
     m_grab: Option<f32>,
 }
 
+// scroll a page had when it was left
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Seat {
+    pub(crate) m_offset: f32,
+    m_content: f32,
+}
+
+impl Seat {
+    pub(crate) fn limit(&self, view: f32) -> f32 { overflow(self.m_content, view) }
+}
+
 impl Scroller {
-    pub(crate) fn limit(&self, view: f32) -> f32 { (self.m_content - view).max(0.0) }
+    pub(crate) fn seat(&mut self, clock: &Clock) -> Seat {
+        Seat { m_offset: self.m_offset.sample(clock), m_content: self.m_content }
+    }
+
+    pub(crate) fn sit(&mut self, seat: Seat, clock: &Clock) {
+        self.m_content = seat.m_content;
+        self.m_target = seat.m_offset;
+        self.m_grab = None;
+
+        self.m_offset.snap(seat.m_offset, clock);
+    }
+
+    pub(crate) fn limit(&self, view: f32) -> f32 { overflow(self.m_content, view) }
 
     pub(crate) fn wheel(&mut self, delta: f32) { self.m_target -= delta; }
 
@@ -173,6 +196,8 @@ impl Scroller {
         }
     }
 }
+
+fn overflow(content: f32, view: f32) -> f32 { (content - view).max(0.0) }
 
 // a scroll offset its caller keeps
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

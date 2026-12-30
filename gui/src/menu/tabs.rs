@@ -1,7 +1,7 @@
 use super::geometry::Layout;
 use super::page::{MenuView, Stage};
 use super::press::{Face, join, press};
-use super::scroll::{Scroller, reserve, whole};
+use super::scroll::{Scroller, Seat, reserve, whole};
 use super::switch::Switch;
 use super::window::Strip;
 use super::{Backdrop, Menu, MenuTab};
@@ -25,13 +25,26 @@ mod layout {
 // rail line at page side
 const SIDE: Lines = Lines { m_left: false, m_top: false, m_right: true, m_foot: false };
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct TabState {
     pub(crate) m_sub: usize,
     m_switch: Switch,
     m_scroll: Scroller,
+    // one per sub tab
+    m_seats: Vec<Seat>,
     // width of sub tab bar
     m_width: f32,
+}
+
+impl TabState {
+    fn turn(&mut self, sub: usize, clock: &Clock) {
+        self.m_switch.note(self.m_sub, sub, clock);
+
+        self.m_seats[self.m_sub] = self.m_scroll.seat(clock);
+        self.m_scroll.sit(self.m_seats[sub], clock);
+
+        self.m_sub = sub;
+    }
 }
 
 // edges of a rail stretch that get lines
@@ -153,9 +166,8 @@ impl Menu {
             return;
         };
 
-        state.m_switch.note(state.m_sub, sub, &ui.clock().of(Part::Tabs));
+        state.turn(sub, &ui.clock().of(Part::Tabs));
 
-        state.m_sub = sub;
         self.m_shut = true;
 
         self.m_pages.settle();
@@ -255,16 +267,30 @@ impl Menu {
         } else {
             state.m_scroll.limit(view.h)
         };
-        let offset: f32 = whole(state.m_scroll.ease(limit, &clock), ui.painter().scale());
-        let width: f32 = if tab.m_ownsScroll {
-            view.w
-        } else {
-            view.w - reserve(ui.theme(), limit > 0.0)
+        let (theme, scale): (Theme, f32) = (*ui.theme(), ui.painter().scale());
+        let region = |offset: f32, limit: f32| {
+            let width: f32 = if tab.m_ownsScroll {
+                view.w
+            } else {
+                view.w - reserve(&theme, limit > 0.0)
+            };
+            Rect::new(view.x, view.y - whole(offset, scale), width, view.h + limit)
         };
-        let region: Rect = Rect::new(view.x, view.y - offset, width, view.h + limit);
+        let shown: Rect = region(state.m_scroll.ease(limit, &clock), limit);
         let sub: usize = state.m_sub;
         let turning: Clock = ui.clock().of(Part::Tabs);
-        let old: Option<(usize, f32)> = state.m_switch.outgoing(sub, &turning);
+        let old: Option<(usize, f32)> =
+            state.m_switch.outgoing(sub, &turning).filter(|(old, _)| *old < tab.m_subs.len());
+        // left page keeps its own scroll
+        let left: Option<(usize, f32, Rect)> = old.map(|(old, light)| {
+            let seat: Seat = state.m_seats[old];
+            let limit: f32 = if tab.m_ownsScroll {
+                0.0
+            } else {
+                seat.limit(view.h)
+            };
+            (old, light, region(seat.m_offset.clamp(0.0, limit), limit))
+        });
         let incoming: f32 = state.m_switch.incoming(&turning);
 
         ui.m_gui.m_moving |= !state.m_switch.rest();
@@ -274,7 +300,7 @@ impl Menu {
             m_resizing: self.m_frame.resizing(),
             m_settle: self.m_frame.m_settle,
         };
-        let mut draw = |ui: &mut Ui<'_>, sub: usize, light: f32, live: bool| {
+        let mut draw = |ui: &mut Ui<'_>, sub: usize, light: f32, region: Rect, live: bool| {
             let mut page: MenuView<'_> = MenuView {
                 m_pages: &mut self.m_pages,
                 m_tab: scene.m_tab,
@@ -297,17 +323,17 @@ impl Menu {
         };
         ui.painter().pushClip(view);
 
-        if let Some((old, light)) = old.filter(|(old, _)| *old < tab.m_subs.len()) {
-            draw(ui, old, light, false);
+        if let Some((old, light, region)) = left {
+            draw(ui, old, light, region, false);
         }
 
         // only what the page draws itself scrolls it
         let outer: Option<Rect> = ui.m_gui.m_reveal.take();
-        let size: Vec2 = draw(ui, sub, incoming, scene.m_live);
+        let size: Vec2 = draw(ui, sub, incoming, shown, scene.m_live);
 
         ui.painter().popClip();
         if scene.m_live {
-            self.measure(ui, scene.m_tab, region, size.y, view);
+            self.measure(ui, scene.m_tab, shown, size.y, view);
         }
         if ui.m_gui.m_reveal.is_none() {
             ui.m_gui.m_reveal = outer;
@@ -433,5 +459,7 @@ pub(crate) fn fitTabs(states: &mut Vec<TabState>, tabs: &[MenuTab<'_>]) {
     states.resize_with(tabs.len(), TabState::default);
     for (state, tab) in states.iter_mut().zip(tabs) {
         state.m_sub = state.m_sub.min(tab.m_subs.len().saturating_sub(1));
+
+        state.m_seats.resize_with(tab.m_subs.len().max(1), Seat::default);
     }
 }

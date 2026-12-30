@@ -218,6 +218,15 @@ fn aPageOnItsWayOutTakesNoInput() {
 }
 
 #[test]
+fn quickSwapsLeaveBlocksInPlace() {
+    let place = |steps: &[&str]| rect(&drive(true, steps).1, "First 0");
+    let still: Rect = place(&["click:Subs", "wait:90"]);
+    assert_eq!(place(&["wait:90", "click:Subs"]), still);
+    assert_eq!(place(&["wait:90", "click:Subs", "click:Main", "click:Subs"]), still);
+    assert_eq!(place(&["wait:90", "click:Subs", "wait:90", "click:SECOND", "click:FIRST"]), still);
+}
+
+#[test]
 fn aRowJoinsItsBlockWithMotionAndTheOthersFollow() {
     let below = |steps: &[&str]| rect(&drive(true, steps).1, "Block 1").y;
     let before: f32 = below(&["wait:90"]);
