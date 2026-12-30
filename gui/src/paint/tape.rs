@@ -1,4 +1,4 @@
-use super::{Command, Layer, Painter, Shape, grid, scaled};
+use super::{Command, Layer, Painter, Shape, grid};
 use crate::context::Id;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect, spring};
@@ -85,7 +85,7 @@ impl Painter {
 
         let scale: f32 = self.m_scale;
         let shift: Vec2 = offset * scale;
-        let bound: Option<Rect> = clip.map(|clip| grid::outward(scaled(clip.translated(self.origin()), scale)));
+        let bound: Option<Rect> = clip.map(|clip| grid::outward(clip.translated(self.origin()).scaled(scale)));
         let layer: usize = snapshot.m_layer as usize;
         for command in &snapshot.m_commands {
             let moved: Option<Rect> = command.m_clip.map(|area| area.translated(shift));

@@ -128,7 +128,7 @@ impl Painter {
         self.m_zoom *= factor;
 
         for clip in self.m_clips.iter_mut().flatten() {
-            *clip = scaled(*clip, 1.0 / factor);
+            *clip = clip.scaled(1.0 / factor);
         }
 
         for origin in &mut self.m_origins {
@@ -626,7 +626,7 @@ impl Painter {
     fn faded(&self, color: Color) -> Color { color.withAlpha(color.m_a * self.alpha()) }
 
     fn push(&mut self, shape: Shape) {
-        let clip: Option<Rect> = self.clip().map(|clip| grid::outward(scaled(clip, self.m_scale)));
+        let clip: Option<Rect> = self.clip().map(|clip| grid::outward(clip.scaled(self.m_scale)));
         let (layer, depth): (usize, u32) = (self.layer() as usize, self.m_depth);
         self.m_deep[layer] |= depth > 0;
 
@@ -637,8 +637,6 @@ impl Painter {
 impl Default for Painter {
     fn default() -> Self { Self::new() }
 }
-
-fn scaled(rect: Rect, scale: f32) -> Rect { Rect::new(rect.x * scale, rect.y * scale, rect.w * scale, rect.h * scale) }
 
 // an unsnapped stroke at least one device pixel thick that fades by what it lacked
 fn feathered(rect: Rect, scale: f32) -> (Rect, f32) {

@@ -13,8 +13,6 @@ pub struct OpenZoom {
     m_fonts: Fonts,
 }
 
-pub(crate) fn sized(rect: Rect, by: f32) -> Rect { Rect::new(rect.x * by, rect.y * by, rect.w * by, rect.h * by) }
-
 impl Gui {
     // every place kept in logical units follows the new size
     fn rescale(&mut self, factor: f32) {
@@ -24,20 +22,20 @@ impl Gui {
         self.m_fonts.borrow_mut().setScale(self.m_painter.scale());
         self.m_input.rescale(by);
 
-        self.m_screen = sized(self.m_screen, by);
-        self.m_reveal = self.m_reveal.map(|rect| sized(rect, by));
+        self.m_screen = self.m_screen.scaled(by);
+        self.m_reveal = self.m_reveal.map(|rect| rect.scaled(by));
 
         self.m_tip.m_at *= by;
         if let Some((_, rect, _)) = &mut self.m_tip.m_show {
-            *rect = sized(*rect, by);
+            *rect = rect.scaled(by);
         }
 
         for (_, rect) in self.m_blockers.iter_mut().chain(&mut self.m_lastBlockers) {
-            *rect = sized(*rect, by);
+            *rect = rect.scaled(by);
         }
 
         for rect in self.m_popupRects.iter_mut().chain(&mut self.m_lastPopupRects) {
-            *rect = sized(*rect, by);
+            *rect = rect.scaled(by);
         }
     }
 }
@@ -72,15 +70,5 @@ impl Ui<'_> {
 
         self.m_gui.m_theme.fonts = open.m_fonts;
         self.m_gui.rescale(1.0 / open.m_factor);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn sizedMovesTheCornerToo() {
-        assert_eq!(sized(Rect::new(10.0, 20.0, 30.0, 40.0), 0.5), Rect::new(5.0, 10.0, 15.0, 20.0));
     }
 }

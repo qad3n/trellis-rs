@@ -78,6 +78,9 @@ impl Rect {
 
     pub fn translated(&self, offset: Vec2) -> Self { Self::new(self.x + offset.x, self.y + offset.y, self.w, self.h) }
 
+    // position and size both
+    pub fn scaled(&self, by: f32) -> Self { Self::new(self.x * by, self.y * by, self.w * by, self.h * by) }
+
     pub fn inset(&self, amount: f32) -> Self { self.insetBy(Vec2::splat(amount)) }
 
     pub fn insetBy(&self, by: Vec2) -> Self {
@@ -180,6 +183,11 @@ mod tests {
         let rect: Rect = Rect::new(0.0, 0.0, 10.0, 10.0);
         assert!(rect.contains(Vec2::new(0.0, 0.0)));
         assert!(!rect.contains(Vec2::new(10.0, 5.0)));
+    }
+
+    #[test]
+    fn scaledMovesTheCornerToo() {
+        assert_eq!(Rect::new(10.0, 20.0, 30.0, 40.0).scaled(0.5), Rect::new(5.0, 10.0, 15.0, 20.0));
     }
 
     #[test]
