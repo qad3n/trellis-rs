@@ -479,10 +479,12 @@ pub(crate) fn status(painter: &mut Painter, theme: &Theme, rect: Rect, radius: f
 // a coloured line over a darker one along the top inside the box lines
 pub(crate) fn statusStrip(painter: &mut Painter, theme: &Theme, rect: Rect, color: Color) {
     let look: StatusStyle = theme.style.status;
-    let inner: Rect = rect.inset(theme.sizes.border * 2.0);
-    let line: Rect = Rect::new(inner.x, inner.y, inner.w, look.strip);
+    let scale: f32 = painter.scale();
+    let border: f32 = grid::snapSize(theme.sizes.border, scale);
+    let inner: Rect = painter.metrics(rect, 0.0, 0.0).m_outer.inset(border * 2.0);
+    let line: Rect = Rect::new(inner.x, inner.y, inner.w, grid::snapSize(look.strip, scale));
     painter.rect(line, color);
-    painter.rect(Rect::new(line.x, line.bottom(), line.w, look.strip), color.scaled(look.shade));
+    painter.rect(line.translated(Vec2::new(0.0, line.h)), color.scaled(look.shade));
 }
 
 // a container box with the theme rounding and border

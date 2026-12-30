@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use trellis_core::math::{Color, Rect};
 use trellis_gui::headless::{Capture, Script, Shot, run, runUi};
 use trellis_gui::host::{App, Commands, Frame, WindowKey};
-use trellis_gui::{Backdrop, Gui, GuiError, Menu, MenuTab, MenuView, Preset, Theme, Ui};
+use trellis_gui::{Backdrop, Backing, Gui, GuiError, Menu, MenuTab, MenuView, Preset, Theme, Ui};
 use trellis_render::Gpu;
 
 const SCALES: [f32; 4] = [1.0, 1.1, 1.25, 1.5];
@@ -98,6 +98,26 @@ fn aPictureFillsAWindowUpToItsFrameAndLeavesTheTitleBand() {
 
         let title: [u8; 4] = capture.m_image.get(left + 1, (band.center().y * scale) as i32);
         assert_ne!(title, capture.m_image.get(left + 1, row), "{key} {scale}");
+    }
+}
+
+#[test]
+fn statusLinesKeepOneThickness() {
+    const ROWS: i32 = 6;
+    const HEIGHT: f32 = 26.0;
+
+    let theme: Theme = Preset::Skoot.theme().unwrap();
+    for scale in SCALES {
+        let capture: Capture = themed(theme, small(scale), |ui| {
+            for row in 0..ROWS {
+                ui.backingAt(Rect::new(10.0, 10.0 + HEIGHT * row as f32, 180.0, HEIGHT), Backing::Status, RED);
+            }
+        });
+
+        let column: i32 = (100.0 * scale) as i32;
+        let lit = |y: &i32| capture.m_image.get(column, *y) == [u8::MAX, 0, 0, u8::MAX];
+        let count: i32 = (0..(200.0 * scale) as i32).filter(lit).count() as i32;
+        assert_eq!(count, ROWS * scale.round() as i32, "{scale}");
     }
 }
 
