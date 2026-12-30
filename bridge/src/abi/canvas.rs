@@ -248,6 +248,15 @@ pub extern "C" fn ui_begin_clip(rect: *const [f32; 4]) {
     });
 }
 
+// larger or smaller by a factor, rects inside are in units of that size
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_begin_zoom(factor: f32) {
+    draw("ui_begin_zoom", |ui| {
+        let open = ui.beginZoom(factor);
+        live::open(Scope::Zoom(open));
+    });
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_begin_fade(light: f32) {
     draw("ui_begin_fade", |ui| {

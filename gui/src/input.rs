@@ -299,6 +299,17 @@ impl Input {
         self.m_typed = !raw.m_keys.is_empty() || !self.m_text.is_empty();
     }
 
+    pub(crate) fn rescale(&mut self, by: f32) {
+        self.m_pointer = self.m_pointer.map(|at| at * by);
+        self.m_delta *= by;
+        self.m_wheel *= by;
+
+        for button in &mut self.m_buttons {
+            button.m_origin = button.m_origin.map(|at| at * by);
+            button.m_lastPress = button.m_lastPress.map(|(time, at)| (time, at * by));
+        }
+    }
+
     pub fn pointer(&self) -> Option<Vec2> { self.m_pointer }
 
     pub fn delta(&self) -> Vec2 { self.m_delta }

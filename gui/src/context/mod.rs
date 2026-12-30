@@ -7,6 +7,7 @@ pub use open::{OpenBox, OpenFade, OpenInset, OpenLayer, OpenPlace, OpenStack};
 pub use shared::Shared;
 pub use storage::Storage;
 pub use ui::Ui;
+pub use zoom::OpenZoom;
 
 mod focus;
 mod gui;
@@ -17,3 +18,4 @@ mod scopes;
 mod shared;
 mod storage;
 mod ui;
+mod zoom;

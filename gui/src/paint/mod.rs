@@ -81,6 +81,8 @@ pub struct Painter {
     m_depth: u32,
     m_alpha: f32,
     m_scale: f32,
+    // share of the scale that glyph sizes carry themselves
+    m_zoom: f32,
     m_shade: ShadeStyle,
     m_origins: Vec<Vec2>,
     m_unsnapped: u32,
@@ -101,6 +103,7 @@ impl Painter {
             m_depth: 0,
             m_alpha: 1.0,
             m_scale: 1.0,
+            m_zoom: 1.0,
             m_shade: ShadeStyle::default(),
             m_origins: Vec::new(),
             m_unsnapped: 0,
@@ -118,6 +121,20 @@ impl Painter {
     pub(crate) fn setShading(&mut self, shade: ShadeStyle) { self.m_shade = shade; }
 
     pub(crate) fn setScale(&mut self, scale: f32) { self.m_scale = scale; }
+
+    // places in logical units keep their spot on the device
+    pub(crate) fn rescale(&mut self, factor: f32) {
+        self.m_scale *= factor;
+        self.m_zoom *= factor;
+
+        for clip in self.m_clips.iter_mut().flatten() {
+            *clip = scaled(*clip, 1.0 / factor);
+        }
+
+        for origin in &mut self.m_origins {
+            *origin /= factor;
+        }
+    }
 
     pub fn layer(&self) -> Layer { self.m_layer }
 
@@ -488,6 +505,7 @@ impl Painter {
         self.m_origins.clear();
 
         self.m_unsnapped = 0;
+        self.m_zoom = 1.0;
         self.m_deep = [false; LAYERS.len()];
         self.m_layer = Layer::Panels;
         self.m_depth = 0;
@@ -591,6 +609,7 @@ impl Painter {
         let position: Vec2 = Vec2::new(grid::roundHalfUp(device.x), grid::roundHalfUp(device.y));
         let wrap: Option<f32> = wrap.map(|width| width * self.m_scale);
         let color: Color = self.faded(color);
+        let size: f32 = size * self.m_zoom;
         self.push(Shape::Text { text: text.to_string(), face, size, position, color, wrap });
     }
 

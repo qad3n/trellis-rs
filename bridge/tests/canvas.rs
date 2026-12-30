@@ -19,6 +19,9 @@ struct Seen {
     m_tab: i32,
     m_under: i32,
     m_reaches: i32,
+    m_zoomed: [f32; 4],
+    m_large: i32,
+    m_after: [f32; 4],
 }
 
 thread_local! {
@@ -131,7 +134,22 @@ extern "C" fn page(_: i32, _: i32) {
 
 extern "C" fn block(_: i32) {}
 
-extern "C" fn overlay() {}
+extern "C" fn overlay() {
+    SEEN.with_borrow_mut(|seen| {
+        ui_begin_zoom(2.0);
+
+        ui_screen(&mut seen.m_zoomed);
+        text("Large", |label| {
+            if ui_button_at(&[900.0, 500.0, 50.0, 20.0], label, NONE, 0, 1) & 2 != 0 {
+                seen.m_large += 1;
+            }
+        });
+
+        ui_end();
+
+        ui_screen(&mut seen.m_after);
+    });
+}
 
 extern "C" fn copy(_: Text) {}
 
@@ -227,6 +245,15 @@ fn aHostPlacesAndReadsItsOwnPage() {
     stage.frames(30);
 
     SEEN.with_borrow(|seen| assert_eq!(seen.m_reel.unwrap().m_offset, 0.0));
+
+    // twice the size puts the button at twice its place
+    stage.click(1850.0, 1020.0);
+
+    SEEN.with_borrow(|seen| {
+        assert_eq!(seen.m_large, 1);
+        assert_eq!(seen.m_zoomed, [0.0, 0.0, 960.0, 540.0]);
+        assert_eq!(seen.m_after, [0.0, 0.0, 1920.0, 1080.0]);
+    });
 
     COVER.set(true);
 

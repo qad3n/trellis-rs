@@ -8,7 +8,7 @@ use crate::text::{Text, answered};
 use trellis_gui::Theme;
 
 // raised with every change to the interface so a stale library is noticed
-const VERSION: i32 = 3;
+const VERSION: i32 = 4;
 
 fn bytes<'a>(data: *const u8, length: i32) -> &'a [u8] {
     let length: usize = usize::try_from(length).unwrap_or(0);

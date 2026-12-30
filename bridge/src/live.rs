@@ -1,7 +1,7 @@
 use crate::host::Host;
 use std::cell::{Cell, RefCell};
 use trellis_gui::{
-    MenuView, OpenBox, OpenFade, OpenInset, OpenLayer, OpenPlace, OpenReveal, OpenSection, OpenStack, Ui,
+    MenuView, OpenBox, OpenFade, OpenInset, OpenLayer, OpenPlace, OpenReveal, OpenSection, OpenStack, OpenZoom, Ui,
 };
 
 // the interface being built while the host runs a callback
@@ -22,6 +22,7 @@ pub(crate) enum Scope {
     Reveal(OpenReveal),
     Place(OpenPlace),
     Layer(OpenLayer),
+    Zoom(OpenZoom),
     Clip,
     // a folded away reveal opens nothing
     Hidden,
@@ -113,6 +114,7 @@ pub(crate) fn close(ui: &mut Ui<'_>) {
             ui.endLayer(open);
         }
 
+        Scope::Zoom(open) => ui.endZoom(open),
         Scope::Clip => ui.painter().popClip(),
         Scope::Hidden => {}
 
