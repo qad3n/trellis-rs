@@ -240,7 +240,5 @@ pub extern "C" fn ui_multi(part: *mut Part, label: Text, enabled: i32) -> i32 {
 // a label with a swatch at the end of its row
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_color(part: *mut Part, label: Text, enabled: i32) -> i32 {
-    alone("ui_color", part, enabled, |ui, part| {
-        ui.field(&label.read(), |ui| ui.size(Size::Auto).horizontal(|ui| part.color(ui)))
-    })
+    alone("ui_color", part, enabled, |ui, part| ui.labelWith(&label.read(), |ui| part.color(ui)))
 }

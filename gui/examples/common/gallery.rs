@@ -850,7 +850,7 @@ impl Demo {
             });
         }
 
-        ui.field("Tint", |ui| {
+        ui.labelWith("Tint", |ui| {
             ui.colorPickerRainbow(&mut self.m_tint, &mut self.m_rainbow).tip("Click to pick a colour");
         });
         ui.group(|ui| {
@@ -900,7 +900,7 @@ impl Demo {
         ui.section("Palette", true, |ui| {
             ui.form(|ui| {
                 for slot in Slot::all().filter(|slot| !slot.derived()) {
-                    ui.field(&plain(slot), |ui| {
+                    ui.labelWith(&plain(slot), |ui| {
                         let mut color: Color = theme.palette.get(slot);
                         if ui.colorPicker(&mut color).tip("Pick this slot's colour").changed() {
                             theme.palette.set(slot, color);

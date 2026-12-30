@@ -2,7 +2,8 @@ use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 use trellis_gui::headless::{Capture, Role, Script, Shot, Widget, runUi};
 use trellis_gui::{
-    Action, Bind, Choices, GuiError, Key, KeyChord, KeyMode, Picked, Preset, Rolled, SelectItem, SelectStyle, Ui, Unit,
+    Action, Bind, Choices, GuiError, Key, KeyChord, KeyMode, Picked, Preset, Rolled, SelectItem, SelectStyle, Slot,
+    Theme, Ui, Unit,
 };
 
 const PASSWORD: &str = "hunter2";
@@ -159,6 +160,52 @@ fn inlineControlsLeaveWithTheirToggle() {
 
     let capture: Capture = drive(&["click:Tint", "wait:120"], &mut draw).unwrap();
     assert!(role(&capture, Role::Swatch).is_none());
+}
+
+#[test]
+fn aSwatchKeepsItsEdgeInsideItsRow() {
+    let theme: Theme = Preset::Skoot.theme().unwrap();
+    let mut color: Color = Color::WHITE;
+    let mut back: [u8; 4] = [0; 4];
+    let capture: Capture = drive(&["wait:3"], |ui| {
+        ui.setTheme(theme).unwrap();
+
+        ui.card("Box", |ui| {
+            ui.labelWith("Tint", |ui| ui.tint(&mut color).changed());
+        });
+        back = ui.color(Slot::Container).toRgba8();
+    })
+    .unwrap();
+
+    let rect: Rect = role(&capture, Role::Swatch).unwrap().m_rect;
+    let row: i32 = rect.center().y as i32;
+    let shade = |x: f32| capture.m_image.get(x as i32, row);
+    assert_eq!(shade(rect.right()), back);
+    assert_eq!(shade(rect.x - 1.0), back);
+
+    assert_ne!(shade(rect.right() - 1.0), back);
+}
+
+#[test]
+fn colourRowsLineUpWithTheirToggle() {
+    let mut on: bool = true;
+    let mut colors: [Color; 2] = [Color::WHITE; 2];
+    let capture: Capture = drive(&["wait:3"], |ui| {
+        let [first, second]: &mut [Color; 2] = &mut colors;
+        ui.toggleWith(&mut on, "Enabled", |ui| {
+            ui.tint(first);
+        });
+        ui.labelWith("Color 2", |ui| ui.tint(second).changed());
+    })
+    .unwrap();
+
+    let swatches: Vec<Rect> =
+        capture.m_tree.m_widgets.iter().filter(|row| row.m_role == Role::Swatch).map(|row| row.m_rect).collect();
+    let [first, second]: [Rect; 2] = swatches.try_into().unwrap();
+    assert_eq!((first.x, first.w), (second.x, second.w));
+
+    let label: Rect = find(&capture, "Color 2").unwrap().m_rect;
+    assert!(second.y >= label.y && second.bottom() <= label.bottom());
 }
 
 #[test]

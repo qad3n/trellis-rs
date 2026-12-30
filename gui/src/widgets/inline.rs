@@ -1,5 +1,6 @@
 use super::{Item, KeyChord, KeyMode, Look, check};
 use crate::context::{Id, Ui};
+use crate::headless::Role;
 use crate::layout::{Align, Axis, Memory, Region, Size};
 use crate::motion::{Fade, Part};
 use crate::response::{ItemState, Response, Sense};
@@ -74,6 +75,25 @@ impl<'f> Ui<'f> {
         })
     }
 
+    // label with controls at right edge
+    pub fn labelWith<R>(&mut self, label: &str, add: impl FnOnce(&mut Self) -> R) -> R {
+        let id: Id = self.makeId(("label", label));
+        let Span(span, asked): Span = *self.state::<Span>(id);
+        let height: f32 = self.lineHeight(asked);
+        let row: ItemState = self.openTall("label", label, height);
+        let skin: Style = self.theme().style;
+        // level with check box labels
+        let name: Rect = row.m_rect.translated(Vec2::new(0.0, -skin.check.lift));
+        let (name, _): (Rect, Rect) = name.splitLeft((name.w - span - skin.inline.gap).max(0.0));
+        self.rowLabel(&row, name, label);
+
+        let side: Side = Side { m_live: true, m_light: 1.0 };
+        let result: R = self.ended(id, &row, row.m_rect, side, add);
+
+        self.add(row, Look::None).said(Role::Label, label, "");
+        result
+    }
+
     // a narrow colour picker for the end of a row
     pub fn tint(&mut self, color: &mut Color) -> Response<'_, 'f> {
         let skin: Style = self.theme().style;
@@ -121,7 +141,7 @@ impl<'f> Ui<'f> {
         } else {
             0.0
         };
-        let line: f32 = skin.inline.height.unwrap_or(theme.sizes.entry).max(beside.min(theme.sizes.entry));
+        let line: f32 = self.lineHeight(beside);
         let row: Rect = self.place(Vec2::new(width, tall.max(line)));
         let press: Rect = Rect::new(row.x, row.y, lead + written, row.h);
         let mut state: ItemState = self.interact(id, press, Sense::click().focusable());
@@ -131,12 +151,7 @@ impl<'f> Ui<'f> {
         }
 
         if let Some(side) = side {
-            let line: Rect = Rect::new(row.x, row.y, row.w, line);
-            let blocked: bool = !state.m_enabled && self.interactive();
-
-            self.m_nextDisabled = false;
-
-            self.disabled(blocked, |ui| ui.beside(id, line, side, span, add));
+            self.ended(id, &state, Rect::new(row.x, row.y, row.w, line), side, add);
         }
 
         let look: Look = if wraps {
@@ -147,9 +162,25 @@ impl<'f> Ui<'f> {
         self.add(state, look)
     }
 
+    // one line or height controls ask for
+    fn lineHeight(&self, asked: f32) -> f32 {
+        let theme: &Theme = self.theme();
+        theme.style.inline.height.unwrap_or(theme.sizes.entry).max(asked.min(theme.sizes.entry))
+    }
+
+    // controls disabled along with row
+    fn ended<R>(&mut self, id: Id, state: &ItemState, row: Rect, side: Side, add: impl FnOnce(&mut Self) -> R) -> R {
+        let blocked: bool = !state.m_enabled && self.interactive();
+
+        self.m_nextDisabled = false;
+
+        self.disabled(blocked, |ui| ui.beside(id, row, side, add))
+    }
+
     // runs the controls so they end at the right edge of the row
-    fn beside(&mut self, id: Id, row: Rect, side: Side, span: f32, add: impl FnOnce(&mut Self)) {
+    fn beside<R>(&mut self, id: Id, row: Rect, side: Side, add: impl FnOnce(&mut Self) -> R) -> R {
         let skin: Style = self.theme().style;
+        let span: f32 = self.state::<Span>(id).0;
         let area: Id = id.with("side");
         let memory: Memory = self.memory(area);
         // the whole row wide so no control is cut short
@@ -162,12 +193,12 @@ impl<'f> Ui<'f> {
 
         let region: Region =
             Region::new(area, room, Axis::Horizontal, skin.inline.gap, Align::Center, Some(row.h), memory);
-        let closed: Option<Region> = self.faded(light, |ui| {
+        let (result, closed): (R, Option<Region>) = self.faded(light, |ui| {
             ui.id(area, |ui| {
                 ui.pushRegion(region);
 
-                add(ui);
-                ui.closeRegion()
+                let result: R = add(ui);
+                (result, ui.closeRegion())
             })
         });
         self.m_disabled -= u32::from(!side.m_live);
@@ -180,6 +211,7 @@ impl<'f> Ui<'f> {
 
             self.repaint();
         }
+        result
     }
 }
 
