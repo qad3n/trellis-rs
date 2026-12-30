@@ -23,9 +23,15 @@ namespace Trellis
 			internal string m_headerTitle;
 			internal string m_hoverText;
 			internal string m_scrollThumb;
+			// title bar colour without
+			internal string m_scrollTrack;
 			internal string m_sliderTrack;
 			// title bar colour without
 			internal string m_sunk;
+			// sunk colour without
+			internal string m_list;
+			// accent tint without
+			internal string m_picked;
 			// accent tint without
 			internal string m_divider;
 		}

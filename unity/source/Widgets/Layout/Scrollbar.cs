@@ -8,6 +8,7 @@ namespace Trellis
 		{
 			internal const float kMinThumb = 20f;
 			internal const float kHitPad = 6f;
+			internal const float kThumbInset = 1f;
 			internal const float kTrackEpsilon = 0.1f;
 			internal const int kHoverSalt = 0x5C8B;
 			internal const int kPresenceSalt = 0x3A17;
@@ -184,17 +185,22 @@ namespace Trellis
 
 			Rect thumbRect = Gui.snap(RectMath.create(x, thumbY, barW, thumbH));
 
-			Texture2D trackTexture = Theme.scrollTrack;
-
 			float aboveH = RectMath.y(thumbRect) - y;
 			if (aboveH > 0f)
-				Gui.drawSnapped(RectMath.create(x, y, barW, aboveH), trackTexture);
+				Theme.drawScrollTrack(RectMath.create(x, y, barW, aboveH));
 
 			float belowY = RectMath.yMax(thumbRect);
 
 			float belowH = y + trackH - belowY;
 			if (belowH > 0f)
-				Gui.drawSnapped(RectMath.create(x, belowY, barW, belowH), trackTexture);
+				Theme.drawScrollTrack(RectMath.create(x, belowY, barW, belowH));
+
+			if (Theme.skin.m_graded)
+			{
+				Theme.drawScrollTrack(thumbRect);
+
+				thumbRect = RectMath.inset(thumbRect, Gui.snapThickness(ScrollbarLayout.kThumbInset));
+			}
 
 			Gui.drawTexture(thumbRect, Theme.scrollThumb);
 

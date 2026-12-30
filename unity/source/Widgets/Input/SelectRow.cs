@@ -107,7 +107,7 @@ namespace Trellis
 			float titleTop = Widgets.m_selectCompact ? top + (rowH - SelectLayout.kTitleH) * 0.5f : top + SelectLayout.kTopPad;
 
 			float textRight = Widgets.m_selectChips == null ? rightX : Widgets.rowChips(rightX, Badges.rowY(rowRect), Widgets.m_selectChips, item.m_chipMask, textX + SelectLayout.kTitleMin);
-			UiText.fittedLabel(RectMath.create(textX, titleTop, textRight - textX, SelectLayout.kTitleH), item.m_title, Theme.label, TextAnchor.MiddleLeft);
+			UiText.fittedLabel(RectMath.create(textX, titleTop, textRight - textX, SelectLayout.kTitleH), item.m_title, Theme.rowLabel(index == Widgets.m_selectSelected), TextAnchor.MiddleLeft);
 			if (!Widgets.m_selectCompact)
 				UiText.fittedLabel(RectMath.create(textX, top + SelectLayout.kTopPad + SelectLayout.kTitleH, textRight - textX, SelectLayout.kDetailH), item.m_detail, Theme.valueLabel, TextAnchor.MiddleLeft);
 

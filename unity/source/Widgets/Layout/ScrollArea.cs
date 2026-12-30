@@ -7,8 +7,7 @@ namespace Trellis
 	{
 		internal static class ScrollLayout
 		{
-			internal const float kBarWidth = 8f;
-			internal const float kWideBar = 10f;
+			internal const float kBarWidth = 10.5f;
 			internal const float kGutter = ThemeConstants.Space.kSnug;
 			internal const float kSpeed = 40f;
 			internal const float kSlowSpeed = 30f;

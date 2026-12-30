@@ -11,7 +11,7 @@ namespace Trellis
 			internal const float kHeight = 4f;
 			internal const float kReach = ArrowShape.kWidth * 0.5f;
 			internal const float kStroke = 2f;
-			internal const float kWedgeRight = 6f;
+			internal const float kWedgeRight = 10f;
 			internal const float kChevronRight = 10f;
 			internal const float kShadeLift = 1f;
 			// room around shape for soft edges
@@ -21,8 +21,8 @@ namespace Trellis
 			internal const int kTexelsH = ((int)ArrowShape.kHeight + ArrowShape.kMargin * 2) * ArrowShape.kTexels;
 		}
 
-		private static readonly Color kArrowInk = ColorHex.parse("A2A2A2");
-		private static readonly Color kArrowShade = ColorHex.parse("0A0A0A");
+		private static readonly Color kArrowInk = ColorHex.parse("989898");
+		private static readonly Color kArrowShade = ColorHex.parse("000000");
 
 		private static Texture2D m_wedge;
 		private static Texture2D m_wedgeShade;

@@ -18,6 +18,6 @@ namespace Trellis
 			Theme.drawFrame(rowRect, ColorMath.withAlpha(accentColor, ThemeConstants.kAlphaEdge), Theme.borderWidth, 0f);
 		}
 
-		internal static void drawHighlight(Rect rowRect) => Gui.fillRect(rowRect, Theme.kSelectionTint);
+		internal static void drawHighlight(Rect rowRect) => Theme.drawPicked(rowRect);
 	}
 }

@@ -124,12 +124,15 @@ namespace Trellis
 				return;
 
 			if (selected)
-				Gui.drawSnapped(rowRect, Theme.accentFaint);
+				Theme.drawPicked(rowRect);
 
 			if (hoverT <= ListLayout.kHoverEpsilon)
 				return;
 
-			Widgets.drawFaded(rowRect, Theme.accentFaint, hoverT);
+			if (!Theme.skin.m_graded)
+				Widgets.drawFaded(rowRect, Theme.accentFaint, hoverT);
+			else if (!selected)
+				Theme.drawChrome(rowRect, Theme.kItemChrome, hoverT, false);
 		}
 
 		internal static void emptyList(float x, float y, float w, float listH, string message)

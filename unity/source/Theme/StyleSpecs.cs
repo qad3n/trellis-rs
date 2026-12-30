@@ -19,7 +19,7 @@ namespace Trellis
 				m_widgetHover = "272727",
 				m_widgetPressed = "1E1E1E",
 				m_border = "0C0C0C",
-				m_widgetBorder = "323232",
+				m_widgetBorder = "0C0C0C",
 				m_text = "CDCDCD",
 				m_muted = "989898",
 				m_containerBorder = "0C0C0C",
@@ -27,8 +27,12 @@ namespace Trellis
 				m_headerTitle = "CDCDCD",
 				m_hoverText = "CDCDCD",
 				m_scrollThumb = "414141",
-				m_sliderTrack = "444444",
+				m_scrollTrack = "282828",
+				m_sliderTrack = "464646",
 				m_sunk = "171717",
+				m_list = "232323",
+				// 1A1A1A rounds up a shade when drawn
+				m_picked = "191919",
 				m_divider = "282828"
 			},
 			m_sizes = new StyleSpec.Sizes
@@ -37,10 +41,10 @@ namespace Trellis
 				m_tabH = 40f,
 				m_tabGap = 6f,
 				m_tabsTop = 13f,
-				m_scrollbar = 4f,
+				m_scrollbar = 10.5f,
 				m_check = 12f,
 				m_checkGap = 12f,
-				m_track = 10f,
+				m_track = 10.5f,
 				m_listPad = 2f
 			},
 			m_block = new StyleSpec.Block
@@ -54,7 +58,7 @@ namespace Trellis
 				m_line = true,
 				m_filled = true
 			},
-			m_rings = new[] { new StyleSpec.Ring("0A0A0A", 1f), new StyleSpec.Ring("3C3C3C", 1f), new StyleSpec.Ring("282828", 3f), new StyleSpec.Ring("3C3C3C", 1f) },
+			m_rings = new[] { new StyleSpec.Ring("0C0C0C", 1f), new StyleSpec.Ring("3C3C3C", 1f), new StyleSpec.Ring("282828", 3f), new StyleSpec.Ring("3C3C3C", 1f) },
 			m_page = VectorMath.v4(19f, 15f, 3f, 18f),
 			m_reserve = 16f,
 			m_dim = 1f,

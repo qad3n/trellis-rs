@@ -85,7 +85,11 @@ namespace Trellis
 			internal GUIStyle m_lit;
 			internal float m_top = 1f;
 			internal float m_foot = 1f;
+			// taken off each channel at foot
+			internal float m_drop;
 			internal bool m_flips;
+			// second line inside edge
+			internal Color m_line;
 
 			internal void set(Color normalFill, Color normalBorder, Color hoverFill, Color hoverBorder, Color activeFill, Color activeBorder)
 			{
@@ -104,6 +108,9 @@ namespace Trellis
 				m_foot = foot;
 				m_flips = flips;
 			}
+
+			internal Color topOf(Color fill) => ColorMath.shade(fill, m_top);
+			internal Color footOf(Color fill) => ColorMath.lowered(ColorMath.shade(fill, m_foot), m_drop);
 		}
 
 		private static class BaseHex
@@ -117,17 +124,24 @@ namespace Trellis
 		private static class Grade
 		{
 			internal const int kRampRows = 16;
-			internal const float kWidget = 0.87f;
-			internal const float kStrong = 0.62f;
-			internal const float kCheck = 0.67f;
-			internal const float kFill = 0.52f;
-			internal const float kTrack = 0.77f;
+			internal const float kWidget = 0.88f;
+			internal const float kDropdownTop = 0.78f;
+			internal const float kStrongDrop = 60f / 255f;
+			internal const float kCheckDrop = 40f / 255f;
+			internal const float kCheck = 0.63f;
+			internal const float kTrack = 0.714f;
 			internal const float kLift = 1.13f;
-			internal static readonly Color kCheckOff = ColorHex.parse("4C4C4C");
-			internal static readonly Color kItem = ColorHex.parse("1B1B1B");
+			internal static readonly Color kCheckOff = ColorHex.parse("505050");
+			internal static readonly Color kItem = ColorHex.parse("191919");
+			internal static readonly Color kField = ColorHex.parse("191919");
+			internal static readonly Color kDropdown = ColorHex.parse("242424");
+			internal static readonly Color kDropdownLit = ColorHex.parse("2E2E2E");
+			internal static readonly Color kLine = ColorHex.parse("323232");
+			internal static readonly Color kFrame = ColorHex.parse("282828");
+			internal static readonly Color kLineLit = ColorMath.withAlpha(ColorMath.kWhite, 0.15f);
 			internal static readonly Color kTabInk = ColorHex.parse("A0A0A0");
 			internal static readonly Color kTabLit = ColorHex.parse("D4D4D4");
-			internal static readonly Color kSheet = ColorHex.parse("212121");
+			internal static readonly Color kSheet = ColorHex.parse("232323");
 		}
 
 		private static class Weave
@@ -270,11 +284,14 @@ namespace Trellis
 		public static Color AccentColor = ColorHex.parse("00AAFF");
 
 		internal static Color m_accent;
-		private static Color m_accentHover;
+		internal static Color m_accentHover;
 		private static Color m_accentDim;
 		private static Color m_popupBorder;
 		private static Color m_sectionTitle;
 		private static Color m_accentFaint;
+		private static Color m_pickedFill;
+		private static Color m_listFill;
+		private static Color m_scrollTrack;
 		private static Color m_accentGlow;
 		private static Color m_blockBorder;
 		private static bool m_initialized;
@@ -345,11 +362,12 @@ namespace Trellis
 		internal static GUIStyle tacticalHover { get; private set; }
 		internal static GUIStyle valueLabel { get; private set; }
 		internal static GUIStyle valueLit { get; private set; }
+		private static GUIStyle labelPicked { get; set; }
+		private static GUIStyle valuePicked { get; set; }
 		internal static GUIStyle badgeLabel { get; private set; }
 		internal static GUIStyle badgeDark { get; private set; }
 		internal static Texture2D divider { get; private set; }
 		internal static Texture2D disclosureHover { get; private set; }
-		internal static Texture2D scrollTrack { get; private set; }
 		internal static Texture2D scrollThumb { get; private set; }
 		internal static GUIStyle espLabel { get; private set; }
 		internal static GUIStyle espShadow { get; private set; }
@@ -656,7 +674,20 @@ namespace Trellis
 				Gui.drawSnapped(rect, Theme.disclosureHover);
 		}
 
-		internal static void drawLog(Rect rect) => Theme.drawBox(rect, Theme.sunkFill, Surfaces.m_subtleBorder, Theme.cornerR, Theme.borderWidth);
+		internal static void drawBanner(Rect rect, Color accent)
+		{
+			Theme.drawBox(rect, Theme.blockFill, Surfaces.m_subtleBorder, 0f, Theme.borderWidth);
+			Theme.drawLine(rect, Grade.kFrame, 0f);
+
+			BoxMetrics box = BoxMetrics.measure(rect, 0f, Theme.borderWidth);
+			if (!box.empty)
+				Theme.drawAccent(RectMath.inset(box.inner, box.m_border), accent, 0f, box.m_border);
+		}
+
+		// textures crush dark greys to black
+		internal static void drawPicked(Rect rect) => Theme.drawBox(rect, Theme.m_pickedFill, Surfaces.kTransparent, 0f, 0f);
+		internal static void drawScrollTrack(Rect rect) => Theme.drawBox(rect, Theme.m_scrollTrack, Surfaces.kTransparent, 0f, 0f);
+		internal static void drawLog(Rect rect) => Theme.drawBox(rect, Theme.m_listFill, Surfaces.m_subtleBorder, Theme.cornerR, Theme.borderWidth);
 
 		internal static void drawTitle(Rect windowRect, float bandH, float accentH, Color overlay)
 		{
@@ -877,8 +908,8 @@ namespace Trellis
 			Color onFill = ColorMath.lerpVisible(Theme.kCheckOn.m_normalFill, Theme.kCheckOn.m_hoverFill, hoverT);
 
 			Color onBorder = ColorMath.lerpVisible(Theme.kCheckOn.m_normalBorder, Theme.kCheckOn.m_hoverBorder, hoverT);
-			float foot = FastMath.lerp(Theme.kCheckOff.m_foot, Theme.kCheckOn.m_foot, onT);
-			Theme.drawGraded(rect, ColorMath.lerpVisible(offFill, onFill, onT), 1f, foot, ColorMath.lerpVisible(offBorder, onBorder, onT), Theme.controlR);
+			Color foot = ColorMath.lerpVisible(Theme.kCheckOff.footOf(offFill), Theme.kCheckOn.footOf(onFill), onT);
+			Theme.drawGraded(rect, ColorMath.lerpVisible(offFill, onFill, onT), foot, ColorMath.lerpVisible(offBorder, onBorder, onT), Theme.controlR);
 		}
 
 		// return end of fill
@@ -899,6 +930,9 @@ namespace Trellis
 		}
 
 		internal static void drawField(Rect rect, bool hovered, bool focused) => Theme.drawState(rect, Theme.kFieldChrome, hovered ? 1f : 0f, focused, Theme.controlR);
+
+		internal static GUIStyle rowLabel(bool picked) => picked && Theme.skin.m_graded ? Theme.labelPicked : Theme.label;
+		internal static GUIStyle rowValue(bool picked) => picked && Theme.skin.m_graded ? Theme.valuePicked : Theme.valueLabel;
 
 		internal static GUIStyle derive(GUIStyle source)
 		{
@@ -1271,27 +1305,35 @@ namespace Trellis
 
 			Theme.kButtonChrome.grade(1f, graded ? Grade.kWidget : 1f, graded);
 
-			Theme.kDangerChrome.grade(1f, graded ? Grade.kStrong : 1f, graded);
+			Theme.kDangerChrome.grade(1f, 1f, graded);
+			Theme.kDangerChrome.m_drop = graded ? Grade.kStrongDrop : 0f;
 
-			Theme.kPopupChrome.grade(1f, graded ? Grade.kStrong : 1f, graded);
+			Theme.kPopupChrome.grade(1f, 1f, graded);
+			Theme.kPopupChrome.m_drop = graded ? Grade.kStrongDrop : 0f;
 
-			Theme.kSubTab.grade(graded ? Grade.kWidget : 1f, 1f);
+			Theme.kSubTab.grade(1f, graded ? Grade.kWidget : 1f, graded);
 
-			Theme.kActiveSub.grade(graded ? Grade.kWidget : 1f, 1f);
+			Theme.kDropdownChrome.grade(graded ? Grade.kDropdownTop : 1f, 1f);
 
-			Theme.kDropdownChrome.grade(graded ? Grade.kWidget : 1f, 1f);
-
-			Theme.kDropdownOpen.grade(graded ? Grade.kWidget : 1f, 1f);
-
-			Theme.kFieldChrome.grade(graded ? Grade.kWidget : 1f, 1f);
+			Theme.kDropdownOpen.grade(graded ? Grade.kDropdownTop : 1f, 1f);
 
 			Theme.kCheckOff.grade(1f, graded ? Grade.kCheck : 1f);
 
-			Theme.kCheckOn.grade(1f, graded ? Grade.kFill : 1f);
+			Theme.kCheckOn.m_drop = graded ? Grade.kCheckDrop : 0f;
 
 			Theme.kTrackChrome.grade(Grade.kTrack, 1f);
 
-			Theme.kTrackFill.grade(1f, Grade.kFill);
+			Theme.kTrackFill.m_drop = Grade.kStrongDrop;
+
+			Color line = graded ? Grade.kLine : Surfaces.kTransparent;
+			Theme.kButtonChrome.m_line = line;
+			Theme.kSubTab.m_line = line;
+			Theme.kActiveSub.m_line = line;
+			Theme.kFieldChrome.m_line = line;
+
+			Color lineLit = graded ? Grade.kLineLit : Surfaces.kTransparent;
+			Theme.kDangerChrome.m_line = lineLit;
+			Theme.kPopupChrome.m_line = lineLit;
 
 			if (!graded)
 				return;
@@ -1315,13 +1357,13 @@ namespace Trellis
 
 			Theme.kSubTab.set(Surfaces.m_surface1, edge, Surfaces.m_surface2, edge, Surfaces.m_surface1, edge);
 
-			Theme.kActiveSub.set(Surfaces.m_surface2, edge, Surfaces.m_surface2, edge, Surfaces.m_surface2, edge);
+			Theme.kActiveSub.set(Theme.m_pickedFill, edge, Theme.m_pickedFill, edge, Theme.m_pickedFill, edge);
 
-			Theme.kDropdownChrome.set(Surfaces.m_surface1, edge, Surfaces.m_surface2, edge, Surfaces.m_surface2, edge);
+			Theme.kDropdownChrome.set(Grade.kDropdown, edge, Grade.kDropdownLit, edge, Grade.kDropdownLit, edge);
 
-			Theme.kDropdownOpen.set(Surfaces.m_surface2, edge, Surfaces.m_surface2, edge, Surfaces.m_surface2, edge);
+			Theme.kDropdownOpen.set(Grade.kDropdownLit, edge, Grade.kDropdownLit, edge, Grade.kDropdownLit, edge);
 
-			Theme.kFieldChrome.set(Surfaces.m_surface1, edge, Surfaces.m_surface2, edge, Surfaces.m_surface2, focus);
+			Theme.kFieldChrome.set(Grade.kField, edge, Grade.kField, edge, Grade.kField, focus);
 
 			Theme.kItemChrome.set(clear, clear, item, clear, item, clear);
 
@@ -1358,6 +1400,9 @@ namespace Trellis
 			Theme.m_popupBorder = Theme.slot(ThemeSlot.PopupBorder, Theme.fixedOr(palette.m_popupBorder, ColorMath.lerp(Theme.m_accent, Surfaces.m_borderColor, ThemeConstants.kBorderMix)));
 			Theme.m_sectionTitle = Theme.slot(ThemeSlot.HeaderTitle, Theme.fixedOr(palette.m_headerTitle, ThemeConstants.kTitle.apply(ah, aS, av)));
 			Theme.m_accentFaint = ColorMath.fade(Theme.m_accent, Theme.accentAlpha(ThemeConstants.kAlphaDim));
+			Theme.m_listFill = palette.m_list == null ? Theme.sunkFill : ColorMath.fade(ColorHex.parse(palette.m_list), Theme.blockAlpha);
+			Theme.m_scrollTrack = Theme.fixedOr(palette.m_scrollTrack, Surfaces.m_mantle);
+			Theme.m_pickedFill = Theme.fixedOr(palette.m_picked, Theme.m_accentFaint);
 			Theme.m_accentGlow = ColorMath.fade(Theme.m_accent, Theme.accentAlpha(ThemeConstants.kAlphaGlow));
 			Theme.m_accentBright = ThemeConstants.kBright.apply(ah, aS, av);
 			Theme.m_blockBorder = Theme.slot(ThemeSlot.ContainerBorder, Theme.fixedOr(palette.m_containerBorder, ColorMath.lerp(Surfaces.m_subtleBorder, Theme.m_accent, ThemeConstants.kBorderTint)));
@@ -1406,7 +1451,6 @@ namespace Trellis
 			Theme.fadeTop = Theme.createFade(true);
 			Theme.fadeBottom = Theme.createFade(false);
 			Theme.sliderTrack = Theme.createFlat(() => Theme.m_trackFill);
-			Theme.scrollTrack = Theme.createFlat(() => Surfaces.m_mantle);
 			Theme.scrollThumb = Theme.createFlat(Theme.scrollHover);
 			Theme.thumbHover = Theme.createFlat(Theme.scrollGlow);
 			Theme.m_ramp = Theme.createRamp();
@@ -1439,10 +1483,11 @@ namespace Trellis
 		private static Color inkOn(Color fill) => ColorMath.relativeLuminance(fill) > OnAccent.kLightLuminance ? Theme.darkInk() : Theme.lightInk();
 		private static Color darkInk() => ColorMath.relativeLuminance(Surfaces.m_base) < ColorMath.relativeLuminance(Text.m_primary) ? Surfaces.m_base : Text.m_primary;
 		private static Color lightInk() => ColorMath.relativeLuminance(Surfaces.m_base) < ColorMath.relativeLuminance(Text.m_primary) ? Text.m_primary : Surfaces.m_base;
+		private static Color dropdownInk() => Theme.skin.m_graded ? Text.m_secondary : Text.m_primary;
 		private static Color tabInk() => Theme.skin.m_joined ? Grade.kTabInk : Text.m_secondary;
 		private static Color tabLit() => Theme.skin.m_joined ? Grade.kTabLit : Text.m_primary;
 		private static Color subLit() => Theme.skin.m_joined ? Grade.kTabLit : Text.m_secondary;
-		private static Color scrollHover() => ColorMath.fade(Theme.m_scrollFill, ThemeConstants.kAlphaHover);
+		private static Color scrollHover() => Theme.skin.m_graded ? Theme.m_scrollFill : ColorMath.fade(Theme.m_scrollFill, ThemeConstants.kAlphaHover);
 		private static Color scrollGlow() => ColorMath.fade(Theme.m_scrollFill, ThemeConstants.kAlphaGlow);
 		private static Color faintColor() => ColorMath.fade(Theme.m_accent, Theme.accentAlpha(ThemeConstants.kAlphaFaint));
 		private static Color acuteColor() => Theme.fixedOr(Theme.skin.m_palette.m_divider, ColorMath.fade(Theme.m_accent, Theme.accentAlpha(ThemeConstants.kAlphaAcute)));
@@ -1494,12 +1539,12 @@ namespace Trellis
 			Theme.activeSub = Theme.recolor(Theme.subTab, () => Theme.skin.m_joined ? Theme.m_accent : Text.m_primary);
 			Theme.activeSub.fontStyle = FontStyle.Bold;
 			Theme.kActiveSub.m_style = Theme.activeSub;
-			Theme.dropdownButton = Theme.createStyle(font, FontSizes.kCompact, () => Text.m_primary);
+			Theme.dropdownButton = Theme.createStyle(font, FontSizes.kCompact, Theme.dropdownInk);
 			Theme.dropdownButton.alignment = TextAnchor.MiddleLeft;
 			Theme.dropdownButton.padding = new RectOffset(Theme.Pad.kDropdownLeft, Theme.Pad.kDropdownRight, Theme.Pad.kTop, Theme.Pad.kBottom);
 			Theme.dropdownButton.clipping = TextClipping.Clip;
 			Theme.kDropdownChrome.m_style = Theme.dropdownButton;
-			Theme.dropdownOpen = Theme.recolor(Theme.dropdownButton, () => Text.m_primary);
+			Theme.dropdownOpen = Theme.recolor(Theme.dropdownButton, Theme.dropdownInk);
 			Theme.kDropdownOpen.m_style = Theme.dropdownOpen;
 			Theme.keybindCapture = Theme.recolor(Theme.dropdownButton, () => Text.m_primary);
 			Theme.kKeybindCapture.m_style = Theme.keybindCapture;
@@ -1539,6 +1584,10 @@ namespace Trellis
 			Theme.valueLabel.richText = true;
 			Theme.valueLabel.clipping = TextClipping.Clip;
 			Theme.valueLit = Theme.recolor(Theme.valueLabel, () => Text.m_primary);
+			Theme.labelPicked = Theme.recolor(Theme.label, () => Theme.m_accent);
+			Theme.labelPicked.fontStyle = FontStyle.Bold;
+			Theme.valuePicked = Theme.recolor(Theme.valueLabel, () => Theme.m_accent);
+			Theme.valuePicked.fontStyle = FontStyle.Bold;
 			Theme.badgeLabel = Theme.createStyle(font, FontSizes.kSmall, Theme.lightInk);
 			Theme.badgeLabel.fontStyle = FontStyle.Bold;
 			Theme.badgeLabel.richText = true;
@@ -1710,28 +1759,41 @@ namespace Trellis
 
 			if (active)
 			{
-				bool flips = chrome.m_flips;
-				Theme.drawGraded(rect, chrome.m_activeFill, flips ? chrome.m_foot : chrome.m_top, flips ? chrome.m_top : chrome.m_foot, chrome.m_activeBorder, radius);
+				Color top = chrome.topOf(chrome.m_activeFill);
+				Color foot = chrome.footOf(chrome.m_activeFill);
+				Theme.drawGraded(rect, chrome.m_flips ? foot : top, chrome.m_flips ? top : foot, chrome.m_activeBorder, radius);
+				Theme.drawLine(rect, chrome.m_line, radius);
 				return;
 			}
 
 			Color fill = ColorMath.lerpVisible(chrome.m_normalFill, chrome.m_hoverFill, hoverT);
 			Color border = ColorMath.lerpVisible(chrome.m_normalBorder, chrome.m_hoverBorder, hoverT);
-			Theme.drawGraded(rect, fill, chrome.m_top, chrome.m_foot, border, radius);
+			Theme.drawGraded(rect, chrome.topOf(fill), chrome.footOf(fill), border, radius);
+			Theme.drawLine(rect, chrome.m_line, radius);
 		}
 
-		private static void drawGraded(Rect rect, Color fill, float top, float foot, Color border, float radius)
+		private static void drawLine(Rect rect, Color line, float radius)
 		{
-			Theme.drawBox(rect, ColorMath.shade(fill, foot), border, radius, Theme.borderWidth);
+			if (line.a <= 0f)
+				return;
 
-			if (top == foot || fill.a <= 0f)
+			BoxMetrics box = BoxMetrics.measure(rect, radius, Theme.borderWidth);
+			if (!box.empty)
+				Theme.drawFrame(box.inner, line, box.m_border, box.innerRadius);
+		}
+
+		private static void drawGraded(Rect rect, Color top, Color foot, Color border, float radius)
+		{
+			Theme.drawBox(rect, foot, border, radius, Theme.borderWidth);
+
+			if (ColorMath.approxEqual(top, foot) || top.a <= 0f)
 				return;
 
 			BoxMetrics box = BoxMetrics.measure(rect, radius, border.a > 0f ? Theme.borderWidth : 0f);
 			if (box.empty)
 				return;
 
-			Theme.drawRegion(box, box.m_outer, Theme.m_ramp, ColorMath.shade(fill, top));
+			Theme.drawRegion(box, box.m_outer, Theme.m_ramp, top);
 		}
 
 		private static void fillBox(in BoxMetrics box, Color fill, bool framed)

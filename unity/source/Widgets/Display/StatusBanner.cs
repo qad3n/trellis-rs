@@ -36,7 +36,12 @@ namespace Trellis
 
 			float gap = detailH > 0f ? BannerLayout.kTitleGap : 0f;
 			height = BannerLayout.kPadY * 2f + titleH + gap + detailH;
-			Widgets.rowAccent(RectMath.create(x, y, width, height), accent);
+
+			Rect plate = RectMath.create(x, y, width, height);
+			if (Theme.skin.m_graded)
+				Theme.drawBanner(plate, accent);
+			else
+				Widgets.rowAccent(plate, accent);
 
 			float textX = x + BannerLayout.kPadX;
 			Gui.label(RectMath.create(textX, y + BannerLayout.kPadY, textW, titleH), titleText, titleStyle);

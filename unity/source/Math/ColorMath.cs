@@ -380,6 +380,8 @@ namespace Trellis
 
 		internal static Color shade(Color color, float multiplier = 0.8f) => ColorMath.rgba(color.r * multiplier, color.g * multiplier, color.b * multiplier, color.a);
 
+		internal static Color lowered(Color color, float drop) => ColorMath.rgba(FastMath.max(0f, color.r - drop), FastMath.max(0f, color.g - drop), FastMath.max(0f, color.b - drop), color.a);
+
 		internal static Color peakNormalized(Color color)
 		{
 			float peak = FastMath.max(color.r, FastMath.max(color.g, color.b));
