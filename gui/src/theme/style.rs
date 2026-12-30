@@ -397,6 +397,12 @@ sections! {
     list: ListStyle {
         branch: f32 = 0.4,
         dot: f32 = 0.75,
+        // row height override
+        row: Option<f32> = None,
+        // text start override
+        left: Option<f32> = None,
+        // search field shares top edge
+        joined: bool = false,
         // box around the rows of a list or table
         fill: Option<Tint> = None,
         edge: Option<Tint> = None,

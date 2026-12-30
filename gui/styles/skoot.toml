@@ -218,6 +218,9 @@ chosen = "ink"
 plate = "#1a1a1a"
 
 [style.list]
+row = 18.0
+left = 10.0
+joined = true
 fill = "#232323"
 edge = "widget_border"
 

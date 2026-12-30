@@ -301,7 +301,7 @@ impl<'f> Ui<'f> {
             self.size(size);
         }
 
-        let row: f32 = self.pitch(theme.sizes.row);
+        let row: f32 = self.pitch(theme.style.list.row.unwrap_or(theme.sizes.row));
         let reveal: Option<usize> = list.m_reveal.take();
         let mods: Modifiers = self.events().mods();
         let secondary: bool = self.events().button(PointerButton::Secondary).m_pressed;
@@ -402,6 +402,12 @@ impl<'f> Ui<'f> {
         let joined: bool = list.m_bar && self.barWidth(1) + self.moreWidth() <= room;
         if !joined {
             self.input(search, hint).tip(tip);
+
+            if self.theme().style.list.joined && !list.m_bar {
+                // both boxes share one edge
+                let lap: f32 = self.region().gap() + self.theme().sizes.border;
+                self.region().advance(-lap);
+            }
             return;
         }
 
@@ -539,6 +545,12 @@ pub(crate) struct Decor {
 
 // one list row with its selection and hover fill and the label cut to fit, set in by the lead on the left and the
 // trail on the right
+fn textRoom(theme: &Theme, rect: Rect) -> Rect {
+    let right: f32 = theme.spacing.sm;
+    let left: f32 = theme.style.list.left.unwrap_or(right);
+    Rect::new(rect.x + left, rect.y, (rect.w - left - right).max(0.0), rect.h)
+}
+
 pub(crate) fn paintRow(
     ui: &mut Ui<'_>,
     state: &ItemState,
@@ -550,7 +562,7 @@ pub(crate) fn paintRow(
 ) {
     let theme: Theme = *ui.theme();
     let rect: Rect = state.m_rect;
-    let padded: Rect = super::padded(&theme, rect);
+    let padded: Rect = textRoom(&theme, rect);
     let inner: Rect = Rect::new(padded.x + lead, padded.y, (padded.w - lead - trail).max(0.0), padded.h);
     let size: f32 = theme.fonts.compact;
     let face: Face = if selected { Face::Bold } else { Face::Sans };
@@ -581,7 +593,7 @@ fn paintBranches(ui: &mut Ui<'_>, row: Rect, depth: u32, below: impl Fn(u32) -> 
     let skin: Style = ui.theme().style;
     let theme: Theme = *ui.theme();
     let step: f32 = theme.spacing.lg;
-    let padded: Rect = super::padded(&theme, row);
+    let padded: Rect = textRoom(&theme, row);
     let thickness: f32 = theme.sizes.border;
     let color: Color = theme.palette.get(Slot::Border);
     let middle: f32 = row.y + row.h * 0.5;
