@@ -1,7 +1,7 @@
 use crate::guard::guard;
 use crate::live::{self, Scope};
 use crate::text::Text;
-use trellis_gui::{OpenReveal, OpenSection, Stack, Ui};
+use trellis_gui::{Id, OpenPage, OpenReveal, OpenSection, Stack, Ui};
 
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_end() { guard("ui_end", || live::with(live::close)); }
@@ -19,6 +19,18 @@ pub extern "C" fn ui_begin_key(key: Text) {
     begin("ui_begin_key", |ui| {
         ui.beginId(key.read());
         Scope::Key
+    });
+}
+
+// view of one switch, last one fade out below
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_begin_view(key: Text, view: Text) {
+    begin("ui_begin_view", |ui| {
+        let (id, view): (Id, String) = (ui.makeId(("view", key.read())), view.read());
+        let open: OpenPage = ui.beginPage(id, &view);
+
+        ui.beginId(("view", view));
+        Scope::View(open)
     });
 }
 

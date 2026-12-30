@@ -10,6 +10,7 @@ use super::{Id, Ui};
 use crate::motion::{Clock, Fade, Motion, Part, Prefs, Profile};
 use crate::response::ItemState;
 use crate::theme::Slot;
+pub use page::OpenPage;
 pub use reveal::OpenReveal;
 pub(crate) use sheet::OpenSheet;
 pub use surface::Exit;

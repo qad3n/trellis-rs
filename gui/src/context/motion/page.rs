@@ -4,6 +4,7 @@ use crate::motion::{Clock, Fade, Motion, Part};
 use crate::paint::{Snapshot, Tape};
 use std::hash::Hash;
 use trellis_core::Vec2;
+use trellis_core::math::Rect;
 
 // the page a switch showed last and the ghost of the one before
 #[derive(Clone, Debug, Default)]
@@ -12,6 +13,15 @@ struct Page {
     m_incoming: Motion,
     m_left: Option<Id>,
     m_ghost: Option<Fading>,
+}
+
+// a page begun and not ended yet
+#[derive(Debug)]
+#[must_use]
+pub struct OpenPage {
+    m_key: Id,
+    m_tape: Tape,
+    m_alpha: f32,
 }
 
 impl Page {
@@ -30,6 +40,14 @@ impl Ui<'_> {
     // a page of a switch such as a tab body, the one it replaced fading out as a ghost below it that never
     // takes input while the new one fades in
     pub fn page<R>(&mut self, id: Id, key: impl Hash, add: impl FnOnce(&mut Self) -> R) -> R {
+        let open: OpenPage = self.beginPage(id, key);
+        let result: R = add(self);
+
+        self.endPage(open);
+        result
+    }
+
+    pub fn beginPage(&mut self, id: Id, key: impl Hash) -> OpenPage {
         self.flushItem();
 
         let current: Id = id.with(key);
@@ -51,7 +69,11 @@ impl Ui<'_> {
 
             self.m_gui.m_moving |= !ghost.m_light.rest();
 
-            self.m_gui.m_painter.replay(&ghost.m_snapshot, alpha, Vec2::ZERO, None);
+            // page size may change between pages
+            let origin: Vec2 = self.m_gui.m_painter.origin();
+            let room: Option<Rect> = self.m_gui.m_painter.clip().map(|clip| clip.translated(-origin));
+            self.m_gui.m_painter.replay(&ghost.m_snapshot, alpha, Vec2::ZERO, room);
+
             if ghost.m_light.dark() {
                 page.m_ghost = None;
             }
@@ -66,13 +88,13 @@ impl Ui<'_> {
         let previous: f32 = self.m_gui.m_painter.alpha();
         self.m_gui.m_painter.setAlpha(previous * incoming);
 
-        let tape: Tape = self.m_gui.m_painter.startTape();
-        let result: R = add(self);
+        OpenPage { m_key: current, m_tape: self.m_gui.m_painter.startTape(), m_alpha: previous }
+    }
 
+    pub fn endPage(&mut self, open: OpenPage) {
         self.flushItem();
 
-        self.m_gui.m_painter.endTape(current, tape);
-        self.m_gui.m_painter.setAlpha(previous);
-        result
+        self.m_gui.m_painter.endTape(open.m_key, open.m_tape);
+        self.m_gui.m_painter.setAlpha(open.m_alpha);
     }
 }

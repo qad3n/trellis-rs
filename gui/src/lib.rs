@@ -18,8 +18,8 @@ mod theme;
 mod widgets;
 
 pub use context::{
-    Exit, Gui, Id, OpenBox, OpenFade, OpenInset, OpenLayer, OpenPlace, OpenReveal, OpenStack, OpenZoom, Shared,
-    Storage, Ui,
+    Exit, Gui, Id, OpenBox, OpenFade, OpenInset, OpenLayer, OpenPage, OpenPlace, OpenReveal, OpenStack, OpenZoom,
+    Shared, Storage, Ui,
 };
 pub use dock::{Dock, Home, View};
 pub use error::GuiError;

@@ -2,7 +2,7 @@ pub(crate) use focus::Hold;
 pub use gui::Gui;
 pub use id::Id;
 pub(crate) use motion::OpenSheet;
-pub use motion::{Exit, OpenReveal};
+pub use motion::{Exit, OpenPage, OpenReveal};
 pub(crate) use open::OpenSunk;
 pub use open::{OpenBox, OpenFade, OpenInset, OpenLayer, OpenPlace, OpenStack};
 pub use shared::Shared;
