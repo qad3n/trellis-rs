@@ -31,6 +31,7 @@ namespace Trellis
 
 		private static readonly FieldLayout kAreaLayout = new FieldLayout();
 		private static readonly Dictionary<GUIStyle, GUIStyle> kStyles = new Dictionary<GUIStyle, GUIStyle>();
+		private static readonly Dictionary<GUIStyle, GUIStyle> kLitStyles = new Dictionary<GUIStyle, GUIStyle>();
 
 		private static string m_stateName;
 		private static int m_cursor;
@@ -584,7 +585,7 @@ namespace Trellis
 				}
 
 				float textW = FastMath.max(RectMath.w(rect), FieldEditor.m_padLeft + FieldEditor.offset(FieldEditor.m_prefixCount - 1) + FieldEditor.m_padRight);
-				Gui.label(RectMath.create(-FieldEditor.m_scrollX, 0f, FieldEditor.m_scrollX + textW, RectMath.h(rect)), display, FieldEditor.plainStyle(style));
+				Gui.label(RectMath.create(-FieldEditor.m_scrollX, 0f, FieldEditor.m_scrollX + textW, RectMath.h(rect)), display, FieldEditor.plainStyle(style, true));
 
 				if (FieldEditor.caretVisible())
 					FieldEditor.drawCaret(RectMath.create(baseX + FieldEditor.offset(FieldEditor.m_cursor), Caret.kInsetY, Caret.kW, RectMath.h(rect) - Caret.kInsetY * 2f));
@@ -617,7 +618,7 @@ namespace Trellis
 
 			float rowY = layout.padTop - FieldEditor.m_scrollY;
 
-			GUIStyle lineStyle = FieldEditor.plainStyle(style);
+			GUIStyle lineStyle = FieldEditor.plainStyle(style, focused);
 
 			Gui.beginGroup(rect);
 
@@ -784,25 +785,27 @@ namespace Trellis
 		}
 
 		// second break outrun caret
-		private static GUIStyle plainStyle(GUIStyle source)
+		private static GUIStyle plainStyle(GUIStyle source, bool focused = false)
 		{
 			if (FieldEditor.m_stylesVersion != Theme.layoutVersion)
 			{
 				FieldEditor.kStyles.Clear();
+				FieldEditor.kLitStyles.Clear();
 
 				FieldEditor.m_stylesVersion = Theme.layoutVersion;
 			}
 
-			if (FieldEditor.kStyles.TryGetValue(source, out GUIStyle cached))
+			Dictionary<GUIStyle, GUIStyle> styles = focused ? FieldEditor.kLitStyles : FieldEditor.kStyles;
+			if (styles.TryGetValue(source, out GUIStyle cached))
 				return cached;
 
-			GUIStyle textStyle = Theme.derive(source);
+			GUIStyle textStyle = focused ? Theme.lightField(source) : Theme.derive(source);
 			textStyle.normal.background = null;
 			textStyle.hover.background = null;
 			textStyle.active.background = null;
 			textStyle.focused.background = null;
 			textStyle.wordWrap = false;
-			FieldEditor.kStyles[source] = textStyle;
+			styles[source] = textStyle;
 			return textStyle;
 		}
 

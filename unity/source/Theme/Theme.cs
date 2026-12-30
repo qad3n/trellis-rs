@@ -372,6 +372,7 @@ namespace Trellis
 		internal static GUIStyle espLabel { get; private set; }
 		internal static GUIStyle espShadow { get; private set; }
 		internal static GUIStyle textField { get; private set; }
+		internal static GUIStyle fieldLit { get; private set; }
 		internal static GUIStyle textArea { get; private set; }
 		internal static GUIStyle tooltipLabel { get; private set; }
 		internal static GUIStyle tooltipPreview { get; private set; }
@@ -934,6 +935,10 @@ namespace Trellis
 		internal static GUIStyle rowLabel(bool picked) => picked && Theme.skin.m_graded ? Theme.labelPicked : Theme.label;
 		internal static GUIStyle rowValue(bool picked) => picked && Theme.skin.m_graded ? Theme.valuePicked : Theme.valueLabel;
 
+		// text of field with keyboard focus
+		internal static Color fieldInk => Theme.skin.m_graded ? Theme.m_accent : Text.m_primary;
+		internal static GUIStyle lightField(GUIStyle source) => Theme.recolor(source, () => Theme.fieldInk);
+
 		internal static GUIStyle derive(GUIStyle source)
 		{
 			for (int i = 0; i < Theme.kStyleTexts.Count; i++)
@@ -1340,7 +1345,6 @@ namespace Trellis
 
 			Color clear = Surfaces.kTransparent;
 			Color edge = Surfaces.m_subtleBorder;
-			Color focus = ColorMath.lerp(edge, Theme.m_accent, ThemeConstants.kFocusTint);
 			Color check = Grade.kCheckOff;
 			Color hovered = ColorMath.shade(Theme.m_trackFill, Grade.kLift);
 			Color item = Grade.kItem;
@@ -1363,7 +1367,7 @@ namespace Trellis
 
 			Theme.kDropdownOpen.set(Grade.kDropdownLit, edge, Grade.kDropdownLit, edge, Grade.kDropdownLit, edge);
 
-			Theme.kFieldChrome.set(Grade.kField, edge, Grade.kField, edge, Grade.kField, focus);
+			Theme.kFieldChrome.set(Grade.kField, edge, Grade.kField, edge, Grade.kField, edge);
 
 			Theme.kItemChrome.set(clear, clear, item, clear, item, clear);
 
@@ -1606,6 +1610,7 @@ namespace Trellis
 			Theme.textField.clipping = TextClipping.Clip;
 			Theme.textField.richText = false;
 			Theme.kFieldChrome.m_style = Theme.textField;
+			Theme.fieldLit = Theme.lightField(Theme.textField);
 			Theme.textArea = Theme.recolor(Theme.textField, () => Text.m_primary);
 			Theme.textArea.alignment = TextAnchor.UpperLeft;
 			Theme.tooltipLabel = Theme.createStyle(font, FontSizes.kSmall, () => Text.m_primary);

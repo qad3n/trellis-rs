@@ -138,6 +138,10 @@ namespace Trellis
 
 		private static void drawUnderline(Rect rect, string controlName)
 		{
+			// lit text mark focus there
+			if (Theme.skin.m_graded)
+				return;
+
 			bool focused = InputFocus.activeName == controlName;
 
 			float focusT = MenuAnimation.hoverProgress(unchecked(controlName.GetHashCode() * Widgets.kKeyMix) ^ FocusLine.kSalt, focused);
