@@ -3,7 +3,7 @@ use crate::context::{Id, Ui};
 use crate::paint::{Painter, grid};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::{Face, FontSet, Layout, Markup, Run, TextStyle};
-use crate::theme::{Slot, Style, Theme};
+use crate::theme::{Palette, Slot, Style, Theme};
 use std::ops::Range;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
@@ -281,6 +281,7 @@ impl Base {
         wrap: Option<f32>,
         (ink, shadow): (Color, Option<Color>),
     ) {
+        let palette: Palette = ui.theme().palette;
         let scale: f32 = ui.painter().scale();
         let mut top: f32 = origin.y;
         let lines: Vec<Range<usize>> = self.lines(&mut ui.fonts(), markup, wrap);
@@ -295,7 +296,7 @@ impl Base {
             let mut x: f32 = origin.x + (width - taken) * align;
             for run in markup.runs(range) {
                 let (face, size): (Face, f32) = (self.face(&run), self.size(&run));
-                let color: Color = run.m_color.map_or(ink, |color| color.faded(ink.m_a));
+                let color: Color = run.m_color.map_or(ink, |color| color.color(&palette).faded(ink.m_a));
                 let text: &str = &markup.text()[run.m_range];
                 let at: Vec2 = Vec2::new(x, baseline - ui.fonts().line(face, size).1);
                 let advance: f32 = ui.fonts().extent(face, size, text).x;

@@ -1,4 +1,5 @@
 use super::ELLIPSIS;
+use crate::theme::Tint;
 use std::ops::Range;
 use trellis_core::math::Color;
 
@@ -21,7 +22,7 @@ enum Tag {
     Italic,
     Underline,
     Size(f32),
-    Color(Color),
+    Color(Tint),
 }
 
 impl Tag {
@@ -38,7 +39,7 @@ impl Tag {
     // unknown names and bad values give none
     fn parse(body: &str) -> Option<Self> {
         if body.starts_with('#') {
-            return Color::parseHex(body).map(Self::Color);
+            return hue(body).map(Self::Color);
         }
 
         let (name, value): (&str, &str) = body.split_once('=').unwrap_or((body, ""));
@@ -47,7 +48,7 @@ impl Tag {
             names::ITALIC if value.is_empty() => Some(Self::Italic),
             names::UNDERLINE if value.is_empty() => Some(Self::Underline),
             names::SIZE => value.parse().ok().filter(|size: &f32| size.is_finite() && *size > 0.0).map(Self::Size),
-            names::COLOR => Color::parseHex(value).map(Self::Color),
+            names::COLOR => hue(value).map(Self::Color),
             _ => None,
         }
     }
@@ -63,7 +64,7 @@ pub(crate) struct Run {
     pub(crate) m_italic: bool,
     pub(crate) m_underline: bool,
     pub(crate) m_size: Option<f32>,
-    pub(crate) m_color: Option<Color>,
+    pub(crate) m_color: Option<Tint>,
 }
 
 impl Run {
@@ -180,6 +181,12 @@ impl Markup {
     }
 }
 
+// hex or the name of a palette slot
+fn hue(value: &str) -> Option<Tint> {
+    let fixed: Option<Tint> = Color::parseHex(value).map(|color| Tint::Fixed(color.toRgba8()));
+    fixed.or_else(|| Tint::parse(value))
+}
+
 // a tag body and the text after it
 fn tag(rest: &str) -> Option<(&str, &str)> {
     let name: &str = rest.strip_prefix('/').unwrap_or(rest);
@@ -193,8 +200,9 @@ fn tag(rest: &str) -> Option<(&str, &str)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::theme::Slot;
 
-    fn looks(source: &str) -> Vec<(String, bool, Option<f32>, Option<Color>)> {
+    fn looks(source: &str) -> Vec<(String, bool, Option<f32>, Option<Tint>)> {
         let markup: Markup = Markup::parse(source);
         markup
             .runs(0..markup.text().len())
@@ -202,12 +210,12 @@ mod tests {
             .collect()
     }
 
-    fn plain(text: &str) -> (String, bool, Option<f32>, Option<Color>) { (text.to_string(), false, None, None) }
+    fn plain(text: &str) -> (String, bool, Option<f32>, Option<Tint>) { (text.to_string(), false, None, None) }
 
     #[test]
     fn nestedTagsStyleTheirRuns() {
-        let red: Option<Color> = Color::parseHex("ff0000");
-        let expected: Vec<(String, bool, Option<f32>, Option<Color>)> = vec![
+        let red: Option<Tint> = Some(Tint::Fixed([255, 0, 0, 255]));
+        let expected: Vec<(String, bool, Option<f32>, Option<Tint>)> = vec![
             ("12".to_string(), true, None, None),
             plain(" "),
             ("red ".to_string(), false, None, red),
@@ -217,8 +225,15 @@ mod tests {
     }
 
     #[test]
+    fn aSlotNameColoursItsRun() {
+        let expected: Option<Tint> = Some(Tint::Slot(Slot::Danger, u8::MAX));
+        assert_eq!(looks("<color=danger>a</color>"), vec![("a".to_string(), false, None, expected)]);
+        assert_eq!(looks("<color=dangers>a</color>"), vec![plain("a")]);
+    }
+
+    #[test]
     fn aCloserLeavesTheOtherOpenTagsAlone() {
-        let expected: Vec<(String, bool, Option<f32>, Option<Color>)> =
+        let expected: Vec<(String, bool, Option<f32>, Option<Tint>)> =
             vec![("a".to_string(), true, Some(9.0), None), ("b".to_string(), false, Some(9.0), None)];
         assert_eq!(looks("<b><size=9>a</b>b"), expected);
     }

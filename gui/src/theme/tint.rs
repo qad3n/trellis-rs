@@ -32,7 +32,7 @@ impl Tint {
         }
     }
 
-    fn parse(text: &str) -> Option<Self> {
+    pub(crate) fn parse(text: &str) -> Option<Self> {
         if text.starts_with('#') {
             return Color::parseHex(text).map(|color| Self::Fixed(color.toRgba8()));
         }
