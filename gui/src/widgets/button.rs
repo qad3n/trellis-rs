@@ -92,7 +92,9 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, icon: Option<&Spri
     match icon {
         Some(sprite) => paintIcon(ui, label, text, sprite, style, ink),
         None => {
-            let side: f32 = theme.spacing.sm;
+            // short names on narrow buttons keep every letter
+            let slack: f32 = (label.w - ui.measure(style, text).x) * 0.5;
+            let side: f32 = theme.spacing.sm.min(slack.max(theme.sizes.border));
             let room: Rect = Rect::new(label.x + side, label.y, label.w - side * 2.0, label.h);
             ui.caption(room, text, style, Align::Center, ink);
         }
