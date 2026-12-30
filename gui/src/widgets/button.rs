@@ -2,6 +2,7 @@ use super::image::{Fit, fitRect};
 use super::{Item, Look, Tone, glyph};
 use crate::context::{Id, Ui};
 use crate::layout::{Align, Axis};
+use crate::paint::Painter;
 use crate::pictures::Source;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
@@ -75,8 +76,14 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, icon: Option<&Spri
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
     let held: bool = super::held(state);
-    let body: Paint = super::chrome(ui, state, item.m_tone.control());
-    let (style, ink): (TextStyle, Color) = match item.m_tone {
+    // disabled solid box drops tone colour
+    let tone: Tone = if skin.button.solid && !state.m_enabled {
+        Tone::Normal
+    } else {
+        item.m_tone
+    };
+    let body: Paint = super::chrome(ui, state, tone.control());
+    let (style, ink): (TextStyle, Color) = match tone {
         Tone::Normal => (theme.style.button.text, theme.palette.get(Slot::Text)),
         Tone::Primary => (TextStyle::Strong, theme.onAccent()),
         Tone::Danger => (TextStyle::Strong, theme.inkOn(theme.palette.get(Slot::Danger))),
@@ -84,7 +91,12 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, icon: Option<&Spri
 
     let ink: Color = body.ink(ink);
 
-    super::body(ui.painter(), &theme, rect, &body);
+    let painter: &mut Painter = ui.painter();
+    if skin.button.solid {
+        painter.undimmed(|painter| super::body(painter, &theme, rect, &body));
+    } else {
+        super::body(painter, &theme, rect, &body);
+    }
 
     // held text moves down a pixel
     let shift: f32 = super::sink(held, &skin);
@@ -102,7 +114,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, icon: Option<&Spri
 
     super::pressTint(ui, rect, state.m_id, held);
 
-    match item.m_tone {
+    match tone {
         Tone::Normal => super::focusRing(ui, state),
         Tone::Primary | Tone::Danger => super::outerRing(ui, state),
     }

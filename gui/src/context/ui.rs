@@ -482,8 +482,8 @@ impl<'f> Ui<'f> {
         };
 
         let dim: f32 = self.strength(&item.m_state);
-        let previous: f32 = self.m_gui.m_painter.alpha();
-        self.m_gui.m_painter.setAlpha(previous * dim);
+        let previous: (f32, f32) = (self.m_gui.m_painter.alpha(), self.m_gui.m_painter.dim());
+        self.m_gui.m_painter.setDim(previous.1 * dim);
 
         self.m_cut = None;
 
@@ -491,7 +491,8 @@ impl<'f> Ui<'f> {
             widgets::paint(self, &item);
         }
 
-        self.m_gui.m_painter.setAlpha(previous);
+        self.m_gui.m_painter.setDim(previous.1);
+        self.m_gui.m_painter.setAlpha(previous.0);
 
         let cut: Option<String> = self.m_cut.take();
         if let Some(tip) = item.m_tip.as_ref().or(cut.as_ref()) {

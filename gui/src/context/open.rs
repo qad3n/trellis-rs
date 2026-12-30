@@ -46,6 +46,7 @@ pub(crate) struct OpenSunk {
 #[must_use]
 pub struct OpenFade {
     m_alpha: f32,
+    m_dim: f32,
     m_depth: u32,
 }
 
@@ -294,7 +295,8 @@ impl Ui<'_> {
         let id: Id = self.makeId("disabled");
         let dim: f32 = self.dimness(id, !condition);
         let depth: u32 = u32::from(condition);
-        let fade: OpenFade = self.beginFade(dim);
+        let fade: OpenFade = self.beginFade(1.0);
+        self.m_gui.m_painter.setDim(fade.m_dim * dim);
 
         self.m_disabled += depth;
         OpenFade { m_depth: depth, ..fade }
@@ -305,7 +307,7 @@ impl Ui<'_> {
 
         let previous: f32 = self.m_gui.m_painter.alpha();
         self.m_gui.m_painter.setAlpha(previous * light);
-        OpenFade { m_alpha: previous, m_depth: 0 }
+        OpenFade { m_alpha: previous, m_dim: self.m_gui.m_painter.dim(), m_depth: 0 }
     }
 
     pub fn endFade(&mut self, open: OpenFade) {
@@ -313,6 +315,7 @@ impl Ui<'_> {
 
         self.m_disabled -= open.m_depth;
 
+        self.m_gui.m_painter.setDim(open.m_dim);
         self.m_gui.m_painter.setAlpha(open.m_alpha);
     }
 

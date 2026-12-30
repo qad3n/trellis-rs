@@ -426,6 +426,9 @@ pub(crate) fn frame(painter: &mut Painter, theme: &Theme, rect: Rect, fill: Colo
 pub(crate) fn body(painter: &mut Painter, theme: &Theme, rect: Rect, paint: &Paint) {
     let blend: [Color; 2] = [paint.m_fill, paint.m_foot];
     painter.blended(rect, theme.rounding.widget, theme.sizes.border, blend, paint.m_border);
+    if theme.style.touch.solid && painter.dim() < 1.0 {
+        painter.undimmed(|painter| painter.border(rect, theme.rounding.widget, theme.sizes.border, paint.m_border));
+    }
 
     innerLine(painter, theme, rect, theme.rounding.widget, paint.m_line);
 }

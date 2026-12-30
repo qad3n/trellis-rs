@@ -80,6 +80,8 @@ pub struct Painter {
     m_layer: Layer,
     m_depth: u32,
     m_alpha: f32,
+    // share of alpha from disabled controls
+    m_dim: f32,
     m_scale: f32,
     // share of the scale that glyph sizes carry themselves
     m_zoom: f32,
@@ -102,6 +104,7 @@ impl Painter {
             m_layer: Layer::Panels,
             m_depth: 0,
             m_alpha: 1.0,
+            m_dim: 1.0,
             m_scale: 1.0,
             m_zoom: 1.0,
             m_shade: ShadeStyle::default(),
@@ -160,6 +163,25 @@ impl Painter {
 
         self.m_alpha = alpha;
         previous
+    }
+
+    pub(crate) fn dim(&self) -> f32 { self.m_dim }
+
+    // return previous dim and scale alpha along
+    pub(crate) fn setDim(&mut self, dim: f32) -> f32 {
+        if self.m_dim > 0.0 {
+            self.m_alpha *= dim / self.m_dim;
+        }
+        std::mem::replace(&mut self.m_dim, dim)
+    }
+
+    // draw at full strength while disabled
+    pub(crate) fn undimmed(&mut self, draw: impl FnOnce(&mut Self)) {
+        let (alpha, dim): (f32, f32) = (self.m_alpha, self.setDim(1.0));
+
+        draw(self);
+
+        (self.m_alpha, self.m_dim) = (alpha, dim);
     }
 
     // where local coordinates start, such as a scrolled view, and the phase snapping follows
@@ -538,6 +560,7 @@ impl Painter {
         self.m_layer = Layer::Panels;
         self.m_depth = 0;
         self.m_alpha = 1.0;
+        self.m_dim = 1.0;
     }
 
     // turns recorded picture files into sprites, a picture that fails to load draws nothing

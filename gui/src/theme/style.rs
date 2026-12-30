@@ -162,6 +162,8 @@ sections! {
         primary: f32 = 12.0,
         gap: f32 = 8.0,
         text: TextStyle = TextStyle::Body,
+        // only text dims while disabled
+        solid: bool = false,
     }
     // content boxes such as cards and menu blocks
     card: CardStyle {
@@ -723,6 +725,8 @@ sections! {
         lift: f32 = 0.0,
         sink: f32 = 1.0,
         film: f32 = 0.25,
+        // box edges keep strength while disabled
+        solid: bool = false,
     }
     window: WindowStyle {
         reach: f32 = 5.0,

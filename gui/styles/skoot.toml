@@ -69,6 +69,9 @@ track_fill = { edge = "#00000000", normal = { top = "accent", bottom = "accent -
 rows = ["0101", "1101", "0101", "0111"]
 colors = ["window -5", "window +3"]
 
+[style.button]
+solid = true
+
 [style.field]
 rule = 0.0
 
@@ -255,6 +258,7 @@ track = 14.0
 sink = 0.0
 film = 0.0
 lift = 0.0
+solid = true
 
 [style.accents]
 glow = 0.0

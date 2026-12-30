@@ -293,6 +293,30 @@ fn aSwatchKeepsItsEdgeInsideItsRow() {
 }
 
 #[test]
+fn aDisabledButtonKeepsItsBox() {
+    let theme: Theme = Preset::Skoot.theme().unwrap();
+    let capture: Capture = drive(&["wait:60"], |ui| {
+        ui.setTheme(theme).unwrap();
+
+        ui.button("On");
+        ui.enabled(false).button("Off");
+        ui.disabled(true, |ui| {
+            ui.button("Shut");
+            ui.button("Send").primary();
+        });
+    })
+    .unwrap();
+
+    let corner = |label: &str| {
+        let rect: Rect = find(&capture, label).unwrap().m_rect;
+        [0.0, 1.0, 2.0].map(|step| capture.m_image.get((rect.x + step) as i32, (rect.y + step) as i32))
+    };
+    assert_eq!(corner("Off"), corner("On"));
+    assert_eq!(corner("Shut"), corner("On"));
+    assert_eq!(corner("Send"), corner("On"));
+}
+
+#[test]
 fn colourRowsLineUpWithTheirToggle() {
     let mut on: bool = true;
     let mut colors: [Color; 2] = [Color::WHITE; 2];
