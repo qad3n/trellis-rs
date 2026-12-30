@@ -1,3 +1,4 @@
+use super::dress;
 use super::menu::slot;
 use super::rows::{CHANGED, CLICKED, FOCUSED, HOVERED, STYLES, entry, flagged, limited, read, tipped};
 use crate::guard::guard;
@@ -9,8 +10,8 @@ use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 use trellis_gui::host::{Modifiers, PointerButton};
 use trellis_gui::{
-    Backing, Button, CodeCaret, CodeFocus, CodeLook, Id, ItemState, Layer, Markup, OpenLayer, OpenPlace, Picked,
-    Response, Scrolled, SelectItem, SelectStyle, Sense, Snug, Sprite, TextStyle, Tone, Ui,
+    Backing, Button, CodeCaret, CodeFocus, CodeLook, Id, ItemState, Layer, Markup, OpenLayer, OpenPlace, OpenWindow,
+    Picked, Response, Scrolled, SelectItem, SelectStyle, Sense, Snug, Sprite, TextStyle, Tone, Ui,
 };
 use trellis_render::TextureId;
 
@@ -68,6 +69,15 @@ fn give(out: *mut [f32; 4], rect: Rect) {
         *out = [rect.x, rect.y, rect.w, rect.h];
     }
 }
+
+fn pair(out: *mut [f32; 2], size: Vec2) {
+    // SAFETY: host passes room for two floats
+    if let Some(out) = unsafe { out.as_mut() } {
+        *out = [size.x, size.y];
+    }
+}
+
+fn wrapped(width: f32) -> Option<f32> { (width > 0.0).then_some(width) }
 
 fn draw(name: &str, run: impl FnOnce(&mut Ui<'_>)) { guard(name, || live::with(run)); }
 
@@ -258,11 +268,81 @@ pub extern "C" fn ui_write(
 pub extern "C" fn ui_measure(text: Text, style: i32, width: f32, out: *mut [f32; 2]) {
     draw("ui_measure", |ui| {
         let (words, style): (String, TextStyle) = worded(text, style);
-        let size: Vec2 = ui.richSize(&words, style, (width > 0.0).then_some(width));
-        // SAFETY: host passes room for two floats
-        if let Some(out) = unsafe { out.as_mut() } {
-            *out = [size.x, size.y];
+        pair(out, ui.richSize(&words, style, wrapped(width)));
+    });
+}
+
+fn marked(text: &str, style: i32) -> (Markup, TextStyle) {
+    let markup: Markup = if style & PLAIN != 0 {
+        Markup::plain(text)
+    } else {
+        Markup::parse(text)
+    };
+    (markup, pick(&STYLES, style & !PLAIN))
+}
+
+// top left of the character at a utf 16 offset with tags counted, from the corner of text written in the width
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_spot(text: Text, style: i32, width: f32, index: i32, out: *mut [f32; 2]) {
+    draw("ui_spot", |ui| {
+        let text: String = text.read();
+        let (markup, style): (Markup, TextStyle) = marked(&text, style);
+        pair(out, ui.richSpot(&markup, style, wrapped(width), bytes(&text, index)));
+    });
+}
+
+// offset of the character under a point of the same text, minus one beside it
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_index(text: Text, style: i32, width: f32, x: f32, y: f32) -> i32 {
+    // one is added so a failure reads as none
+    guard("ui_index", || {
+        live::with(|ui| {
+            let text: String = text.read();
+            let (markup, style): (Markup, TextStyle) = marked(&text, style);
+            let index: Option<usize> = ui.richIndex(&markup, style, wrapped(width), Vec2::new(x, y));
+            index.map_or(0, |index| units(&text, index) + 1)
+        })
+    }) - 1
+}
+
+// light of something shown and let go, from zero to one over its size
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_presence(key: Text, shown: i32, extent: f32) -> f32 {
+    guard("ui_presence", || {
+        live::with(|ui| {
+            let id: Id = ui.makeId(("presence", key.read()));
+            ui.presence(id, shown != 0, extent)
+        })
+    })
+}
+
+// the picture of ui_backdrop in a rect, nothing without one
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_backdrop_at(rect: *const [f32; 4]) {
+    draw("ui_backdrop_at", |ui| {
+        if let Some(backdrop) = dress::backdrop() {
+            backdrop.draw(ui, area(rect));
         }
+    });
+}
+
+// a window over the dimmed screen sized by its body, the host fills the band when the title is empty
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_begin_window(
+    key: Text,
+    title: Text,
+    size: *const [f32; 2],
+    band: *mut [f32; 4],
+    body: *mut [f32; 4],
+) {
+    draw("ui_begin_window", |ui| {
+        // SAFETY: host passes two floats it pins for the call
+        let [width, height]: [f32; 2] = unsafe { size.as_ref() }.copied().unwrap_or_default();
+        let open: OpenWindow = ui.beginWindow(&key.read(), &title.read(), Vec2::new(width, height));
+        give(band, open.band());
+        give(body, open.body());
+
+        live::open(Scope::Window(open));
     });
 }
 
@@ -444,32 +524,51 @@ pub struct Caret {
 // one line of code whose caret the host keeps, the new text waits in ui_answer after a change
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_code_at(key: Text, rect: *const [f32; 4], value: Text, limit: i32, caret: *mut Caret) -> i32 {
-    guard("ui_code_at", || {
-        live::with(|ui| {
-            // SAFETY: host pins the struct for the call
-            let Some(caret) = (unsafe { caret.as_mut() }) else {
-                return 0;
-            };
+    guard("ui_code_at", || typed(key, area(rect), value, limit, caret, CodeLook::default()))
+}
 
-            let mut text: String = value.read();
-            let mut held: CodeCaret = CodeCaret {
-                m_caret: bytes(&text, caret.m_caret),
-                m_anchor: bytes(&text, caret.m_anchor),
-                m_focus: pick(&[CodeFocus::Free, CodeFocus::Held, CodeFocus::Take], caret.m_focus),
-            };
-            let limit: Option<usize> = usize::try_from(limit).ok().filter(|limit| *limit > 0);
-            let state: ItemState = ui.codeAt(key.read(), area(rect), &mut text, limit, &mut held, CodeLook::default());
-            if state.m_changed {
-                answer(&text);
-            }
+// the same in a text style, a size of zero takes the one of the style and a clear ink hides the letters
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_line_at(
+    key: Text,
+    rect: *const [f32; 4],
+    value: Text,
+    limit: i32,
+    caret: *mut Caret,
+    style: i32,
+    size: f32,
+    ink: *const [f32; 4],
+) -> i32 {
+    let look: CodeLook =
+        CodeLook { m_style: pick(&STYLES, style), m_size: (size > 0.0).then_some(size), m_ink: read(ink) };
+    guard("ui_line_at", || typed(key, area(rect), value, limit, caret, look))
+}
 
-            *caret = Caret {
-                m_caret: units(&text, held.m_caret),
-                m_anchor: units(&text, held.m_anchor),
-                m_focus: i32::from(held.m_focus == CodeFocus::Held),
-            };
-            flagged(&state)
-        })
+fn typed(key: Text, rect: Rect, value: Text, limit: i32, caret: *mut Caret, look: CodeLook) -> i32 {
+    live::with(|ui| {
+        // SAFETY: host pins the struct for the call
+        let Some(caret) = (unsafe { caret.as_mut() }) else {
+            return 0;
+        };
+
+        let mut text: String = value.read();
+        let mut held: CodeCaret = CodeCaret {
+            m_caret: bytes(&text, caret.m_caret),
+            m_anchor: bytes(&text, caret.m_anchor),
+            m_focus: pick(&[CodeFocus::Free, CodeFocus::Held, CodeFocus::Take], caret.m_focus),
+        };
+        let limit: Option<usize> = usize::try_from(limit).ok().filter(|limit| *limit > 0);
+        let state: ItemState = ui.codeAt(key.read(), rect, &mut text, limit, &mut held, look);
+        if state.m_changed {
+            answer(&text);
+        }
+
+        *caret = Caret {
+            m_caret: units(&text, held.m_caret),
+            m_anchor: units(&text, held.m_anchor),
+            m_focus: i32::from(held.m_focus == CodeFocus::Held),
+        };
+        flagged(&state)
     })
 }
 
@@ -562,11 +661,7 @@ pub extern "C" fn ui_tag_at(rect: *const [f32; 4], text: Text, color: *const [f3
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_tag_size(text: Text, out: *mut [f32; 2]) {
     draw("ui_tag_size", |ui| {
-        let size: Vec2 = ui.tagSize(&text.read());
-        // SAFETY: host passes room for two floats
-        if let Some(out) = unsafe { out.as_mut() } {
-            *out = [size.x, size.y];
-        }
+        pair(out, ui.tagSize(&text.read()));
     });
 }
 

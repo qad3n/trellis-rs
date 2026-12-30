@@ -1,12 +1,20 @@
 use super::at;
 use crate::session::{Core, Session};
 use crate::text::Text;
+use std::cell::RefCell;
 use std::sync::LazyLock;
 use trellis_core::math::Color;
 use trellis_gui::{Backdrop, Dress, Fit, Look, MenuMotion, Parts, Prefs, Preset, Slot, Theme};
 
 // read once, a rainbow accent asks for them many times a second
 static STYLES: LazyLock<[Theme; 2]> = LazyLock::new(|| [Preset::Skoot, Preset::Trellis].map(style));
+thread_local! {
+    // picture of the menu for overlays that show it too
+    static BACKDROP: RefCell<Option<Backdrop>> = const { RefCell::new(None) };
+}
+
+pub(super) fn backdrop() -> Option<Backdrop> { BACKDROP.with_borrow(Clone::clone) }
+
 const FITS: [Fit; 3] = [Fit::Cover, Fit::Contain, Fit::Stretch];
 
 // host order, saved by number there
@@ -180,7 +188,11 @@ pub extern "C" fn ui_backdrop(session: *const Session, path: Text, fit: i32, dim
         let tint: Color = unsafe { tint.as_ref() }.map_or(Color::WHITE, |[r, g, b, a]| Color::rgba(*r, *g, *b, *a));
         let backdrop: Option<Backdrop> =
             (!path.is_empty()).then(|| Backdrop::new(path).withFit(row(&FITS, fit)).withDim(dim).withTint(tint));
-        session.ask(move |core: &mut Core| core.m_menu.setBackdrop(backdrop));
+        session.ask(move |core: &mut Core| {
+            BACKDROP.set(backdrop.clone());
+
+            core.m_menu.setBackdrop(backdrop);
+        });
     });
 }
 

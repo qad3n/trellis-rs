@@ -42,7 +42,7 @@ impl Backdrop {
         self
     }
 
-    pub(crate) fn draw(&self, ui: &mut Ui<'_>, rect: Rect) {
+    pub fn draw(&self, ui: &mut Ui<'_>, rect: Rect) {
         let sprite: Option<Sprite> = ui.sprite(self.m_source.clone());
 
         ui.painter().pushClip(rect);
