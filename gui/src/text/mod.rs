@@ -89,6 +89,8 @@ pub struct FontSet {
     // names whose file failed so it is not read again every frame
     m_failed: Vec<String>,
     m_scale: f32,
+    // most device pixels drawn at exact size
+    m_sharp: f32,
 }
 
 impl FontSet {
@@ -102,6 +104,7 @@ impl FontSet {
             m_named: Vec::new(),
             m_failed: Vec::new(),
             m_scale: 1.0,
+            m_sharp: sizes::SHARP,
         })
     }
 
@@ -149,6 +152,12 @@ impl FontSet {
 
     pub fn scale(&self) -> f32 { self.m_scale }
 
+    // frame scale, a zoom inside frame keeps sharp limit
+    pub(crate) fn begin(&mut self, scale: f32) {
+        self.m_scale = scale;
+        self.m_sharp = sizes::SHARP * scale.max(1.0);
+    }
+
     pub(crate) fn setScale(&mut self, scale: f32) { self.m_scale = scale; }
 
     // a named face that was never added draws with the sans font
@@ -164,7 +173,7 @@ impl FontSet {
         }
     }
 
-    fn pixels(&self, size: f32) -> u32 { snap(size * self.m_scale) as u32 }
+    fn pixels(&self, size: f32) -> u32 { snap(size * self.m_scale, self.m_sharp) as u32 }
 
     pub fn lineHeight(&mut self, face: Face, size: f32) -> f32 {
         let pixels: u32 = self.pixels(size);
@@ -342,10 +351,10 @@ pub struct Fitted {
 fn fits(size: Vec2, room: Vec2) -> bool { size.x <= room.x + sizes::SLACK && size.y <= room.y + sizes::SLACK }
 
 // whole pixels up to the sharp size, then coarse steps up to the largest size the atlas takes
-fn snap(pixels: f32) -> f32 {
+fn snap(pixels: f32, sharp: f32) -> f32 {
     let exact: f32 = pixels.round().max(1.0);
-    if exact <= sizes::SHARP {
-        return exact;
+    if exact <= sharp {
+        return exact.min(sizes::MAX);
     }
 
     ((exact / sizes::STEP).round() * sizes::STEP).min(sizes::MAX)
@@ -387,9 +396,16 @@ mod tests {
 
     #[test]
     fn largeSizesSnapToFewSteps() {
-        assert_eq!(snap(13.4), 13.0);
-        assert_eq!(snap(45.0), 48.0);
-        assert_eq!(snap(900.0), sizes::MAX);
+        assert_eq!(snap(13.4, sizes::SHARP), 13.0);
+        assert_eq!(snap(45.0, sizes::SHARP), 48.0);
+        assert_eq!(snap(900.0, sizes::SHARP), sizes::MAX);
+    }
+
+    #[test]
+    fn aDenseScreenKeepsInterfaceSizesApart() {
+        const DENSE: f32 = 2.5;
+        let pixels = |size: f32| snap(size * DENSE, sizes::SHARP * DENSE);
+        assert_eq!([15.0, 16.0, 17.0].map(pixels), [38.0, 40.0, 43.0]);
     }
 
     #[test]

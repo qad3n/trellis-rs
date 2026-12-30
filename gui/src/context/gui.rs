@@ -312,7 +312,7 @@ impl Gui {
         self.m_moving = false;
         self.m_listening = false;
 
-        self.m_fonts.borrow_mut().setScale(scale);
+        self.m_fonts.borrow_mut().begin(scale);
 
         self.m_painter.setScale(scale);
         self.m_painter.setShading(self.m_theme.style.shade);
