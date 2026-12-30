@@ -8,13 +8,16 @@ use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 use trellis_gui::host::{Modifiers, PointerButton};
 use trellis_gui::{
-    Backing, Button, ItemState, Layer, OpenLayer, OpenPlace, Picked, Response, Scrolled, SelectItem, SelectStyle,
-    Sense, Snug, Sprite, TextStyle, Tone, Ui,
+    Backing, Button, ItemState, Layer, Markup, OpenLayer, OpenPlace, Picked, Response, Scrolled, SelectItem,
+    SelectStyle, Sense, Snug, Sprite, TextStyle, Tone, Ui,
 };
 use trellis_render::TextureId;
 
 // textures of the host carry this bit in their number
 const HOST_TEXTURE: u32 = 1 << 31;
+
+// bit of a style whose text shows its tags
+const PLAIN: i32 = 1 << 8;
 
 const LAYERS: [Layer; 5] = [Layer::Panels, Layer::Windows, Layer::Popups, Layer::Tooltips, Layer::Modals];
 
@@ -209,6 +212,17 @@ pub extern "C" fn ui_slot(index: i32, out: *mut [f32; 4]) {
     });
 }
 
+// tags of a style with the plain bit show as they are written
+fn worded(text: Text, style: i32) -> (String, TextStyle) {
+    let text: String = text.read();
+    let words: String = if style & PLAIN != 0 {
+        Markup::escape(&text)
+    } else {
+        text
+    };
+    (words, pick(&STYLES, style & !PLAIN))
+}
+
 // text with tags in a rect over a shadow when one is given, one when some was cut
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_write(
@@ -222,9 +236,9 @@ pub extern "C" fn ui_write(
     shadow: *const [f32; 4],
 ) -> i32 {
     ask("ui_write", |ui| {
-        let style: TextStyle = pick(&STYLES, style);
+        let (words, style): (String, TextStyle) = worded(text, style);
         let ink: Color = read(color).unwrap_or_else(|| ui.color(trellis_gui::Slot::Text));
-        ui.richAt(area(rect), &text.read(), style, Vec2::new(alignX, alignY), pick(&SNUGS, snug), (ink, read(shadow)))
+        ui.richAt(area(rect), &words, style, Vec2::new(alignX, alignY), pick(&SNUGS, snug), (ink, read(shadow)))
     })
 }
 
@@ -232,7 +246,8 @@ pub extern "C" fn ui_write(
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_measure(text: Text, style: i32, width: f32, out: *mut [f32; 2]) {
     draw("ui_measure", |ui| {
-        let size: Vec2 = ui.richSize(&text.read(), pick(&STYLES, style), (width > 0.0).then_some(width));
+        let (words, style): (String, TextStyle) = worded(text, style);
+        let size: Vec2 = ui.richSize(&words, style, (width > 0.0).then_some(width));
         // SAFETY: host passes room for two floats
         if let Some(out) = unsafe { out.as_mut() } {
             *out = [size.x, size.y];

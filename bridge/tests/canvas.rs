@@ -11,6 +11,7 @@ struct Seen {
     m_room: [f32; 4],
     m_width: f32,
     m_wrapped: f32,
+    m_plain: f32,
     m_cut: i32,
     m_button: i32,
     m_typed: String,
@@ -73,6 +74,10 @@ extern "C" fn page(_: i32, _: i32) {
             ui_measure(words, 0, 0.0, &mut size);
 
             seen.m_width = size[0];
+
+            ui_measure(words, 1 << 8, 0.0, &mut size);
+
+            seen.m_plain = size[0];
 
             ui_measure(words, 0, 60.0, &mut size);
 
@@ -231,6 +236,7 @@ fn aHostPlacesAndReadsItsOwnPage() {
 
     SEEN.with_borrow(|seen| {
         assert_eq!(seen.m_tag, seen.m_tagged);
+        assert!(seen.m_plain > seen.m_width * 2.0);
         assert!(seen.m_width > 60.0 && seen.m_wrapped > 30.0 && seen.m_cut == 1);
     });
 
