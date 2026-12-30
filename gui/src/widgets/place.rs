@@ -1,12 +1,12 @@
 use super::edges::{Edges, drawEdges};
-use super::{Look, Tone, casing, toast};
+use super::{Look, Tone, casing, field, toast};
 use crate::context::{Id, Ui};
 use crate::layout::Align;
 use crate::menu::Backdrop;
 use crate::paint::{BoxMetrics, Painter};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
-use crate::theme::{Slot, Theme};
+use crate::theme::{Control, Slot, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 
@@ -25,6 +25,11 @@ pub enum Backing {
     Status,
     // a block filled with the given colour
     Lit,
+    // a dialog without its title band
+    Popup,
+    // a field at rest and one being typed in
+    Field,
+    Typing,
 }
 
 // share of its colour a lit block keeps inside its edge
@@ -50,7 +55,20 @@ impl<'f> Ui<'f> {
             Backing::Lit => casing::casing(painter, &theme, rect, |painter, radius| {
                 painter.framed(rect, radius, theme.sizes.border, color.faded(LIT), color);
             }),
+
+            Backing::Popup => {
+                super::floatBox(painter, &theme, rect, [Slot::Window, Slot::PopupBorder]);
+            }
+
+            Backing::Field => field::casing(painter, &theme, rect, false),
+            Backing::Typing => field::casing(painter, &theme, rect, true),
         }
+    }
+
+    // text colour of a field being typed in
+    pub fn typedInk(&self) -> Color {
+        let theme: &Theme = self.theme();
+        theme.chrome(Control::Field).m_active.ink(theme.palette.get(Slot::Text))
     }
 
     // a title band of a height and the body below it inside the frame of a pane

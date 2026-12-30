@@ -67,7 +67,7 @@ extern "C" fn page(_: i32, _: i32) {
 
         ui_picture(&line(0.0), 7, &[0.0, 0.0, 1.0, 1.0], &INK);
 
-        for backing in 0..8 {
+        for backing in 0..11 {
             ui_backing(&line(1.0), backing, &INK);
         }
 

@@ -23,6 +23,13 @@ impl<'f> Ui<'f> {
         let state: ItemState = self.interact(id, rect, Sense::hover());
         self.add(state, Look::Progress(amount.map(|share| share.clamp(0.0, 1.0))))
     }
+
+    // same bar at a rect of the caller
+    pub fn progressAt(&mut self, rect: Rect, amount: Option<f32>) {
+        let id: Id = self.makeId("progress at");
+        let state: ItemState = self.interact(id, rect, Sense::hover());
+        self.add(state, Look::Progress(amount.map(|share| share.clamp(0.0, 1.0))));
+    }
 }
 
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, amount: Option<f32>) {

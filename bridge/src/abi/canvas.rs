@@ -23,7 +23,7 @@ const PLAIN: i32 = 1 << 8;
 
 const LAYERS: [Layer; 5] = [Layer::Panels, Layer::Windows, Layer::Popups, Layer::Tooltips, Layer::Modals];
 
-const BACKINGS: [Backing; 8] = [
+const BACKINGS: [Backing; 11] = [
     Backing::Block,
     Backing::Sunk,
     Backing::Sheet,
@@ -32,6 +32,9 @@ const BACKINGS: [Backing; 8] = [
     Backing::Hover,
     Backing::Status,
     Backing::Lit,
+    Backing::Popup,
+    Backing::Field,
+    Backing::Typing,
 ];
 
 const SNUGS: [Snug; 4] = [Snug::Shrink, Snug::Cut, Snug::Wrap, Snug::Spill];
@@ -270,6 +273,21 @@ pub extern "C" fn ui_slot(index: i32, out: *mut [f32; 4]) {
         let color: Color = ui.color(slot(index));
         give(out, Rect::new(color.m_r, color.m_g, color.m_b, color.m_a));
     });
+}
+
+// text colour of a field being typed in
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_typed_ink(out: *mut [f32; 4]) {
+    draw("ui_typed_ink", |ui| {
+        let color: Color = ui.typedInk();
+        give(out, Rect::new(color.m_r, color.m_g, color.m_b, color.m_a));
+    });
+}
+
+// a progress bar at a rect, a share below zero sweeps
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_progress_at(rect: *const [f32; 4], share: f32) {
+    draw("ui_progress_at", |ui| ui.progressAt(area(rect), (share >= 0.0).then_some(share)));
 }
 
 // tags of a style with the plain bit show as they are written

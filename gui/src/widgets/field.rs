@@ -314,6 +314,27 @@ pub(super) fn follow(scroll: f32, at: f32, extent: f32, view: f32, content: f32)
     shown.min(at)
 }
 
+// box of a field without its text
+pub(super) fn casing(painter: &mut Painter, theme: &Theme, rect: Rect, typing: bool) {
+    super::body(painter, theme, rect, &theme.chrome(Control::Field).paint(0.0, typing));
+
+    footRule(painter, theme, rect, f32::from(u8::from(typing)));
+}
+
+// the accent rule opens from the middle
+fn footRule(painter: &mut Painter, theme: &Theme, rect: Rect, lit: f32) {
+    let metrics: BoxMetrics = painter.metrics(rect, theme.rounding.widget, theme.sizes.border);
+    let inner: Rect = metrics.inner();
+    let width: f32 = (inner.w - metrics.innerRadius() * 2.0).max(0.0) * lit;
+    let line: f32 = theme.style.field.rule.unwrap_or(theme.sizes.bar);
+    if line > 0.0 {
+        painter.stroke(
+            Rect::new(inner.center().x - width * 0.5, inner.bottom() - line, width, line),
+            theme.palette.get(Slot::Accent),
+        );
+    }
+}
+
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, field: &Field) {
     let skin: Style = ui.theme().style;
     let theme: Theme = *ui.theme();
@@ -413,14 +434,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, field: &Field) {
     }
     painter.popClip();
 
-    // the accent rule opens from the middle
-    let metrics: BoxMetrics = painter.metrics(rect, theme.rounding.widget, theme.sizes.border);
-    let inner: Rect = metrics.inner();
-    let rule: f32 = (inner.w - metrics.innerRadius() * 2.0).max(0.0) * lit;
-    let line: f32 = skin.field.rule.unwrap_or(theme.sizes.bar);
-    if line > 0.0 {
-        painter.stroke(Rect::new(inner.center().x - rule * 0.5, inner.bottom() - line, rule, line), accent);
-    }
+    footRule(painter, &theme, rect, lit);
 
     drop(fonts);
 
