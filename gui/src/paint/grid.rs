@@ -4,8 +4,11 @@ use trellis_core::math::Rect;
 // values are logical units, scale is device pixels per unit and phase is where the local origin
 // sits on the device grid so snapping follows scroll offsets and nested origins
 
+// one edge reached by two sums differs by less
+const TIE: f32 = 1.0 / 256.0;
+
 // half to even would give equal spans different pixel counts
-pub fn roundHalfUp(value: f32) -> f32 { (value + 0.5).floor() }
+pub fn roundHalfUp(value: f32) -> f32 { (value + 0.5 + TIE).floor() }
 
 pub fn snap(value: f32, scale: f32, phase: f32) -> f32 {
     if scale <= 0.0 {
@@ -95,6 +98,25 @@ pub fn tiles(area: Rect, size: Vec2) -> impl Iterator<Item = Rect> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn neighboursShareTheirEdgeAtAnyScale() {
+        const STRIPS: usize = 8;
+        for (scale, height) in
+            [1.1, 1.25, 1.5, 1.75].into_iter().flat_map(|scale| [20.8, 21.0, 20.0].map(|h| (scale, h)))
+        {
+            for start in 0..400 {
+                let top: f32 = start as f32 * 0.1;
+                let step: f32 = height / STRIPS as f32;
+                let strip =
+                    |index: usize| snapRect(Rect::new(0.0, top + step * index as f32, 10.0, step), scale, Vec2::ZERO);
+                for index in 1..STRIPS {
+                    let (above, below): (Rect, Rect) = (strip(index - 1), strip(index));
+                    assert!((above.bottom() - below.y).abs() * scale < 0.1, "{scale} {top} {index}");
+                }
+            }
+        }
+    }
 
     #[test]
     fn aSmallMarkKeepsItsPixelsOnEveryRow() {
