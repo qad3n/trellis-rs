@@ -88,22 +88,18 @@ impl Headless {
     }
 
     fn draw<A: App>(&mut self, app: &mut A, tree: Option<&mut WidgetTree>) -> Color {
-        let (width, height): (u32, u32) = self.m_surface.size();
-
         self.m_draw.clear();
-        let mut frame: Frame<'_> = Frame {
-            m_gpu: &mut self.m_gpu,
-            m_draw: &mut self.m_draw,
-            m_input: &self.m_input,
-            m_width: width,
-            m_height: height,
-            m_scale: self.m_input.m_scale,
-            m_clear: Color::BLACK,
-            m_commands: &mut self.m_commands,
-            m_clipboard: &mut self.m_clipboard,
-            m_tree: tree,
-            m_snap: !self.m_live,
-        };
+        let mut frame: Frame<'_> = Frame::new(
+            &mut self.m_gpu,
+            &mut self.m_draw,
+            &self.m_input,
+            self.m_surface.size(),
+            &mut self.m_commands,
+            &mut self.m_clipboard,
+        );
+        frame.m_tree = tree;
+        frame.m_snap = !self.m_live;
+
         app.frame(self.m_key, &mut frame);
 
         let clear: Color = frame.m_clear;
@@ -119,22 +115,17 @@ impl Headless {
     // every opened window draws each step with no input of its own
     fn drawWindows<A: App>(&mut self, app: &mut A) {
         for (key, window) in &mut self.m_windows {
-            let (width, height): (u32, u32) = window.m_surface.size();
-
             window.m_draw.clear();
-            let mut frame: Frame<'_> = Frame {
-                m_gpu: &mut self.m_gpu,
-                m_draw: &mut window.m_draw,
-                m_input: &window.m_input,
-                m_width: width,
-                m_height: height,
-                m_scale: window.m_input.m_scale,
-                m_clear: Color::BLACK,
-                m_commands: &mut self.m_commands,
-                m_clipboard: &mut self.m_clipboard,
-                m_tree: None,
-                m_snap: !self.m_live,
-            };
+            let mut frame: Frame<'_> = Frame::new(
+                &mut self.m_gpu,
+                &mut window.m_draw,
+                &window.m_input,
+                window.m_surface.size(),
+                &mut self.m_commands,
+                &mut self.m_clipboard,
+            );
+            frame.m_snap = !self.m_live;
+
             app.frame(*key, &mut frame);
 
             window.m_clear = frame.m_clear;

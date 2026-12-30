@@ -38,6 +38,32 @@ pub struct Frame<'a> {
     pub m_snap: bool,
 }
 
+impl<'a> Frame<'a> {
+    // on black at the scale of the input with no tree
+    pub fn new(
+        gpu: &'a mut dyn Textures,
+        draw: &'a mut DrawList,
+        input: &'a RawInput,
+        (width, height): (u32, u32),
+        commands: &'a mut Commands,
+        clipboard: &'a mut Clipboard,
+    ) -> Self {
+        Self {
+            m_gpu: gpu,
+            m_draw: draw,
+            m_input: input,
+            m_width: width,
+            m_height: height,
+            m_scale: input.m_scale,
+            m_clear: Color::BLACK,
+            m_commands: commands,
+            m_clipboard: clipboard,
+            m_tree: None,
+            m_snap: false,
+        }
+    }
+}
+
 #[cfg(feature = "desktop")]
 pub trait App {
     // runs once before any window exists so the app can open its first ones

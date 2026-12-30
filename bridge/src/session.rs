@@ -206,19 +206,16 @@ impl Core {
         self.m_gui.setClock(Some(input.m_seconds));
 
         let menu: &mut Menu = &mut self.m_menu;
-        let mut frame: Frame<'_> = Frame {
-            m_gpu: &mut self.m_store,
-            m_draw: &mut self.m_draw,
-            m_input: &self.m_input,
-            m_width: input.m_width,
-            m_height: input.m_height,
-            m_scale: input.m_scale,
-            m_clear: Color::CLEAR,
-            m_commands: &mut self.m_commands,
-            m_clipboard: &mut self.m_clipboard,
-            m_tree: None,
-            m_snap: false,
-        };
+        let mut frame: Frame<'_> = Frame::new(
+            &mut self.m_store,
+            &mut self.m_draw,
+            &self.m_input,
+            (input.m_width, input.m_height),
+            &mut self.m_commands,
+            &mut self.m_clipboard,
+        );
+        frame.m_scale = input.m_scale;
+        frame.m_clear = Color::CLEAR;
         self.m_gui.frame(self.m_window, &mut frame, |ui: &mut Ui<'_>| {
             menu.show(ui, &tabs, |ui, view| {
                 let (tab, sub): (i32, i32) = (view.tab() as i32, view.sub() as i32);

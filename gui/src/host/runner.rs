@@ -178,22 +178,15 @@ impl<A: App> Host<A> {
             return Ok(());
         };
 
-        let (width, height): (u32, u32) = window.m_surface.size();
-
         window.m_draw.clear();
-        let mut frame: Frame<'_> = Frame {
-            m_gpu: gpu,
-            m_draw: &mut window.m_draw,
-            m_input: &window.m_input,
-            m_width: width,
-            m_height: height,
-            m_scale: window.m_input.m_scale,
-            m_clear: Color::BLACK,
-            m_commands: &mut self.m_commands,
-            m_clipboard: &mut self.m_clipboard,
-            m_tree: None,
-            m_snap: false,
-        };
+        let mut frame: Frame<'_> = Frame::new(
+            gpu,
+            &mut window.m_draw,
+            &window.m_input,
+            window.m_surface.size(),
+            &mut self.m_commands,
+            &mut self.m_clipboard,
+        );
         self.m_app.frame(key, &mut frame);
 
         let clear: Color = frame.m_clear;
