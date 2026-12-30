@@ -21,6 +21,7 @@ impl Ui<'_> {
             ui.scopePadded(Stack::vertical(), pad, None, None, |ui| {
                 let frame: Rect = ui.available().insetBy(-pad);
 
+                ui.region().indent(theme.style.rows.indent);
                 ui.region().advance(look.lift);
 
                 ui.legend(frame, legend);

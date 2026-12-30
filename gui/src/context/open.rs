@@ -175,6 +175,7 @@ impl Ui<'_> {
         let stack: OpenStack = self.beginPadded(Stack::vertical(), pad, None, None);
         let content: Rect = self.available();
 
+        self.region().indent(theme.style.rows.indent);
         self.region().advance(lift);
 
         self.m_frame = Some(content.insetBy(-pad).splitTop(lift).1);
@@ -209,7 +210,20 @@ impl Ui<'_> {
         std::mem::replace(&mut self.m_gui.m_ground, fill)
     }
 
-    pub fn beginInset(&mut self) -> OpenInset { self.pushIn(Space::Lg, Stack::vertical()) }
+    pub fn beginInset(&mut self) -> OpenInset {
+        self.flushItem();
+
+        let room: Rect = self.available();
+        let hang: f32 = self.region().hang(room);
+        let outer: OpenStack = self.beginStack(Stack::horizontal().withGap(Space::None).withAlign(Align::Start));
+
+        self.space(Space::Lg);
+
+        let inner: OpenStack = self.fill().beginStack(Stack::vertical());
+
+        self.region().m_hang = hang;
+        OpenInset { m_outer: outer, m_inner: inner }
+    }
 
     pub fn endInset(&mut self, open: OpenInset) {
         self.endStack(open.m_inner);

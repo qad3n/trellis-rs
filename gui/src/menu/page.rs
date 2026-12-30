@@ -349,6 +349,8 @@ fn content(ui: &mut Ui<'_>, id: Id, rect: Rect, add: impl FnOnce(&mut Ui<'_>)) -
     let outer: f32 = std::mem::take(&mut ui.m_unsettled);
     let (_, content): ((), Vec2) = ui.id(id, |ui| {
         ui.stackAt("block", rect.insetBy(pad), Stack::vertical(), |ui| {
+            ui.region().indent(skin.rows.indent);
+
             ui.flowRows("rows", true, |ui| {
                 ui.m_frame = Some(rect);
 

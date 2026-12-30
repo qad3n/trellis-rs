@@ -49,7 +49,8 @@ impl<'f> Ui<'f> {
         let theme: Theme = *self.theme();
         let line: Option<f32> = self.region().line();
         let left: f32 = slot.x + skin.check.room(theme.spacing.sm);
-        let room: f32 = line.unwrap_or_else(|| self.available().w) - left;
+        let next: Rect = self.available();
+        let room: f32 = line.unwrap_or_else(|| self.outdented(next).w) - left;
         let single: Vec2 = self.measure(skin.check.text, text);
         let wraps: bool = !self.region().yields() && single.x + layout::SLACK > room && room > 0.0;
         let label: Vec2 = if wraps {
@@ -59,7 +60,7 @@ impl<'f> Ui<'f> {
             Vec2::new(single.x + layout::SLACK, 0.0)
         };
         let height: f32 = slot.y.max(label.y) + skin.check.edge * 2.0;
-        let rect: Rect = self.place(Vec2::new(left + label.x, height));
+        let rect: Rect = self.placeOut(Vec2::new(left + label.x, height));
         if self.region().axis() == Axis::Vertical {
             self.region().advance(skin.check.below);
         }

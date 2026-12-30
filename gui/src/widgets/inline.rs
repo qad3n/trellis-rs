@@ -121,7 +121,8 @@ impl<'f> Ui<'f> {
     ) -> Response<'_, 'f> {
         let skin: Style = self.theme().style;
         let theme: Theme = *self.theme();
-        let width: f32 = self.available().w;
+        let next: Rect = self.available();
+        let width: f32 = self.outdented(next).w;
         let span: f32 = self.state::<Span>(id).0;
         let reserve: f32 = if side.is_some() { span } else { 0.0 };
         let lead: f32 = check::slotSize(&theme).x + skin.check.room(theme.spacing.sm);
@@ -142,7 +143,7 @@ impl<'f> Ui<'f> {
             0.0
         };
         let line: f32 = self.lineHeight(beside);
-        let row: Rect = self.place(Vec2::new(width, tall.max(line)));
+        let row: Rect = self.placeOut(Vec2::new(width, tall.max(line)));
         let press: Rect = Rect::new(row.x, row.y, lead + written, row.h);
         let mut state: ItemState = self.interact(id, press, Sense::click().focusable());
         if state.m_clicked {

@@ -35,7 +35,12 @@ impl Ui<'_> {
 
         let size: Size = std::mem::take(&mut parent.m_next);
         let outer: Rect = parent.peek(size);
-        let region: Region = build(id, outer.insetBy(padding), memory);
+        let hang: f32 = if padding.x > 0.0 {
+            0.0
+        } else {
+            parent.hang(outer)
+        };
+        let region: Region = build(id, outer.insetBy(padding), memory).hung(hang);
         self.pushRegion(region);
         size
     }
@@ -127,11 +132,20 @@ impl Ui<'_> {
     fn lanes(&mut self, sizes: &[Size], resizable: bool, mut add: impl FnMut(&mut Self, usize)) {
         self.flushItem();
 
-        let gap: f32 = self.theme().spacing.sm;
+        let space: f32 = self.theme().spacing.sm;
         let id: Id = self.makeId("columns");
         let parent: &mut Region = self.region();
         let size: Size = std::mem::take(&mut parent.m_next);
         let outer: Rect = parent.peek(size);
+        // check boxes of every column have room
+        let hang: f32 = parent.hang(outer);
+        // keep row pitch of box
+        let pitch: f32 = if hang > 0.0 { parent.gap() } else { space };
+        let gap: f32 = if hang > 0.0 {
+            hang + self.theme().spacing.xs
+        } else {
+            space
+        };
 
         let mut sizes: Vec<Size> = sizes.to_vec();
         let edges: Vec<Edge> = if resizable {
@@ -153,10 +167,11 @@ impl Ui<'_> {
             let column: Id = id.with(index);
             let memory: Memory = self.memory(column);
             let rect: Rect = Rect::new(x, outer.y, width, outer.h);
-            self.pushRegion(Region::new(column, rect, Axis::Vertical, gap, Align::Stretch, None, memory));
+            let region: Region = Region::new(column, rect, Axis::Vertical, pitch, Align::Stretch, None, memory);
+            self.pushRegion(region.hung(hang));
 
             // content wider than its column is cut at the edge instead of drawing over the next one
-            self.m_gui.m_painter.pushClip(Rect::new(x, sight.y, width, sight.h));
+            self.m_gui.m_painter.pushClip(Rect::new(x - hang, sight.y, width + hang, sight.h));
 
             add(self, index);
 
@@ -321,8 +336,6 @@ impl Ui<'_> {
         let outer: Stack = Stack::horizontal().withGap(Space::None).withAlign(Align::Start);
         self.id(label, |ui| {
             ui.stack(outer, |ui| {
-                ui.region().advance(rows.indent);
-
                 ui.size(width).stack(Stack::vertical().withGap(Space::None), |ui| {
                     let line: Stack = Stack::horizontal().withAlign(Align::Center);
                     ui.scope(line, Some(rows.above), |ui| {

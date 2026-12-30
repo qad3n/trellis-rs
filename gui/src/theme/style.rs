@@ -536,8 +536,9 @@ sections! {
         place: LabelPlace = LabelPlace::Beside,
         // height of a label above its control
         above: f32 = 14.0,
-        // start and widest size of rows with labels above
+        // room left of rows for check boxes
         indent: f32 = 0.0,
+        // widest size of rows with labels above
         width: Option<f32> = None,
     }
     scroll: ScrollStyle {
@@ -753,8 +754,7 @@ impl RowsStyle {
             return row;
         }
 
-        let room: f32 = (row.w - self.indent).max(0.0);
-        Rect::new(row.x + self.indent, row.y, self.width.map_or(room, |width| width.min(room)), row.h)
+        Rect::new(row.x, row.y, self.width.map_or(row.w, |width| width.min(row.w)), row.h)
     }
 
     // label then control
@@ -879,7 +879,7 @@ mod tests {
     }
 
     #[test]
-    fn labelsAboveSplitTheIndentedRow() {
+    fn labelsAboveSplitTheirRow() {
         let row: Rect = Rect::new(10.0, 10.0, 300.0, 35.0);
         let beside: RowsStyle = flat().style.rows;
         assert_eq!(beside.split(row), row.splitLeft(125.0));
@@ -888,8 +888,8 @@ mod tests {
         let above: RowsStyle =
             kept("[style.rows]\nplace = \"above\"\nabove = 14.0\nindent = 20.0\nwidth = 158.0\n").style.rows;
         let (label, control): (Rect, Rect) = above.split(row);
-        assert_eq!(label, Rect::new(30.0, 10.0, 158.0, 14.0));
-        assert_eq!(control, Rect::new(30.0, 24.0, 158.0, 21.0));
+        assert_eq!(label, Rect::new(10.0, 10.0, 158.0, 14.0));
+        assert_eq!(control, Rect::new(10.0, 24.0, 158.0, 21.0));
         assert_eq!(above.height(21.0), 35.0);
     }
 

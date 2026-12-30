@@ -134,6 +134,9 @@ pub(crate) struct Region {
     pub(crate) m_lead: f32,
     // text stays on one line and is cut
     pub(crate) m_single: bool,
+    // room check boxes hang into
+    pub(crate) m_hang: f32,
+    m_indent: f32,
     m_axis: Axis,
     m_gap: f32,
     // device pixels per unit
@@ -191,6 +194,8 @@ impl Region {
             m_form: false,
             m_lead: 0.0,
             m_single: false,
+            m_hang: 0.0,
+            m_indent: 0.0,
             m_axis: axis,
             m_gap: gap,
             m_scale: 0.0,
@@ -242,6 +247,38 @@ impl Region {
             self.m_cross = wrap.m_line;
         }
         self
+    }
+
+    // move rows in and keep room left
+    pub(crate) fn indent(&mut self, by: f32) {
+        let by: f32 = by.min(self.m_rect.w);
+        self.m_rect = self.m_rect.splitLeft(by).1;
+        self.m_hang = by;
+        self.m_indent = by;
+
+        if self.m_axis == Axis::Vertical && !self.m_sideways {
+            self.m_cross = self.m_rect.w;
+        }
+    }
+
+    // pass room left of rows on
+    pub(crate) fn hung(mut self, hang: f32) -> Self {
+        self.m_hang = hang;
+
+        if let Some(grid) = &mut self.m_grid {
+            let sizes: Vec<Size> = vec![Size::Fill; grid.m_columns];
+            grid.m_width = split(self.m_rect.w, &sizes, self.m_gap + hang).first().copied().unwrap_or(self.m_rect.w);
+        }
+        self
+    }
+
+    // room left of first item on line
+    pub(crate) fn hang(&self, item: Rect) -> f32 {
+        if self.m_grid.is_some() || (item.x - self.m_rect.x).abs() < SLACK {
+            self.m_hang
+        } else {
+            0.0
+        }
     }
 
     // rows start and end on whole device pixels
@@ -330,7 +367,7 @@ impl Region {
     // where a child scope opens, an auto child gets everything left on the main axis
     pub(crate) fn peek(&self, size: Size) -> Rect {
         if let Some(grid) = &self.m_grid {
-            let x: f32 = grid.m_column as f32 * (grid.m_width + self.m_gap);
+            let x: f32 = grid.m_column as f32 * (grid.m_width + self.m_gap + self.m_hang);
             let top: f32 = grid.m_top;
             return Rect::new(self.m_rect.x + x, self.m_rect.y + top, grid.m_width, (self.m_rect.h - top).max(0.0));
         }
@@ -454,7 +491,7 @@ impl Region {
             return Rect::new(self.m_rect.x, self.m_rect.y, desired.x, height);
         };
 
-        let x: f32 = grid.m_column as f32 * (grid.m_width + self.m_gap);
+        let x: f32 = grid.m_column as f32 * (grid.m_width + self.m_gap + self.m_hang);
         let rect: Rect = Rect::new(self.m_rect.x + x, self.m_rect.y + grid.m_top, grid.m_width, height);
 
         grid.m_height = grid.m_height.max(height);
@@ -499,7 +536,7 @@ impl Region {
     pub(crate) fn content(&self) -> Vec2 {
         let Some(grid) = &self.m_grid else {
             let main: f32 = self.m_wrap.map_or(self.m_cursor, |wrap| wrap.m_widest);
-            return self.m_axis.vec(main, self.m_used);
+            return self.m_axis.vec(main, self.m_used) + Vec2::new(self.m_indent, 0.0);
         };
 
         let height: f32 = if grid.m_column == 0 && grid.m_top > 0.0 {
@@ -507,7 +544,7 @@ impl Region {
         } else {
             grid.m_top + grid.m_height
         };
-        Vec2::new(self.m_rect.w, height)
+        Vec2::new(self.m_rect.w + self.m_indent, height)
     }
 
     // a row already holding a fill item this frame, its share gives way to what follows from the next frame on

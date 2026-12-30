@@ -330,6 +330,24 @@ impl<'f> Ui<'f> {
         region.place(size, desired, align)
     }
 
+    // rect plus room check boxes hang into
+    pub(crate) fn outdented(&mut self, rect: Rect) -> Rect {
+        let hang: f32 = self.region().hang(rect);
+        Rect::new(rect.x - hang, rect.y, rect.w + hang, rect.h)
+    }
+
+    // place item with mark left of rows
+    pub(crate) fn placeOut(&mut self, desired: Vec2) -> Rect {
+        let rect: Rect = self.place(desired);
+        let wide: Rect = self.outdented(rect);
+        if self.region().axis() == Axis::Vertical {
+            return wide;
+        }
+
+        self.region().advance(rect.w - wide.w);
+        Rect::new(wide.x, wide.y, rect.w, wide.h)
+    }
+
     pub fn allocate(&mut self, desired: Vec2) -> (Id, Rect, Response<'_, 'f>) {
         let id: Id = self.makeId("allocate");
         let rect: Rect = self.place(desired);

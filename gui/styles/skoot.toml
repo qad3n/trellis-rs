@@ -233,7 +233,6 @@ name = "compact"
 place = "above"
 above = 15.0
 indent = 20.0
-width = 158.0
 
 [style.slider]
 thumb = "none"
