@@ -128,8 +128,22 @@ impl<'f> Ui<'f> {
         }
     }
 
-    // a key press nobody else took, none while text is typed
-    pub fn takeKey(&mut self, key: &KeyInput, mods: Modifiers) -> bool {
-        !self.typing() && Shortcut::of(key, mods).is_some_and(|shortcut| self.eventsMut().take(shortcut))
+    // a dialog or popup above keeps the keyboard from what is drawn here
+    fn covered(&self) -> bool { self.m_gui.m_focus.covers(self.m_gui.m_painter.plane()) }
+
+    // a key press nobody else took, none under a dialog or popup, or while text is typed unless asked for
+    pub fn takeKey(&mut self, key: &KeyInput, mods: Modifiers, typing: bool) -> bool {
+        (typing || !self.typing())
+            && !self.covered()
+            && Shortcut::of(key, mods).is_some_and(|shortcut| self.eventsMut().take(shortcut))
+    }
+
+    // text typed this frame with no field to go to
+    pub fn takeText(&mut self) -> Option<String> {
+        if self.typing() || self.covered() {
+            return None;
+        }
+
+        Some(self.eventsMut().takeText()).filter(|text| !text.is_empty())
     }
 }

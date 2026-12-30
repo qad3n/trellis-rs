@@ -34,6 +34,8 @@ pub(crate) struct Focus {
     pub(crate) m_visible: bool,
     m_order: Vec<(Id, Plane)>,
     m_traps: Vec<Trap>,
+    // plane of the highest trap of last frame
+    m_above: Option<Plane>,
     m_backs: Vec<Back>,
     // focus at end of last frame
     m_last: (Option<Id>, bool),
@@ -69,6 +71,11 @@ impl Focus {
 
     // true inside an open dialog or popup
     pub(crate) fn trapped(&self) -> bool { !self.m_backs.is_empty() }
+
+    // true when a dialog or popup lies above a plane, one that shuts this frame still counts
+    pub(crate) fn covers(&self, plane: Plane) -> bool {
+        self.top().map(|trap| trap.m_plane).max(self.m_above).is_some_and(|above| above > plane)
+    }
 
     // true once for a widget the keyboard just reached
     pub(crate) fn takeReveal(&mut self, id: Id) -> bool { self.m_reveal.take_if(|asked| *asked == id).is_some() }
@@ -139,6 +146,7 @@ impl Focus {
         }
         self.m_seen = false;
         self.m_last = (self.m_id, self.m_visible);
+        self.m_above = self.top().map(|trap| trap.m_plane);
 
         self.m_order.clear();
 
@@ -240,6 +248,27 @@ mod tests {
         frame(&mut focus, false, &none);
 
         assert_eq!(focus.m_id, Some(first));
+    }
+
+    #[test]
+    fn aDialogCoversThePageUntilTheFrameAfterItShuts() {
+        let none: FxHashSet<Id> = FxHashSet::default();
+        let mut focus: Focus = Focus::default();
+
+        assert!(!focus.covers(PAGE));
+
+        frame(&mut focus, true, &none);
+        focus.finish();
+
+        assert!(focus.covers(PAGE) && !focus.covers(OVER));
+
+        frame(&mut focus, false, &none);
+
+        assert!(focus.covers(PAGE));
+
+        focus.finish();
+
+        assert!(!focus.covers(PAGE));
     }
 
     #[test]

@@ -133,7 +133,7 @@ extern "C" fn page(_: i32, _: i32) {
 
         text("rows", |key| ui_touch(key, &[x, y + 460.0, width, 100.0]));
 
-        seen.m_copies += ui_take_key('c' as i32, 2);
+        seen.m_copies += ui_take_key('c' as i32, 2, 0);
 
         let view: [f32; 4] = [x, y + 340.0, width, 80.0];
         let reel: &mut Reel = seen.m_reel.get_or_insert_default();

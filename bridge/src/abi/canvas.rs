@@ -4,11 +4,12 @@ use crate::guard::guard;
 use crate::keys;
 use crate::live::{self, Scope};
 use crate::text::{Text, answer, borrowed};
+use std::cell::RefCell;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 use trellis_gui::host::{Modifiers, PointerButton};
 use trellis_gui::{
-    Backing, Button, ItemState, Layer, Markup, OpenLayer, OpenPlace, Picked, Response, Scrolled, SelectItem,
+    Backing, Button, Id, ItemState, Layer, Markup, OpenLayer, OpenPlace, Picked, Response, Scrolled, SelectItem,
     SelectStyle, Sense, Snug, Sprite, TextStyle, Tone, Ui,
 };
 use trellis_render::TextureId;
@@ -27,6 +28,11 @@ const BACKINGS: [Backing; 7] =
 const SNUGS: [Snug; 4] = [Snug::Shrink, Snug::Cut, Snug::Wrap, Snug::Spill];
 
 const BUTTONS: [PointerButton; 3] = [PointerButton::Primary, PointerButton::Secondary, PointerButton::Middle];
+
+thread_local! {
+    // key of the field that takes the keyboard when it is drawn next
+    static WANTED: RefCell<Option<String>> = const { RefCell::new(None) };
+}
 
 // what the pointer does this frame, one bit per button
 #[repr(C)]
@@ -395,6 +401,7 @@ pub extern "C" fn ui_field_at(
     limit: i32,
 ) -> i32 {
     let lines: f32 = area(rect).h;
+    let name: String = key.read();
     placed("ui_field_at", key, rect, |ui| {
         let (mut text, hint): (String, String) = (value.read(), hint.read());
         let line: f32 = ui.fonts().lineHeight(TextStyle::Body.face(), TextStyle::Body.size(&ui.theme().fonts));
@@ -404,15 +411,26 @@ pub extern "C" fn ui_field_at(
             entry::AREA => ui.textArea(&mut text, (lines / line.max(1.0)) as usize),
             _ => ui.input(&mut text, &hint),
         };
+        let id: Id = response.state().m_id;
         let flags: i32 = tipped(response, tip);
         if flags & CHANGED != 0 {
             limited(&mut text, limit);
 
             answer(&text);
         }
+
+        if WANTED.with_borrow_mut(|wanted| wanted.take_if(|wanted| *wanted == name)).is_some() {
+            ui.setFocus(Some(id));
+
+            ui.repaint();
+        }
         flags
     })
 }
+
+// the next field drawn with the key takes the keyboard
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_field_focus(key: Text) { guard("ui_field_focus", || WANTED.set(Some(key.read()))); }
 
 // a control that fills a rect
 fn placed(name: &str, key: Text, rect: *const [f32; 4], add: impl FnOnce(&mut Ui<'_>) -> i32) -> i32 {
@@ -467,13 +485,20 @@ pub extern "C" fn ui_begin_popup(
 }
 
 // one when the key went down with these modifiers and nobody else took it, bits as in Pointer
+// typing also takes it from a text field drawn later
 #[unsafe(no_mangle)]
-pub extern "C" fn ui_take_key(code: i32, mods: i32) -> i32 {
+pub extern "C" fn ui_take_key(code: i32, mods: i32, typing: i32) -> i32 {
     guard("ui_take_key", || {
         let held: Modifiers =
             Modifiers { m_shift: mods & 1 != 0, m_ctrl: mods & 2 != 0, m_alt: mods & 4 != 0, m_logo: false };
-        live::with(|ui| i32::from(ui.takeKey(&keys::input(code, true, false), held)))
+        live::with(|ui| i32::from(ui.takeKey(&keys::input(code, true, false), held, typing != 0)))
     })
+}
+
+// one when text was typed with no field to go to, it waits in ui_answer
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_take_text() -> i32 {
+    ask("ui_take_text", |ui| ui.takeText().inspect(|text| answer(text)).is_some())
 }
 
 // the sub tab strip at a rect, returns the tab pressed or minus one
