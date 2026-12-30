@@ -9,7 +9,12 @@ use trellis_core::math::Color;
 use trellis_gui::{Backdrop, Dress, Fit, Look, MenuMotion, Parts, Prefs, Preset, Slot, Theme};
 
 // read once, a rainbow accent asks for them many times a second
-static STYLES: LazyLock<[Theme; 2]> = LazyLock::new(|| [Preset::Skoot, Preset::Trellis].map(style));
+static STYLE: LazyLock<Theme> = LazyLock::new(|| {
+    Preset::Skoot.theme().unwrap_or_else(|error| {
+        tracing::error!(%error, "style does not load");
+        Theme::default()
+    })
+});
 thread_local! {
     // picture of the menu for overlays that show it too
     static BACKDROP: RefCell<Option<Backdrop>> = const { RefCell::new(None) };
@@ -56,7 +61,6 @@ pub struct DressInput {
     pub m_accent: [f32; 4],
     pub m_tint: [f32; 4],
     pub m_picks: [[f32; 4]; SLOTS.len()],
-    pub m_style: i32,
     pub m_tactical: i32,
     pub m_surfaceTint: f32,
     pub m_contrast: f32,
@@ -82,13 +86,6 @@ pub struct MotionInput {
     pub m_closing: i32,
     // bits in the order of the switches below
     pub m_switches: i32,
-}
-
-fn style(preset: Preset) -> Theme {
-    preset.theme().unwrap_or_else(|error| {
-        tracing::error!(%error, "style does not load");
-        Theme::default()
-    })
 }
 
 fn row<T: Copy + Default>(rows: &[T], index: i32) -> T { array::row(rows, index).unwrap_or_default() }
@@ -137,7 +134,7 @@ pub extern "C" fn ui_dress(
             return 0;
         };
 
-        let mut theme: Theme = row(&*STYLES, input.m_style).dressed(&input.dress());
+        let mut theme: Theme = STYLE.dressed(&input.dress());
         theme.sizes.border *= input.m_borderWidth;
         if input.m_radius > 0.0 {
             theme.rounding.widget = input.m_radius;
