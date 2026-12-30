@@ -9,8 +9,8 @@ use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 use trellis_gui::host::{Modifiers, PointerButton};
 use trellis_gui::{
-    Backing, Button, CodeCaret, CodeFocus, Id, ItemState, Layer, Markup, OpenLayer, OpenPlace, Picked, Response,
-    Scrolled, SelectItem, SelectStyle, Sense, Snug, Sprite, TextStyle, Tone, Ui,
+    Backing, Button, CodeCaret, CodeFocus, CodeLook, Id, ItemState, Layer, Markup, OpenLayer, OpenPlace, Picked,
+    Response, Scrolled, SelectItem, SelectStyle, Sense, Snug, Sprite, TextStyle, Tone, Ui,
 };
 use trellis_render::TextureId;
 
@@ -458,7 +458,7 @@ pub extern "C" fn ui_code_at(key: Text, rect: *const [f32; 4], value: Text, limi
                 m_focus: pick(&[CodeFocus::Free, CodeFocus::Held, CodeFocus::Take], caret.m_focus),
             };
             let limit: Option<usize> = usize::try_from(limit).ok().filter(|limit| *limit > 0);
-            let state: ItemState = ui.codeAt(key.read(), area(rect), &mut text, limit, &mut held);
+            let state: ItemState = ui.codeAt(key.read(), area(rect), &mut text, limit, &mut held, CodeLook::default());
             if state.m_changed {
                 answer(&text);
             }

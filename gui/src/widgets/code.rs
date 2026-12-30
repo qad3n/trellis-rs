@@ -33,6 +33,24 @@ pub struct CodeCaret {
     pub m_focus: CodeFocus,
 }
 
+// type of a line, no size takes the one of the style and no ink the text colour
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CodeLook {
+    pub m_style: TextStyle,
+    pub m_size: Option<f32>,
+    pub m_ink: Option<Color>,
+}
+
+impl Default for CodeLook {
+    fn default() -> Self { Self { m_style: TextStyle::Mono, m_size: None, m_ink: None } }
+}
+
+impl CodeLook {
+    fn font(self, theme: &Theme) -> (Face, f32) {
+        (self.m_style.face(), self.m_size.unwrap_or_else(|| self.m_style.size(&theme.fonts)))
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default)]
 struct CodeState {
     m_scroll: f32,
@@ -75,6 +93,7 @@ impl Ui<'_> {
         text: &mut String,
         limit: Option<usize>,
         caret: &mut CodeCaret,
+        look: CodeLook,
     ) -> ItemState {
         let id: Id = self.makeId(("code", key));
         let primary: Button = *self.events().button(PointerButton::Primary);
@@ -102,7 +121,7 @@ impl Ui<'_> {
         }
 
         let theme: Theme = *self.theme();
-        let (face, size): (Face, f32) = (TextStyle::Mono.face(), TextStyle::Mono.size(&theme.fonts));
+        let (face, size): (Face, f32) = look.font(&theme);
         let mut code: CodeState = *self.state::<CodeState>(id);
         let mut edit: TextEdit = TextEdit::new();
         edit.setLimit(limit);
@@ -142,7 +161,7 @@ impl Ui<'_> {
         code.m_live = state.m_focused;
         code.m_caret = edit.cursor();
 
-        self.drawCode(rect, text, &edit, &state, &mut code);
+        self.drawCode(rect, text, &edit, &state, &mut code, look);
 
         *self.state::<CodeState>(id) = code;
 
@@ -156,11 +175,20 @@ impl Ui<'_> {
         state
     }
 
-    fn drawCode(&mut self, rect: Rect, text: &str, edit: &TextEdit, state: &ItemState, code: &mut CodeState) {
+    fn drawCode(
+        &mut self,
+        rect: Rect,
+        text: &str,
+        edit: &TextEdit,
+        state: &ItemState,
+        code: &mut CodeState,
+        look: CodeLook,
+    ) {
         let theme: Theme = *self.theme();
         let skin: Style = theme.style;
-        let (face, size): (Face, f32) = (TextStyle::Mono.face(), TextStyle::Mono.size(&theme.fonts));
-        let (accent, ink): (Color, Color) = (theme.palette.get(Slot::Accent), theme.palette.get(Slot::Text));
+        let (face, size): (Face, f32) = look.font(&theme);
+        let accent: Color = theme.palette.get(Slot::Accent);
+        let ink: Color = look.m_ink.unwrap_or(theme.palette.get(Slot::Text));
         let blink: f32 = skin.field.blink;
         let dark: bool = (self.time() - code.m_since) / f64::from(blink) % 2.0 >= 1.0;
 

@@ -16,7 +16,7 @@ pub use check::Choice;
 pub(crate) use chips::Chip;
 pub use chips::Tag;
 pub use chord::KeyChord;
-pub use code::{CodeCaret, CodeFocus};
+pub use code::{CodeCaret, CodeFocus, CodeLook};
 pub use entry::Rolled;
 pub(crate) use field::Field;
 pub use files::{FilePicker, PickMode};
