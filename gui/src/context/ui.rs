@@ -686,7 +686,7 @@ impl<'f> Ui<'f> {
         };
 
         let theme: Theme = self.m_gui.m_theme;
-        let pad: Vec2 = Vec2::new((skin.tip.pad_x, skin.tip.pad_y).0, (skin.tip.pad_x, skin.tip.pad_y).1);
+        let pad: Vec2 = Vec2::new(skin.tip.pad_x, skin.tip.pad_y);
         let style: TextStyle = TextStyle::Small;
         let size: f32 = style.size(&theme.fonts);
         let wrap: f32 = theme.sizes.tip_width;

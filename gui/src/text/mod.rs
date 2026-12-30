@@ -23,7 +23,7 @@ mod motion;
 const ELLIPSIS: &str = "...";
 
 // text past the sharp size snaps to coarse steps so a zooming canvas reuses glyphs instead of filling the atlas
-mod sizes {
+pub(crate) mod sizes {
     pub const SHARP: f32 = 32.0;
     pub const STEP: f32 = 8.0;
     pub const MAX: f32 = 160.0;
@@ -271,7 +271,7 @@ impl FontSet {
 
     // x of the caret before the byte index in one line
     pub fn caret(&mut self, face: Face, size: f32, line: &str, index: usize) -> f32 {
-        let end: usize = floorBoundary(line, index);
+        let end: usize = motion::floor(line, index);
         self.measure(face, size, &line[..end]).x
     }
 
@@ -351,14 +351,6 @@ fn snap(pixels: f32) -> f32 {
     ((exact / sizes::STEP).round() * sizes::STEP).min(sizes::MAX)
 }
 
-fn floorBoundary(text: &str, index: usize) -> usize {
-    let mut end: usize = index.min(text.len());
-    while !text.is_char_boundary(end) {
-        end -= 1;
-    }
-    end
-}
-
 // byte end of the longest prefix whose width fits
 fn fit(text: &str, width: f32, mut measure: impl FnMut(&str) -> f32) -> usize {
     let mut end: usize = 0;
@@ -416,8 +408,8 @@ mod tests {
     }
 
     #[test]
-    fn floorBoundaryNeverSplitsACharacter() {
-        assert_eq!(floorBoundary("é", 1), 0);
-        assert_eq!(floorBoundary("ab", 9), 2);
+    fn floorNeverSplitsACharacter() {
+        assert_eq!(motion::floor("é", 1), 0);
+        assert_eq!(motion::floor("ab", 9), 2);
     }
 }

@@ -1,4 +1,4 @@
-use super::open::{OpenBox, OpenFade, OpenInset, OpenStack};
+use super::open::{OpenBox, OpenFade, OpenInset, OpenPlace, OpenStack};
 use super::{Id, Ui};
 use crate::headless::Role;
 use crate::host::Cursor;
@@ -500,10 +500,6 @@ impl Ui<'_> {
 
     // a stack at a given rect outside the flow, returns what its content measured with padding
     pub fn stackAt<R>(&mut self, key: &str, rect: Rect, stack: Stack, add: impl FnOnce(&mut Self) -> R) -> (R, Vec2) {
-        self.flushItem();
-
-        let id: Id = self.makeId(key);
-        let memory: Memory = self.memory(id);
         let theme: &Theme = self.theme();
         let (gap, padding): (f32, f32) = (theme.spacing.get(stack.m_gap), theme.spacing.get(stack.m_padding));
         let inner: Rect = rect.inset(padding);
@@ -511,14 +507,10 @@ impl Ui<'_> {
             Axis::Horizontal => Some(inner.h),
             Axis::Vertical => None,
         };
-        self.m_regions.push(Region::new(id, inner, stack.m_axis, gap, stack.m_align, cross, memory));
-
+        let open: OpenPlace = self
+            .placeAt(key, rect, |id, memory| Region::new(id, inner, stack.m_axis, gap, stack.m_align, cross, memory));
         let result: R = add(self);
-        let measured: Vec2 = self.closeRegion().map_or(Vec2::ZERO, |region| region.content());
-        let content: Vec2 = measured + Vec2::splat(padding * 2.0);
-
-        self.m_gui.m_rects.insert(id, rect);
-        (result, content)
+        (result, self.endPlace(open) + Vec2::splat(padding * 2.0))
     }
 }
 

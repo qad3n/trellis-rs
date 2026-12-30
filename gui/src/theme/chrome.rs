@@ -206,15 +206,12 @@ impl Theme {
     // the wash behind section headers and picked rows
     pub fn faint(&self) -> Color { self.accentAt(self.style.accents.dim) }
 
-    // the edge of a block that hops to a new place
-    pub(crate) fn hopGlow(&self) -> Color { self.accentAt(self.style.accents.glow) }
-
     pub fn whisper(&self) -> Color { self.accentAt(self.style.accents.faint) }
 
     // dividers and tactical header rules
     pub fn divider(&self) -> Color { self.accentAt(self.style.accents.acute) }
 
-    // the rule under a title band
+    // rule under title band and edge of hopping block
     pub fn glow(&self) -> Color { self.accentAt(self.style.accents.glow) }
 
     pub fn scrollThumb(&self) -> Color {

@@ -106,8 +106,7 @@ impl<'f> Ui<'f> {
         let response: Response<'_, 'f> = self.button(text).tip(tip);
         let (id, anchor, clicked): (Id, Rect, bool) = (response.id().with("menu"), response.rect(), response.clicked());
         if clicked {
-            let open: bool = popup::opened(self, id);
-            popup::set(self, id, !open);
+            popup::toggle(self, id);
         }
 
         let width: f32 = self.theme().sizes.field;

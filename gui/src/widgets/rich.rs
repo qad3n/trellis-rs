@@ -2,16 +2,11 @@ use super::{Item, Look};
 use crate::context::{Id, Ui};
 use crate::paint::{Painter, grid};
 use crate::response::{ItemState, Response, Sense};
-use crate::text::{Face, FontSet, Layout, Markup, Run, TextStyle};
+use crate::text::{Face, FontSet, Layout, Markup, Run, TextStyle, sizes};
 use crate::theme::{Palette, Slot, Style, Theme};
 use std::ops::Range;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
-
-// widths come back from layout a hair short
-const SLACK: f32 = 0.5;
-// type never shrinks below this to fit
-const SMALLEST: f32 = 9.0;
 
 // shares of the type size
 mod underline {
@@ -250,13 +245,14 @@ impl Ui<'_> {
         let wrap: Option<f32> = (snug == Snug::Wrap).then_some(rect.w);
         let mut size: Vec2 = base.measure(&mut self.fonts(), &markup, wrap);
         if snug == Snug::Shrink {
-            while size.x > rect.w + SLACK && base.m_size > SMALLEST {
-                base.m_size = (base.m_size * rect.w / size.x).floor().clamp(SMALLEST, base.m_size - 1.0);
+            let least: f32 = sizes::LEAST as f32;
+            while size.x > rect.w + sizes::SLACK && base.m_size > least {
+                base.m_size = (base.m_size * rect.w / size.x).floor().clamp(least, base.m_size - 1.0);
                 size = base.measure(&mut self.fonts(), &markup, wrap);
             }
         }
 
-        let cuts: bool = matches!(snug, Snug::Shrink | Snug::Cut) && size.x > rect.w + SLACK;
+        let cuts: bool = matches!(snug, Snug::Shrink | Snug::Cut) && size.x > rect.w + sizes::SLACK;
         if cuts {
             let end: usize = base.cut(&mut self.fonts(), &markup, rect.w);
             markup = markup.cut(end);
@@ -332,7 +328,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, rich: &Rich) {
     let base: Base = rich.m_base;
     let whole: &Markup = &rich.m_markup;
     let single: bool = rich.m_wrap.is_none() && !whole.text().contains('\n');
-    let long: bool = single && base.width(&mut ui.fonts(), whole, 0..whole.text().len()) > rect.w + SLACK;
+    let long: bool = single && base.width(&mut ui.fonts(), whole, 0..whole.text().len()) > rect.w + sizes::SLACK;
     let markup: Markup = if long {
         ui.m_cut = Some(whole.text().to_string());
 

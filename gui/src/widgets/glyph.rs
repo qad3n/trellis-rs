@@ -18,6 +18,26 @@ mod arrow {
     pub const HALF: f32 = 1.5;
 }
 
+fn solid(skin: &Style) -> bool { skin.glyph.arrow == ArrowShape::Solid }
+
+// half length and half depth of an arrow head
+fn extent(size: f32, skin: &Style) -> (f32, f32) {
+    if solid(skin) {
+        return (arrow::REACH, arrow::HALF);
+    }
+
+    let reach: f32 = size * skin.glyph.span;
+    (reach, reach * 0.5)
+}
+
+fn stroke(painter: &mut Painter, points: [Vec2; 3], thickness: f32, color: Color, skin: &Style) {
+    if solid(skin) {
+        painter.triangle(points, color);
+    } else {
+        painter.polyline(&points, thickness, color, false);
+    }
+}
+
 // an arrow head pointing the given way
 pub(crate) fn chevron(
     painter: &mut Painter,
@@ -28,13 +48,7 @@ pub(crate) fn chevron(
     color: Color,
     skin: &Style,
 ) {
-    let solid: bool = skin.glyph.arrow == ArrowShape::Solid;
-    let reach: f32 = if solid {
-        arrow::REACH
-    } else {
-        size * skin.glyph.span
-    };
-    let half: f32 = if solid { arrow::HALF } else { reach * 0.5 };
+    let (reach, half): (f32, f32) = extent(size, skin);
     let points: [Vec2; 3] = match facing {
         Facing::Left => [Vec2::new(half, -reach), Vec2::new(-half, 0.0), Vec2::new(half, reach)],
         Facing::Right => [Vec2::new(-half, -reach), Vec2::new(half, 0.0), Vec2::new(-half, reach)],
@@ -42,11 +56,7 @@ pub(crate) fn chevron(
         Facing::Up => [Vec2::new(-reach, half), Vec2::new(0.0, -half), Vec2::new(reach, half)],
     };
     let placed: [Vec2; 3] = points.map(|point| center + point);
-    if solid {
-        painter.triangle(placed, color);
-    } else {
-        painter.polyline(&placed, thickness, color, false);
-    }
+    stroke(painter, placed, thickness, color, skin);
 }
 
 // a right pointing arrow head turned clockwise by the given quarter turns, for arrows that turn as they open
@@ -59,21 +69,11 @@ pub(crate) fn turned(
     color: Color,
     skin: &Style,
 ) {
-    let solid: bool = skin.glyph.arrow == ArrowShape::Solid;
-    let reach: f32 = if solid {
-        arrow::REACH
-    } else {
-        size * skin.glyph.span
-    };
-    let half: f32 = if solid { arrow::HALF } else { reach * 0.5 };
+    let (reach, half): (f32, f32) = extent(size, skin);
     let turn: Vec2 = Vec2::from_angle(quarters * std::f32::consts::FRAC_PI_2);
     let points: [Vec2; 3] = [Vec2::new(-half, -reach), Vec2::new(half, 0.0), Vec2::new(-half, reach)];
     let placed: [Vec2; 3] = points.map(|point| center + turn.rotate(point));
-    if solid {
-        painter.triangle(placed, color);
-    } else {
-        painter.polyline(&placed, thickness, color, false);
-    }
+    stroke(painter, placed, thickness, color, skin);
 }
 
 // a solid triangle turning from right to down as it opens

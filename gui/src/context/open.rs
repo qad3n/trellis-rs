@@ -82,23 +82,24 @@ fn boxFill(theme: &Theme, slot: Slot) -> Color {
 impl Ui<'_> {
     // one row of widgets that fill the height of the rect
     pub fn beginPlace(&mut self, key: &str, rect: Rect) -> OpenPlace {
-        self.flushItem();
-
-        let id: Id = self.makeId(key);
-        let memory: Memory = self.memory(id);
         let gap: f32 = self.theme().spacing.sm;
-        self.m_regions.push(Region::new(id, rect, Axis::Horizontal, gap, Align::Center, Some(rect.h), memory));
-        OpenPlace { m_id: id, m_rect: rect }
+        self.placeAt(key, rect, |id, memory| {
+            Region::new(id, rect, Axis::Horizontal, gap, Align::Center, Some(rect.h), memory)
+        })
     }
 
     // the same for rows from its top down
     pub fn beginPanel(&mut self, key: &str, rect: Rect) -> OpenPlace {
+        let gap: f32 = self.theme().spacing.get(Stack::vertical().m_gap);
+        self.placeAt(key, rect, |id, memory| Region::new(id, rect, Axis::Vertical, gap, Align::Start, None, memory))
+    }
+
+    pub(super) fn placeAt(&mut self, key: &str, rect: Rect, build: impl FnOnce(Id, Memory) -> Region) -> OpenPlace {
         self.flushItem();
 
         let id: Id = self.makeId(key);
         let memory: Memory = self.memory(id);
-        let gap: f32 = self.theme().spacing.get(Stack::vertical().m_gap);
-        self.m_regions.push(Region::new(id, rect, Axis::Vertical, gap, Align::Start, None, memory));
+        self.m_regions.push(build(id, memory));
         OpenPlace { m_id: id, m_rect: rect }
     }
 

@@ -93,18 +93,7 @@ impl Clock {
     pub fn glide(&self, extent: f32) -> Profile { self.cable(self.land(extent), 1.0, true) }
 
     // things that follow the pointer
-    pub fn hand(&self, unit: f32) -> Profile {
-        let unit: f32 = unit.max(1.0);
-        let speed: f32 = self.m_prefs.m_speed;
-        Profile {
-            m_omega: self.m_anchor * speed,
-            m_damping: 1.0,
-            m_vent: self.m_vent * speed * speed / unit,
-            m_rest: self.m_tokens.solver.rest / unit,
-            m_endStop: false,
-            m_instant: !self.moves(),
-        }
-    }
+    pub fn hand(&self, unit: f32) -> Profile { self.moving(self.m_anchor, 1.0, unit, false) }
 
     // alpha and highlight
     pub fn light(&self) -> Profile { self.lightOver(self.m_tokens.light.extent) }
@@ -117,14 +106,8 @@ impl Clock {
         let anchor: Load = self.m_tokens.anchor;
         let speed: f32 = self.m_prefs.m_speed;
         let seconds: f32 = spring::frameSeconds(anchor.vent, anchor.extent, extent) / speed;
-        Profile {
-            m_omega: (self.m_anchor * speed).min(spring::criticalOmega(seconds)),
-            m_damping: 1.0,
-            m_vent: spring::ventAcceleration(1.0, seconds),
-            m_rest: self.m_tokens.solver.rest_light,
-            m_endStop: false,
-            m_instant: !self.animates(),
-        }
+        let omega: f32 = (self.m_anchor * speed).min(spring::criticalOmega(seconds));
+        self.lit(omega, spring::ventAcceleration(1.0, seconds))
     }
 
     // seconds a release over the given size takes, 0 when nothing animates
@@ -137,12 +120,14 @@ impl Clock {
         spring::ventSeconds(extent.max(self.m_tokens.light.extent), self.m_lightVent * speed * speed)
     }
 
-    fn cable(&self, omega: f32, unit: f32, endStop: bool) -> Profile {
+    fn cable(&self, omega: f32, unit: f32, endStop: bool) -> Profile { self.moving(omega, self.m_cable, unit, endStop) }
+
+    fn moving(&self, omega: f32, damping: f32, unit: f32, endStop: bool) -> Profile {
         let unit: f32 = unit.max(1.0);
         let speed: f32 = self.m_prefs.m_speed;
         Profile {
             m_omega: omega * speed,
-            m_damping: self.m_cable,
+            m_damping: damping,
             m_vent: self.m_vent * speed * speed / unit,
             m_rest: self.m_tokens.solver.rest / unit,
             m_endStop: endStop,
@@ -152,10 +137,14 @@ impl Clock {
 
     fn lightOver(&self, span: f32) -> Profile {
         let speed: f32 = self.m_prefs.m_speed;
+        self.lit(self.m_anchor * speed, self.m_lightVent * speed * speed / span)
+    }
+
+    fn lit(&self, omega: f32, vent: f32) -> Profile {
         Profile {
-            m_omega: self.m_anchor * speed,
+            m_omega: omega,
             m_damping: 1.0,
-            m_vent: self.m_lightVent * speed * speed / span,
+            m_vent: vent,
             m_rest: self.m_tokens.solver.rest_light,
             m_endStop: false,
             m_instant: !self.animates(),

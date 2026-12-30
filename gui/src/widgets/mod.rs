@@ -386,20 +386,20 @@ pub(crate) fn hovered(ui: &mut Ui<'_>, state: &ItemState) -> f32 {
 }
 
 // the accent ring over a control the keyboard focused
-pub(crate) fn focusRing(ui: &mut Ui<'_>, state: &ItemState) {
-    let lit: f32 = ring(ui, state);
-    let theme: Theme = *ui.theme();
-    let accent: Color = theme.palette.get(Slot::Accent).faded(lit);
-    ui.m_gui.m_painter.border(state.m_rect, theme.rounding.widget, theme.sizes.border, accent);
-}
+pub(crate) fn focusRing(ui: &mut Ui<'_>, state: &ItemState) { ringAt(ui, state, state.m_rect); }
 
 // the same ring just outside a control filled with colour
 pub(crate) fn outerRing(ui: &mut Ui<'_>, state: &ItemState) {
+    let around: Rect = state.m_rect.inset(-ui.theme().sizes.bar);
+    ringAt(ui, state, around);
+}
+
+fn ringAt(ui: &mut Ui<'_>, state: &ItemState, rect: Rect) {
     let lit: f32 = ring(ui, state);
-    let theme: Theme = *ui.theme();
+    let theme: &Theme = ui.theme();
+    let (rounding, border): (f32, f32) = (theme.rounding.widget, theme.sizes.border);
     let accent: Color = theme.palette.get(Slot::Accent).faded(lit);
-    let around: Rect = state.m_rect.inset(-theme.sizes.bar);
-    ui.painter().border(around, theme.rounding.widget, theme.sizes.border, accent);
+    ui.m_gui.m_painter.border(rect, rounding, border, accent);
 }
 
 // the focus ring's light, on while the keyboard put focus here

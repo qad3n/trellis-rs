@@ -45,6 +45,11 @@ pub(crate) fn set(ui: &mut Ui<'_>, id: Id, open: bool) {
     }
 }
 
+pub(crate) fn toggle(ui: &mut Ui<'_>, id: Id) {
+    let open: bool = opened(ui, id);
+    set(ui, id, !open);
+}
+
 // asks the running popup for at least this width next frame
 pub(crate) fn want(ui: &mut Ui<'_>, width: f32) { ui.m_popups.m_want = ui.m_popups.m_want.max(width); }
 

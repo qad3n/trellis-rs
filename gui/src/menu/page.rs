@@ -143,21 +143,8 @@ impl MenuView<'_> {
     pub fn rect(&self) -> Rect { self.m_rect }
 
     // pack blocks into columns that fit
-    pub fn page<TKey: Copy + Hash>(
-        &mut self,
-        ui: &mut Ui<'_>,
-        blocks: &[TKey],
-        mut add: impl FnMut(&mut Ui<'_>, TKey),
-    ) {
-        let skin: Style = ui.theme().style;
-        let ids: Vec<Id> = blocks.iter().map(|key| ui.makeId(("block", key))).collect();
-
-        self.part(ui);
-
-        let room: Rect = ui.available();
-        let request: Request<'_> = self.m_stage.request(ui, self.m_pages, &ids, room.w);
-        let planned: Planned = self.m_pages.m_planner.plan(&request, &skin);
-        self.grid(ui, room, &ids, &planned, |ui, index| add(ui, blocks[index]));
+    pub fn page<TKey: Copy + Hash>(&mut self, ui: &mut Ui<'_>, blocks: &[TKey], add: impl FnMut(&mut Ui<'_>, TKey)) {
+        self.planned(ui, blocks, |planner, request, skin| planner.plan(request, skin), add);
     }
 
     // last columns fold when narrow
@@ -165,19 +152,34 @@ impl MenuView<'_> {
         &mut self,
         ui: &mut Ui<'_>,
         columns: &[&[TKey]],
-        mut add: impl FnMut(&mut Ui<'_>, TKey),
+        add: impl FnMut(&mut Ui<'_>, TKey),
     ) {
-        let skin: Style = ui.theme().style;
         let blocks: Vec<TKey> = columns.concat();
         let declared: Vec<usize> =
             columns.iter().enumerate().flat_map(|(column, blocks)| std::iter::repeat_n(column, blocks.len())).collect();
+        self.planned(
+            ui,
+            &blocks,
+            |planner, request, skin| planner.pinned(request, &declared, columns.len(), skin),
+            add,
+        );
+    }
+
+    fn planned<TKey: Copy + Hash>(
+        &mut self,
+        ui: &mut Ui<'_>,
+        blocks: &[TKey],
+        plan: impl FnOnce(&mut Planner, &Request<'_>, &Style) -> Planned,
+        mut add: impl FnMut(&mut Ui<'_>, TKey),
+    ) {
+        let skin: Style = ui.theme().style;
         let ids: Vec<Id> = blocks.iter().map(|key| ui.makeId(("block", key))).collect();
 
         self.part(ui);
 
         let room: Rect = ui.available();
         let request: Request<'_> = self.m_stage.request(ui, self.m_pages, &ids, room.w);
-        let planned: Planned = self.m_pages.m_planner.pinned(&request, &declared, columns.len(), &skin);
+        let planned: Planned = plan(&mut self.m_pages.m_planner, &request, &skin);
         self.grid(ui, room, &ids, &planned, |ui, index| add(ui, blocks[index]));
     }
 

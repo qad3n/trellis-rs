@@ -194,8 +194,7 @@ impl<'f> Ui<'f> {
         let rect: Rect = Rect::fromPosSize(self.place(side).pos(), side);
         let mut state: ItemState = self.interact(id, rect, Sense::click().focusable());
         if state.m_clicked {
-            let open: bool = popup::opened(self, id);
-            popup::set(self, id, !open);
+            popup::toggle(self, id);
 
             self.state::<Picking>(id).m_entered = false;
         }

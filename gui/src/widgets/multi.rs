@@ -221,8 +221,7 @@ impl<'f> Ui<'f> {
     fn opener(&mut self, id: Id, rect: Rect) -> ItemState {
         let state: ItemState = self.interact(id, rect, Sense::click().focusable());
         if state.m_clicked {
-            let open: bool = popup::opened(self, id);
-            popup::set(self, id, !open);
+            popup::toggle(self, id);
         }
         state
     }

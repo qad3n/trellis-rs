@@ -576,7 +576,6 @@ pub(crate) fn paintRow(
     painter.text(Vec2::new(inner.x, rect.center().y - height * 0.5), face, size, &shown, ink);
 }
 
-// a row's picture in a square at its start, a picture that fails to load leaves the square empty
 // the guide lines that tie a nested row to the row it hangs from, one column per depth step
 fn paintBranches(ui: &mut Ui<'_>, row: Rect, depth: u32, below: impl Fn(u32) -> bool) {
     let skin: Style = ui.theme().style;

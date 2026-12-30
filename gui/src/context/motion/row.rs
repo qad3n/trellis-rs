@@ -41,7 +41,7 @@ impl Ui<'_> {
         let drawn: Rect = Rect::new(place.x, place.y, content.x.max(place.w), content.y);
         if entry.m_hop > 0.0 {
             let theme: Theme = *self.theme();
-            let glow: Color = theme.hopGlow().faded(entry.m_hop);
+            let glow: Color = theme.glow().faded(entry.m_hop);
             self.m_gui.m_painter.border(drawn, theme.rounding.panel, theme.sizes.border, glow);
         }
 
