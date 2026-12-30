@@ -58,3 +58,12 @@ debug = false
 debug = "line-tables-only"
 lto = "thin"
 codegen-units = 1
+
+# release code split into small cached units so edit rebuilds only what it touched
+[profile.quick]
+inherits = "release"
+debug = false
+strip = "symbols"
+lto = "off"
+codegen-units = 256
+incremental = true

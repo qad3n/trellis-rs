@@ -105,6 +105,8 @@ cargo test --workspace
 cargo clippy --workspace --all-targets
 ```
 
+`bridge/build.sh` builds the C interface library for games on Linux and Windows. With `--quick` it rebuilds only changed code, for local runs. The plain build is the one to ship.
+
 `core` holds math and motion, `render` the wgpu drawing, `gui` everything else, and `trellis` re-exports all three. `unity` is the archived C# version and cargo ignores it. The tests compare the math against numbers printed by the C# code, stored in `golden/trellis.txt`.
 
 ## License
