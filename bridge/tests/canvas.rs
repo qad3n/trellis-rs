@@ -131,6 +131,8 @@ extern "C" fn page(_: i32, _: i32) {
             }
         });
 
+        text("rows", |key| ui_touch(key, &[x, y + 460.0, width, 100.0]));
+
         seen.m_copies += ui_take_key('c' as i32, 2);
 
         let view: [f32; 4] = [x, y + 340.0, width, 80.0];
@@ -292,6 +294,20 @@ fn aHostPlacesAndReadsItsOwnPage() {
     stage.click(x + 400.0, y + 600.0);
 
     SEEN.with_borrow(|seen| assert_eq!((seen.m_inner, seen.m_popup[2]), (1, 0.0)));
+
+    // typing keeps the keys until a press on the rows
+    stage.click(x + 20.0, at(3.0));
+
+    ui_key(session, 306, 1, 0);
+    ui_key(session, 'c' as i32, 1, 0);
+
+    stage.frames(3);
+
+    ui_key(session, 306, 0, 0);
+
+    SEEN.with_borrow(|seen| assert_eq!(seen.m_copies, 0));
+
+    stage.click(x + 20.0, y + 500.0);
 
     ui_key(session, 306, 1, 0);
     ui_key(session, 'c' as i32, 1, 0);
