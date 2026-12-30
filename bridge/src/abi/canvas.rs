@@ -10,8 +10,8 @@ use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 use trellis_gui::host::{Modifiers, PointerButton};
 use trellis_gui::{
-    Backing, Button, CodeCaret, CodeFocus, CodeLook, Id, ItemState, Layer, Markup, OpenLayer, OpenPlace, OpenWindow,
-    Picked, Response, Scrolled, SelectItem, SelectStyle, Sense, Snug, Sprite, TextStyle, Tone, Ui,
+    Backdrop, Backing, Button, CodeCaret, CodeFocus, CodeLook, Id, ItemState, Layer, Markup, OpenLayer, OpenPlace,
+    OpenWindow, Picked, Response, Scrolled, SelectItem, SelectStyle, Sense, Snug, Sprite, TextStyle, Tone, Ui,
 };
 use trellis_render::TextureId;
 
@@ -23,8 +23,16 @@ const PLAIN: i32 = 1 << 8;
 
 const LAYERS: [Layer; 5] = [Layer::Panels, Layer::Windows, Layer::Popups, Layer::Tooltips, Layer::Modals];
 
-const BACKINGS: [Backing; 7] =
-    [Backing::Block, Backing::Sunk, Backing::Sheet, Backing::Dialog, Backing::Plate, Backing::Hover, Backing::Status];
+const BACKINGS: [Backing; 8] = [
+    Backing::Block,
+    Backing::Sunk,
+    Backing::Sheet,
+    Backing::Dialog,
+    Backing::Plate,
+    Backing::Hover,
+    Backing::Status,
+    Backing::Lit,
+];
 
 const SNUGS: [Snug; 4] = [Snug::Shrink, Snug::Cut, Snug::Wrap, Snug::Spill];
 
@@ -219,7 +227,38 @@ pub extern "C" fn ui_picture(rect: *const [f32; 4], texture: u32, uv: *const [f3
     });
 }
 
-// a box of the theme, the colour only counts for a status
+// the title band and body inside the frame of ui_pane
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_pane_room(rect: *const [f32; 4], height: f32, band: *mut [f32; 4], body: *mut [f32; 4]) {
+    draw("ui_pane_room", |ui| {
+        let (head, room): (Rect, Rect) = ui.paneRoom(area(rect), height);
+        give(band, head);
+        give(body, room);
+    });
+}
+
+// the window of the menu at a rect, with the picture of ui_backdrop when asked for
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_pane(rect: *const [f32; 4], height: f32, picture: i32) {
+    draw("ui_pane", |ui| {
+        let backdrop: Option<Backdrop> = dress::backdrop().filter(|_| picture != 0);
+        ui.paneAt(area(rect), height, backdrop.as_ref());
+    });
+}
+
+// lit sides of a window, one bit each for left, right, top and bottom
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_edges(rect: *const [f32; 4], sides: i32, light: f32) {
+    draw("ui_edges", |ui| ui.edgesAt(area(rect), [0, 1, 2, 3].map(|bit| sides >> bit & 1 != 0), light));
+}
+
+// the card of a notice, the glow from zero to one marks a repeat
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_notice(rect: *const [f32; 4], color: *const [f32; 4], glow: f32) {
+    draw("ui_notice", |ui| ui.noticeAt(area(rect), tint(color), glow));
+}
+
+// a box of the theme, the colour only counts for a status and a lit block
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_backing(rect: *const [f32; 4], backing: i32, color: *const [f32; 4]) {
     draw("ui_backing", |ui| ui.backingAt(area(rect), pick(&BACKINGS, backing), tint(color)));

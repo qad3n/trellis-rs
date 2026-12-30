@@ -28,6 +28,8 @@ struct Seen {
     m_zoomed: [f32; 4],
     m_large: i32,
     m_after: [f32; 4],
+    m_head: [f32; 4],
+    m_body: [f32; 4],
 }
 
 thread_local! {
@@ -65,9 +67,17 @@ extern "C" fn page(_: i32, _: i32) {
 
         ui_picture(&line(0.0), 7, &[0.0, 0.0, 1.0, 1.0], &INK);
 
-        for backing in 0..7 {
+        for backing in 0..8 {
             ui_backing(&line(1.0), backing, &INK);
         }
+
+        ui_pane(&line(1.0), 10.0, 1);
+
+        ui_pane_room(&line(1.0), 10.0, &mut seen.m_head, &mut seen.m_body);
+
+        ui_edges(&line(1.0), 5, 1.0);
+
+        ui_notice(&line(1.0), &INK, 1.0);
 
         let mut size: [f32; 2] = [0.0; 2];
         text("<b>Some</b> <color=#ff0000>words</color> in a row", |words| {
@@ -238,6 +248,7 @@ fn aHostPlacesAndReadsItsOwnPage() {
 
     SEEN.with_borrow(|seen| {
         assert_eq!(seen.m_tag, seen.m_tagged);
+        assert!(seen.m_head[3] > 0.0 && seen.m_body[1] >= seen.m_head[1] + seen.m_head[3]);
         assert!(seen.m_plain > seen.m_width * 2.0);
         assert!(seen.m_width > 60.0 && seen.m_wrapped > 30.0 && seen.m_cut == 1);
     });

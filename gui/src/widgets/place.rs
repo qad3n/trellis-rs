@@ -1,7 +1,9 @@
-use super::{Look, Tone, casing};
+use super::edges::{Edges, drawEdges};
+use super::{Look, Tone, casing, toast};
 use crate::context::{Id, Ui};
 use crate::layout::Align;
-use crate::paint::Painter;
+use crate::menu::Backdrop;
+use crate::paint::{BoxMetrics, Painter};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
 use crate::theme::{Slot, Theme};
@@ -21,7 +23,12 @@ pub enum Backing {
     Hover,
     // a tint and an outline in the given colour
     Status,
+    // a block filled with the given colour
+    Lit,
 }
+
+// share of its colour a lit block keeps inside its edge
+const LIT: f32 = 0.85;
 
 impl<'f> Ui<'f> {
     pub fn backingAt(&mut self, rect: Rect, backing: Backing, color: Color) {
@@ -39,7 +46,51 @@ impl<'f> Ui<'f> {
             Backing::Plate => super::plate(painter, &theme, rect, 1.0),
             Backing::Hover => super::rowBack(painter, &theme, rect, (1.0, 0.0)),
             Backing::Status => super::status(painter, &theme, rect, theme.rounding.widget, color),
+
+            Backing::Lit => casing::casing(painter, &theme, rect, |painter, radius| {
+                painter.framed(rect, radius, theme.sizes.border, color.faded(LIT), color);
+            }),
         }
+    }
+
+    // a title band of a height and the body below it inside the frame of a pane
+    pub fn paneRoom(&mut self, rect: Rect, height: f32) -> (Rect, Rect) {
+        let scale: f32 = self.painter().scale();
+        super::within(rect, &self.theme().style, scale).splitTop(height)
+    }
+
+    // the window of the menu at a rect of the caller, paint only
+    pub fn paneAt(&mut self, rect: Rect, height: f32, backdrop: Option<&Backdrop>) {
+        self.flushItem();
+
+        let theme: Theme = *self.theme();
+        let radius: f32 = theme.windowRadius();
+        let (band, body): (Rect, Rect) = self.paneRoom(rect, height);
+        self.windowBase(rect, band, backdrop);
+
+        let room: Rect = Rect::new(band.x, band.y, band.w, band.h + body.h);
+        let painter: &mut Painter = self.painter();
+        let metrics: BoxMetrics = painter.metrics(room, (radius - room.x + rect.x).max(0.0), 0.0);
+        painter.part(&metrics, body, theme.pageFill());
+
+        self.surround(rect, radius);
+    }
+
+    // lit sides of a window ready to resize, left, right, top and bottom
+    pub fn edgesAt(&mut self, rect: Rect, [left, right, top, bottom]: [bool; 4], light: f32) {
+        self.flushItem();
+
+        let theme: Theme = *self.theme();
+        let edges: Edges = Edges { m_left: left, m_right: right, m_top: top, m_bottom: bottom };
+        drawEdges(self.painter(), rect, edges, theme.palette.get(Slot::EdgeHighlight).faded(light), &theme.style);
+    }
+
+    // the card of a notice in its colour, the glow marks a repeat
+    pub fn noticeAt(&mut self, rect: Rect, accent: Color, glow: f32) {
+        self.flushItem();
+
+        let theme: Theme = *self.theme();
+        toast::card(self.painter(), &theme, rect, accent, glow);
     }
 
     // a push button at a rect of the caller
