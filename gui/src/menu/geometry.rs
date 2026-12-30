@@ -27,6 +27,15 @@ impl Layout {
         Self { m_sidebar: sidebar, m_tabs: tabs, m_panel: panel, m_grid: skin.menu.page(panel) }
     }
 
+    // side tab, shorter once all of them pass column
+    pub(crate) fn tab(&self, index: usize, count: usize, skin: &Style) -> Rect {
+        let (top, gap): (f32, f32) = (skin.side.top, skin.side.gap);
+        let share: f32 = (self.m_tabs.h - top + gap) / count.max(1) as f32;
+        let pitch: f32 = (skin.side.height + gap).min(share);
+        let y: f32 = self.m_tabs.y + top + pitch * index as f32;
+        Rect::new(self.m_tabs.x, y, self.m_tabs.w, (pitch - gap).max(0.0))
+    }
+
     // sub tab bar
     pub(crate) fn bar(&self, skin: &Style) -> Rect {
         match skin.subs.mark {
@@ -117,6 +126,18 @@ mod tests {
         assert_eq!(layout.m_panel, Rect::new(153.0, 92.0, 742.0, 703.0));
         assert_eq!(layout.view(false, &Style::default()), Rect::new(165.0, 104.0, 718.0, 679.0));
         assert_eq!(layout.view(true, &Style::default()), Rect::new(165.0, 144.0, 718.0, 639.0));
+    }
+
+    #[test]
+    fn sideTabsShrinkToTheirColumn() {
+        const COUNT: usize = 7;
+        let skin: Style = Style::default();
+        let tall: Layout = Layout::new(Rect::new(50.0, 50.0, 850.0, 750.0), &skin);
+        assert_eq!(tall.tab(1, COUNT, &skin), Rect::new(60.0, 130.0, 88.0, 32.0));
+
+        let short: Layout = Layout::new(Rect::new(0.0, 0.0, 850.0, 200.0), &skin);
+        let last: Rect = short.tab(COUNT - 1, COUNT, &skin);
+        assert!(last.h > 0.0 && (last.bottom() - short.m_tabs.bottom()).abs() < 0.01);
     }
 
     #[test]

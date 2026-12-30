@@ -99,10 +99,7 @@ impl Menu {
         let theme: Theme = *ui.theme();
         let column: Rect = layout.m_tabs;
 
-        let cell = |index: usize| {
-            let top: f32 = column.y + skin.side.top + (skin.side.height + skin.side.gap) * index as f32;
-            Rect::new(column.x, top, column.w, skin.side.height)
-        };
+        let cell = |index: usize| layout.tab(index, tabs.len(), &skin);
         let open: Rect = cell(self.m_tab);
         let marker: Id = ui.makeId("tab accent");
         match skin.side.mark {

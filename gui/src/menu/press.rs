@@ -109,7 +109,7 @@ impl<'a> Face<'a> {
 fn icon(ui: &mut Ui<'_>, sprite: Sprite, rect: Rect, ink: Color) -> Rect {
     let theme: Theme = *ui.theme();
     let look: SideStyle = theme.style.side;
-    let side: Vec2 = Vec2::splat(look.icon);
+    let side: Vec2 = Vec2::splat(look.icon.min(rect.h));
     let (slot, rest): (Rect, Rect) = match look.label {
         RailLabel::Hidden => (Rect::centered(rect.center(), side), rect.splitLeft(0.0).0),
 
