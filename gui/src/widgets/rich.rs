@@ -132,7 +132,7 @@ impl Ui<'_> {
         style: TextStyle,
         align: Vec2,
         snug: Snug,
-        color: Color,
+        (color, shadow): (Color, Option<Color>),
     ) -> bool {
         if rect.w <= 0.0 || source.is_empty() {
             return false;
@@ -160,7 +160,7 @@ impl Ui<'_> {
 
         let slack: Vec2 = Vec2::new(rect.w - size.x, (rect.h - size.y).max(0.0));
         let origin: Vec2 = Vec2::new(rect.x, rect.y + slack.y * align.y);
-        base.draw(self, &markup, origin, (rect.w, align.x), wrap, color);
+        base.draw(self, &markup, origin, (rect.w, align.x), wrap, (color, shadow));
         cuts
     }
 }
@@ -174,7 +174,7 @@ impl Base {
         origin: Vec2,
         (width, align): (f32, f32),
         wrap: Option<f32>,
-        ink: Color,
+        (ink, shadow): (Color, Option<Color>),
     ) {
         let scale: f32 = ui.painter().scale();
         let mut top: f32 = origin.y;
@@ -193,7 +193,10 @@ impl Base {
                 let color: Color = run.m_color.map_or(ink, |color| color.faded(ink.m_a));
                 let text: &str = &markup.text()[run.m_range];
                 let at: Vec2 = Vec2::new(x, baseline - ui.fonts().line(face, size).1);
-                ui.painter().text(at, face, size, text, color);
+                match shadow {
+                    Some(shadow) => ui.painter().textShadowed(at, face, size, text, color, shadow),
+                    None => ui.painter().text(at, face, size, text, color),
+                }
 
                 x += ui.fonts().extent(face, size, text).x;
             }
@@ -222,5 +225,5 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, rich: &Rich) {
 
     let ink: Color = theme.palette.get(rich.m_slot);
     let top: f32 = rect.y + ((rect.h - rich.m_height) * 0.5).max(0.0) - skin.touch.lift;
-    base.draw(ui, &markup, Vec2::new(rect.x, top), (rect.w, 0.0), rich.m_wrap, ink);
+    base.draw(ui, &markup, Vec2::new(rect.x, top), (rect.w, 0.0), rich.m_wrap, (ink, None));
 }

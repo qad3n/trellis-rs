@@ -69,7 +69,7 @@ extern "C" fn page(_: i32, _: i32) {
             ui_measure(words, 0, 60.0, &mut size);
 
             seen.m_wrapped = size[1];
-            seen.m_cut = ui_write(&[x, y, 40.0, 20.0], words, 0, 0.5, 0.5, 1, &INK);
+            seen.m_cut = ui_write(&[x, y, 40.0, 20.0], words, 0, 0.5, 0.5, 1, &INK, &INK);
         });
 
         text("Go", |label| {

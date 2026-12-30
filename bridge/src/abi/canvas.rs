@@ -208,7 +208,7 @@ pub extern "C" fn ui_slot(index: i32, out: *mut [f32; 4]) {
     });
 }
 
-// text with tags in a rect, one when some was cut
+// text with tags in a rect over a shadow when one is given, one when some was cut
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_write(
     rect: *const [f32; 4],
@@ -218,11 +218,12 @@ pub extern "C" fn ui_write(
     alignY: f32,
     snug: i32,
     color: *const [f32; 4],
+    shadow: *const [f32; 4],
 ) -> i32 {
     ask("ui_write", |ui| {
         let style: TextStyle = pick(&STYLES, style);
         let ink: Color = read(color).unwrap_or_else(|| ui.color(trellis_gui::Slot::Text));
-        ui.richAt(area(rect), &text.read(), style, Vec2::new(alignX, alignY), pick(&SNUGS, snug), ink)
+        ui.richAt(area(rect), &text.read(), style, Vec2::new(alignX, alignY), pick(&SNUGS, snug), (ink, read(shadow)))
     })
 }
 
