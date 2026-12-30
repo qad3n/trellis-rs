@@ -457,6 +457,19 @@ pub extern "C" fn ui_begin_layer(layer: i32, rect: *const [f32; 4]) {
     });
 }
 
+// drawing above the page inside a rect without blocking what lies below
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_begin_layer_free(layer: i32, rect: *const [f32; 4]) {
+    draw("ui_begin_layer_free", |ui| {
+        let rect: Rect = area(rect);
+        let open: OpenLayer = ui.beginLayer(pick(&LAYERS, layer));
+
+        ui.painter().pushClip(rect);
+
+        live::open(Scope::Layer(open));
+    });
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_button_at(rect: *const [f32; 4], label: Text, tip: Text, kind: i32, enabled: i32) -> i32 {
     guard("ui_button_at", || {
