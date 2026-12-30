@@ -194,14 +194,13 @@ impl Frame {
         let skin: Style = ui.theme().style;
         let theme: Theme = *ui.theme();
         let clock: Clock = *ui.clock();
-        let radius: f32 = theme.windowRadius();
         let band: Rect = self.band(ui);
         ui.windowBase(self.m_rect, band, backdrop);
         if band.h > 0.0 {
             let tinted: Rect = Rect::new(band.x, band.y, band.w, band.h - theme.sizes.bar);
             ui.painter().rect(tinted, theme.whisper().faded(self.m_tint.light(&clock)));
         }
-        ui.surround(self.m_rect, radius);
+        ui.surround(self.m_rect);
 
         let painter: &mut Painter = ui.painter();
         let glow: f32 = self.m_glow.light(&clock);

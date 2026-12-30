@@ -72,8 +72,6 @@ pub struct DressInput {
     pub m_panelOpacity: f32,
     pub m_blockOpacity: f32,
     pub m_borderWidth: f32,
-    // zero keeps the corners of the style
-    pub m_radius: f32,
 }
 
 #[repr(C)]
@@ -136,11 +134,6 @@ pub extern "C" fn ui_dress(
 
         let mut theme: Theme = STYLE.dressed(&input.dress());
         theme.sizes.border *= input.m_borderWidth;
-        if input.m_radius > 0.0 {
-            theme.rounding.widget = input.m_radius;
-            theme.rounding.panel = input.m_radius;
-            theme.rounding.popup = input.m_radius;
-        }
 
         // SAFETY: host passes room for every slot or null
         if let Some(out) = unsafe { out.as_mut() } {

@@ -326,16 +326,15 @@ fn plate(painter: &mut Painter, theme: &Theme, rect: Rect, body: &Paint) {
 
     if let Some(well) = theme.style.field.well {
         let line: f32 = grid::snapSize(theme.sizes.border, painter.scale());
-        let radius: f32 = (theme.rounding.widget - line).max(0.0);
-        super::innerLine(painter, theme, rect.inset(line), radius, well.color(&theme.palette));
+        super::innerLine(painter, theme, rect.inset(line), well.color(&theme.palette));
     }
 }
 
 // the accent rule opens from the middle
 fn footRule(painter: &mut Painter, theme: &Theme, rect: Rect, lit: f32) {
-    let metrics: BoxMetrics = painter.metrics(rect, theme.rounding.widget, theme.sizes.border);
+    let metrics: BoxMetrics = painter.metrics(rect, theme.sizes.border);
     let inner: Rect = metrics.inner();
-    let width: f32 = (inner.w - metrics.innerRadius() * 2.0).max(0.0) * lit;
+    let width: f32 = inner.w * lit;
     let line: f32 = theme.style.field.rule.unwrap_or(theme.sizes.bar);
     if line > 0.0 {
         painter.stroke(

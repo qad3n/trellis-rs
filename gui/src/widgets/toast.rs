@@ -269,19 +269,19 @@ fn measure(ui: &mut Ui<'_>, toast: &Toast, width: f32) -> Card {
 pub(crate) fn card(painter: &mut Painter, theme: &Theme, rect: Rect, accent: Color, glow: f32) {
     let look: FloatStyle = theme.style.float;
     let skin: ToastStyle = theme.style.toast;
-    let (radius, border): (f32, f32) = (theme.rounding.popup, theme.sizes.border);
-    painter.framed(rect, radius, border, theme.tinted(look.fill, Slot::Window), theme.tinted(look.edge, Slot::Border));
+    let border: f32 = theme.sizes.border;
+    painter.framed(rect, border, theme.tinted(look.fill, Slot::Window), theme.tinted(look.edge, Slot::Border));
 
     super::floatLine(painter, theme, rect);
 
     if theme.style.status.strip > 0.0 {
         super::statusStrip(painter, theme, rect, accent);
     } else {
-        super::status(painter, theme, rect, radius, accent);
+        super::status(painter, theme, rect, accent);
     }
 
-    painter.halo(rect, radius, border, accent.withAlpha(skin.halo * glow));
-    painter.border(rect, radius, border, accent.withAlpha(skin.pluck * glow));
+    painter.halo(rect, border, accent.withAlpha(skin.halo * glow));
+    painter.border(rect, border, accent.withAlpha(skin.pluck * glow));
 }
 
 fn wrap(width: f32, skin: &Style) -> f32 { width - skin.toast.pad_x * 2.0 }

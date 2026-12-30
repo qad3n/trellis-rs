@@ -126,7 +126,7 @@ pub(crate) fn show<'f>(
     }
 
     let theme: Theme = *ui.theme();
-    let pad: Vec2 = Vec2::new(theme.sizes.border, theme.sizes.border.max(theme.rounding.popup) + skin.popup.pad);
+    let pad: Vec2 = Vec2::new(theme.sizes.border, theme.sizes.border + skin.popup.pad);
     let height: f32 = if saved.m_size.y > 0.0 {
         saved.m_size.y
     } else {

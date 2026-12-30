@@ -406,7 +406,7 @@ impl Ui<'_> {
         let (ink, border): (Color, f32) = (self.color(slot), self.theme().sizes.border);
         let previous: Layer = self.m_gui.m_painter.setLayer(Layer::Tooltips);
 
-        self.m_gui.m_painter.border(rect, 0.0, border, ink);
+        self.m_gui.m_painter.border(rect, border, ink);
         self.m_gui.m_painter.setLayer(previous);
     }
 

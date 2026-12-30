@@ -59,9 +59,9 @@ extern "C" fn page(_: i32, _: i32) {
 
         let [x, y, width, _]: [f32; 4] = seen.m_room;
         let line = |row: f32| [x, y + row * 30.0, width, 28.0];
-        ui_fill(&line(0.0), 4.0, &INK);
+        ui_fill(&line(0.0), &INK);
 
-        ui_outline(&line(0.0), 4.0, 1.0, &INK);
+        ui_outline(&line(0.0), 1.0, &INK);
 
         ui_line(&[x, y, x + 50.0, y + 9.0], 1.0, &INK);
 
@@ -153,7 +153,7 @@ extern "C" fn page(_: i32, _: i32) {
 
         ui_begin_fade(0.5);
 
-        ui_fill(&[x, y, width, 900.0], 0.0, &INK);
+        ui_fill(&[x, y, width, 900.0], &INK);
 
         ui_end();
         ui_end();
@@ -163,7 +163,7 @@ extern "C" fn page(_: i32, _: i32) {
         if COVER.get() {
             ui_begin_layer(2, &line(2.0));
 
-            ui_fill(&line(2.0), 0.0, &INK);
+            ui_fill(&line(2.0), &INK);
 
             let mut pointer: Pointer = Pointer::default();
             ui_pointer_state(&mut pointer);
@@ -248,6 +248,7 @@ fn aHostPlacesAndReadsItsOwnPage() {
 
     SEEN.with_borrow(|seen| {
         assert_eq!(seen.m_tag, seen.m_tagged);
+
         assert!(seen.m_head[3] > 0.0 && seen.m_body[1] >= seen.m_head[1] + seen.m_head[3]);
         assert!(seen.m_plain > seen.m_width * 2.0);
         assert!(seen.m_width > 60.0 && seen.m_wrapped > 30.0 && seen.m_cut == 1);

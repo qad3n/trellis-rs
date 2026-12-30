@@ -300,7 +300,7 @@ impl<'f> Ui<'f> {
         let painter: &mut Painter = self.painter();
         let head: Color = theme.tinted(skin.table.head, Slot::TitleBar);
         let foot: Color = skin.table.head_foot.map_or(head, |tint| tint.color(&theme.palette));
-        painter.blended(rect, 0.0, 0.0, [head, foot], Color::CLEAR);
+        painter.blended(rect, 0.0, [head, foot], Color::CLEAR);
         painter.underline(rect, rule, theme.palette.get(Slot::Border));
 
         let least: f32 = theme.sizes.column;

@@ -103,7 +103,7 @@ impl Ui<'_> {
             0.0
         };
         let back: Rect = Rect::new(outer.x, outer.y, outer.w - bar, outer.h);
-        self.painter().roundRect(back, theme.rounding.widget, theme.logFill());
+        self.painter().rect(back, theme.logFill());
 
         let list: Id = self.makeId("select");
         let inner: Rect =
@@ -140,7 +140,7 @@ impl Ui<'_> {
         });
         // over the bands that fade the last rows
         let edge: Color = theme.palette.get(Slot::WidgetBorder);
-        self.painter().border(back, theme.rounding.widget, theme.sizes.border, edge);
+        self.painter().border(back, theme.sizes.border, edge);
 
         *self.state::<Cursor>(list) = cursor;
 

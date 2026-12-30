@@ -196,14 +196,13 @@ impl Ui<'_> {
 
         let theme: Theme = *self.theme();
         let look: ListStyle = theme.style.list;
-        let radius: f32 = theme.rounding.widget;
         let painter: &mut Painter = self.painter();
         if let Some(fill) = look.fill {
-            painter.fillMark(open.m_mark, |painter| painter.roundRect(rect, radius, fill.color(&theme.palette)));
+            painter.fillMark(open.m_mark, |painter| painter.rect(rect, fill.color(&theme.palette)));
         }
 
         if let Some(edge) = look.edge {
-            painter.border(rect, radius, theme.sizes.border, edge.color(&theme.palette));
+            painter.border(rect, theme.sizes.border, edge.color(&theme.palette));
         }
     }
 }
@@ -583,7 +582,7 @@ pub(crate) fn paintRow(
     // flat plate already marks the picked row
     let marked: bool = selected && theme.style.item.plate.is_some();
     if ring > 0.0 && !marked {
-        painter.border(rect, 0.0, theme.sizes.border, accent.withAlpha(accent.m_a * ring));
+        painter.border(rect, theme.sizes.border, accent.withAlpha(accent.m_a * ring));
     }
     painter.text(Vec2::new(inner.x, rect.center().y - height * 0.5), face, size, &shown, ink);
 }
@@ -668,8 +667,8 @@ fn paintTag(ui: &mut Ui<'_>, rect: Rect, label: &str) {
     let at: Vec2 = Vec2::new(rect.right() - pad - chip.x, rect.center().y - chip.y * 0.5);
     let area: Rect = Rect::fromPosSize(at, chip);
     let painter: &mut Painter = ui.painter();
-    painter.roundRect(area, theme.rounding.widget, theme.palette.get(Slot::Container));
-    painter.border(area, theme.rounding.widget, theme.sizes.border, theme.palette.get(Slot::Border));
+    painter.rect(area, theme.palette.get(Slot::Container));
+    painter.border(area, theme.sizes.border, theme.palette.get(Slot::Border));
     painter.text(area.center() - text * 0.5, Face::Sans, size, label, theme.palette.get(Slot::Text));
 }
 

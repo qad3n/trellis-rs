@@ -54,7 +54,7 @@ enum Shape {
     Sprite { sprite: Sprite, rect: Rect, tint: Color },
     // a picture file turned into a sprite at flush where the gpu is at hand
     Picture { picture: Picture, rect: Rect, tint: Color },
-    Gradient { rect: Rect, radius: f32, colors: [Color; 4] },
+    Gradient { rect: Rect, colors: [Color; 4] },
 }
 
 #[derive(Clone, Debug)]
@@ -265,9 +265,9 @@ impl Painter {
         grid::snapFixed(rect, self.m_scale, self.origin())
     }
 
-    // the snapped outer rect, border and radius every rounded box draws with
-    pub fn metrics(&self, rect: Rect, radius: f32, border: f32) -> BoxMetrics {
-        BoxMetrics::measure(self.snap(rect), radius, border, self.m_scale)
+    // snapped outer rect and border
+    pub fn metrics(&self, rect: Rect, border: f32) -> BoxMetrics {
+        BoxMetrics::measure(self.snap(rect), border, self.m_scale)
     }
 
     pub fn rect(&mut self, rect: Rect, color: Color) {
@@ -275,30 +275,15 @@ impl Painter {
         self.fill(snapped, color);
     }
 
-    pub fn roundRect(&mut self, rect: Rect, radius: f32, color: Color) {
-        let metrics: BoxMetrics = self.metrics(rect, radius, 0.0);
-        if metrics.empty() {
-            return;
-        }
-
-        if metrics.m_radius <= 0.0 {
-            self.fill(metrics.m_outer, color);
-            return;
-        }
-
-        self.soft(metrics.m_outer, metrics.m_radius, 0.0, color);
-    }
-
     // a border inside the rect edge in whole device pixels
-    pub fn border(&mut self, rect: Rect, radius: f32, thickness: f32, color: Color) {
-        let metrics: BoxMetrics = self.metrics(rect, radius, thickness);
+    pub fn border(&mut self, rect: Rect, thickness: f32, color: Color) {
+        let metrics: BoxMetrics = self.metrics(rect, thickness);
         if metrics.empty() || metrics.m_border <= 0.0 {
             return;
         }
 
-        let square: bool = metrics.m_radius <= 0.0 && self.snapping();
-        if !square {
-            self.soft(metrics.m_outer, metrics.m_radius, metrics.m_border, color);
+        if !self.snapping() {
+            self.soft(metrics.m_outer, 0.0, metrics.m_border, color);
             return;
         }
 
@@ -370,7 +355,7 @@ impl Painter {
         self.push(Shape::Path { points, thickness, color, closed });
     }
 
-    // a filled circle drawn by the rounded box sdf so its edge has analytic coverage
+    // filled circle with analytic edge
     pub fn disc(&mut self, center: Vec2, radius: f32, color: Color) {
         let square: Rect = self.circle(center, radius);
         if square.w <= 0.0 {
@@ -418,19 +403,14 @@ impl Painter {
     }
 
     // a rect whose corner colours blend across it, corners clockwise from the top left
-    pub fn gradient(&mut self, rect: Rect, colors: [Color; 4]) { self.roundGradient(rect, 0.0, colors); }
-
-    // the same with round corners
-    pub fn roundGradient(&mut self, rect: Rect, radius: f32, colors: [Color; 4]) {
-        let metrics: BoxMetrics = self.metrics(rect, radius, 0.0);
-        if metrics.empty() {
+    pub fn gradient(&mut self, rect: Rect, colors: [Color; 4]) {
+        let rect: Rect = self.deviceRect(self.snap(rect));
+        if rect.w <= 0.0 || rect.h <= 0.0 {
             return;
         }
 
-        let rect: Rect = self.deviceRect(metrics.m_outer);
-        let radius: f32 = metrics.m_radius * self.m_scale;
         let colors: [Color; 4] = colors.map(|color| self.faded(color));
-        self.push(Shape::Gradient { rect, radius, colors });
+        self.push(Shape::Gradient { rect, colors });
     }
 
     pub fn text(&mut self, position: Vec2, face: Face, size: f32, text: &str, color: Color) {
@@ -714,8 +694,7 @@ fn draw(list: &mut DrawList, fonts: &mut FontSet, shape: &Shape) {
         }
 
         Shape::Sprite { sprite, rect, tint } => list.sprite(sprite, *rect, *tint),
-        Shape::Gradient { rect, radius, colors } if *radius > 0.0 => list.roundGradient(*rect, *radius, *colors),
-        Shape::Gradient { rect, colors, .. } => list.gradient(*rect, *colors),
+        Shape::Gradient { rect, colors } => list.gradient(*rect, *colors),
     }
 }
 
@@ -783,7 +762,7 @@ mod tests {
     fn squareBordersAreFourWholePixelBands() {
         let mut painter: Painter = Painter::new();
         painter.setScale(SCALE);
-        painter.border(Rect::new(0.0, 0.0, 20.0, 10.0), 0.0, 0.5, Color::WHITE);
+        painter.border(Rect::new(0.0, 0.0, 20.0, 10.0), 0.5, Color::WHITE);
 
         let bands: Vec<Rect> = rects(&painter, Layer::Panels);
         assert_eq!(bands.len(), 4);

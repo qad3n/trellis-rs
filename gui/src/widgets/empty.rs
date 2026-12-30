@@ -181,7 +181,7 @@ impl<'f> Ui<'f> {
             let painter: &mut Painter = ui.painter();
             super::block(painter, &theme, rect);
 
-            let metrics: BoxMetrics = painter.metrics(rect, theme.rounding.panel, theme.sizes.border);
+            let metrics: BoxMetrics = painter.metrics(rect, theme.sizes.border);
             painter.stripe(&metrics, skin.empty.stripe, theme.palette.get(Slot::Accent));
 
             let body: Rect = Rect::new(rect.x + skin.empty.pad, rect.y + skin.empty.top, inner, text);

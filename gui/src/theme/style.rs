@@ -322,8 +322,6 @@ sections! {
     // lines around a window from outside in
     frame: FrameStyle {
         rings: Few<Ring, { capacity::RINGS }> = Few::default(),
-        // window corners in place of panel rounding
-        radius: Option<f32> = None,
     }
     glyph: GlyphStyle {
         span: f32 = 0.3,
@@ -868,7 +866,7 @@ mod tests {
     fn tablesAndTabsTakeTheirOwnLook() {
         kept("[style.table]\nhead = \"#353534\"\nrule = 2.0\ntext = \"small\"\n");
         kept("[style.side]\ntext = \"strong\"\nopen = \"strong\"\n[style.nav]\ntext = \"strong\"\nopen = \"strong\"\n");
-        kept("[style.button]\ntext = \"compact\"\n[style.field]\nrule = 0.0\n[style.frame]\nradius = 0.0\n");
+        kept("[style.button]\ntext = \"compact\"\n[style.field]\nrule = 0.0\n");
 
         refused("[style.table]\nrule = -1.0\n", "style.table.rule");
         refused("[style.table]\nhead = \"blue\"\n", "blue");

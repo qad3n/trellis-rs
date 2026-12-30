@@ -201,9 +201,7 @@ impl Ui<'_> {
             theme.palette.get(Slot::Border)
         };
         self.m_gui.m_painter.fillMark(open.m_mark, |painter| {
-            casing::casing(painter, &theme, rect, |painter, radius| {
-                painter.framed(rect, radius, theme.sizes.border, fill, edge);
-            });
+            casing::casing(painter, &theme, rect, fill, edge);
         });
         rect
     }
@@ -280,12 +278,10 @@ impl Ui<'_> {
         self.m_gui.m_painter.fillMark(open.m_mark, |painter| match theme.style.section.box_edge {
             Some(edge) => {
                 let edge: Color = edge.color(&theme.palette);
-                casing::casing(painter, &theme, rect, |painter, radius| {
-                    painter.framed(rect, radius, theme.sizes.border, theme.insetFill(), edge);
-                });
+                casing::casing(painter, &theme, rect, theme.insetFill(), edge);
             }
 
-            None => painter.roundRect(rect, theme.rounding.panel, theme.insetFill()),
+            None => painter.rect(rect, theme.insetFill()),
         });
     }
 

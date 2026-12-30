@@ -6,7 +6,7 @@ use crate::motion::{Clock, Part};
 use crate::paint::Painter;
 use crate::theme::shape::Columns;
 use crate::theme::{Style, Theme};
-use crate::widgets::casing;
+use crate::widgets::{block, casing};
 use std::hash::Hash;
 use std::rc::Rc;
 use std::time::Duration;
@@ -331,15 +331,12 @@ fn measured(ui: &mut Ui<'_>, room: Rect, draw: impl FnOnce(&mut Ui<'_>)) {
 
 fn drawBox(ui: &mut Ui<'_>, rect: Rect, glow: f32) {
     let theme: Theme = *ui.theme();
-    let (radius, border): (f32, f32) = (theme.rounding.panel, theme.sizes.border);
+    let border: f32 = theme.sizes.border;
     let painter: &mut Painter = ui.painter();
-    casing::casing(painter, &theme, rect, |painter, radius| {
-        painter.roundRect(rect, radius, theme.blockFill());
-        painter.border(rect, radius, border, theme.blockEdge());
-    });
+    block(painter, &theme, rect);
 
     if glow > 0.0 {
-        painter.border(rect.inset(-border), radius, border, theme.glow().faded(glow));
+        painter.border(rect.inset(-border), border, theme.glow().faded(glow));
     }
 }
 

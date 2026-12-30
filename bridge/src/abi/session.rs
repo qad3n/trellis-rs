@@ -9,7 +9,7 @@ use crate::text::{Text, answered};
 use trellis_gui::Theme;
 
 // raised with every change to the interface so a stale library is noticed
-const VERSION: i32 = 14;
+const VERSION: i32 = 15;
 
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_version() -> i32 { VERSION }

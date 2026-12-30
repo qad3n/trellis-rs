@@ -175,7 +175,7 @@ fn act(ui: &mut Ui<'_>, id: Id, rect: Rect, face: Face<'_>, row: &PressRow) -> b
 
     let veil: Color = theme.palette.get(Slot::Veil);
     let painter: &mut Painter = ui.painter();
-    painter.roundRect(rect, theme.rounding.widget, veil.withAlpha(theme.style.touch.film * pressed));
+    painter.rect(rect, veil.withAlpha(theme.style.touch.film * pressed));
 
     widgets::focusRing(ui, &state);
 

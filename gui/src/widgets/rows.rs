@@ -134,7 +134,7 @@ impl<'f> Ui<'f> {
     // a row tinted and outlined in a colour that carries meaning
     pub fn rowAccent(&mut self, rect: Rect, color: Color) {
         let theme: Theme = *self.theme();
-        super::status(self.painter(), &theme, rect, theme.rounding.widget, color);
+        super::status(self.painter(), &theme, rect, color);
     }
 
     // the plate behind a picked row

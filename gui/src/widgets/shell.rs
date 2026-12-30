@@ -82,13 +82,13 @@ impl Ui<'_> {
         };
         let band: Rect = Rect::new(room.x, room.y + stripe, room.w, theme.sizes.title_band);
 
-        self.backing(screen, 0.0);
+        self.backing(screen);
 
         // bars cover window outline
-        self.surround(screen, 0.0);
+        self.surround(screen);
 
         let painter: &mut Painter = self.painter();
-        super::headBand(painter, &theme, band, 0.0);
+        super::headBand(painter, &theme, band);
 
         if striped {
             painter.rect(Rect::new(room.x, room.y, room.w, skin.shell.stripe), theme.palette.get(Slot::Accent));

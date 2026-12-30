@@ -64,7 +64,7 @@ impl<'f> Ui<'f> {
         let look: DropdownStyle = theme.style.dropdown;
         let edge: f32 = theme.sizes.border;
         // what the popup itself leaves above its rows
-        let above: f32 = edge.max(theme.rounding.popup) + theme.style.popup.pad;
+        let above: f32 = edge + theme.style.popup.pad;
         let ends: f32 = (look.pad - above).max(0.0);
         let mut picked: Option<usize> = None;
         popup::show(self, id, rect, Side::Below, rect.w, |ui| {

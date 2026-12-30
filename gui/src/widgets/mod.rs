@@ -256,8 +256,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item) {
         Look::Rich(rich) => rich::paint(ui, item, rich),
         Look::Button { text, icon } => button::paint(ui, item, text, icon.as_ref()),
         Look::Link(text) => label::paintLink(ui, item, text),
-        Look::Toggle { text, on } => check::paint(ui, item, text, *on, Choice::Check),
-        Look::Check { text, on, mark } => check::paint(ui, item, text, *on, *mark),
+        Look::Toggle { text, on } | Look::Check { text, on, .. } => check::paint(ui, item, text, *on),
         Look::Field(field) => field::paint(ui, item, field),
         Look::Value { text, editing } => number::paint(ui, item, text, *editing),
         Look::Slide(slide) => slider::paint(ui, item, slide),
@@ -397,9 +396,8 @@ pub(crate) fn outerRing(ui: &mut Ui<'_>, state: &ItemState) {
 fn ringAt(ui: &mut Ui<'_>, state: &ItemState, rect: Rect) {
     let lit: f32 = ring(ui, state);
     let theme: &Theme = ui.theme();
-    let (rounding, border): (f32, f32) = (theme.rounding.widget, theme.sizes.border);
-    let accent: Color = theme.palette.get(Slot::Accent).faded(lit);
-    ui.m_gui.m_painter.border(rect, rounding, border, accent);
+    let (border, accent): (f32, Color) = (theme.sizes.border, theme.palette.get(Slot::Accent).faded(lit));
+    ui.m_gui.m_painter.border(rect, border, accent);
 }
 
 // the focus ring's light, on while the keyboard put focus here
@@ -412,35 +410,34 @@ pub(crate) fn ring(ui: &mut Ui<'_>, state: &ItemState) -> f32 {
 pub(crate) fn pressTint(ui: &mut Ui<'_>, rect: Rect, id: Id, held: bool) {
     let skin: Style = ui.theme().style;
     let lit: f32 = ui.lightOf(Part::Press, id.with(lights::PRESS), held);
-    let radius: f32 = ui.theme().rounding.widget;
     let veil: Color = ui.color(Slot::Veil);
-    ui.painter().tint(rect, radius, veil.withAlpha(skin.touch.film * lit));
+    ui.painter().rect(rect, veil.withAlpha(skin.touch.film * lit));
 }
 
-// a control box with the theme rounding and border
+// control box with theme border
 pub(crate) fn frame(painter: &mut Painter, theme: &Theme, rect: Rect, fill: Color, edge: Color) {
-    painter.framed(rect, theme.rounding.widget, theme.sizes.border, fill, edge);
+    painter.framed(rect, theme.sizes.border, fill, edge);
 }
 
 // the box of a control in one of its states
 pub(crate) fn body(painter: &mut Painter, theme: &Theme, rect: Rect, paint: &Paint) {
     let blend: [Color; 2] = [paint.m_fill, paint.m_foot];
-    painter.blended(rect, theme.rounding.widget, theme.sizes.border, blend, paint.m_border);
+    painter.blended(rect, theme.sizes.border, blend, paint.m_border);
     if theme.style.touch.solid && painter.dim() < 1.0 {
-        painter.undimmed(|painter| painter.border(rect, theme.rounding.widget, theme.sizes.border, paint.m_border));
+        painter.undimmed(|painter| painter.border(rect, theme.sizes.border, paint.m_border));
     }
 
-    innerLine(painter, theme, rect, theme.rounding.widget, paint.m_line);
+    innerLine(painter, theme, rect, paint.m_line);
 }
 
 // a second line just inside the edge of a box
-pub(crate) fn innerLine(painter: &mut Painter, theme: &Theme, rect: Rect, radius: f32, color: Color) {
+pub(crate) fn innerLine(painter: &mut Painter, theme: &Theme, rect: Rect, color: Color) {
     if color.m_a <= 0.0 {
         return;
     }
 
     let width: f32 = grid::snapSize(theme.sizes.border, painter.scale());
-    painter.border(rect.inset(width), (radius - width).max(0.0), theme.sizes.border, color);
+    painter.border(rect.inset(width), theme.sizes.border, color);
 }
 
 // the hover fill of a row with the plate of a picked one over it
@@ -464,7 +461,7 @@ pub(crate) fn plate(painter: &mut Painter, theme: &Theme, rect: Rect, light: f32
 }
 
 // a tint and an outline in one colour
-pub(crate) fn status(painter: &mut Painter, theme: &Theme, rect: Rect, radius: f32, color: Color) {
+pub(crate) fn status(painter: &mut Painter, theme: &Theme, rect: Rect, color: Color) {
     let look: StatusStyle = theme.style.status;
     if look.strip > 0.0 {
         block(painter, theme, rect);
@@ -473,7 +470,7 @@ pub(crate) fn status(painter: &mut Painter, theme: &Theme, rect: Rect, radius: f
         return;
     }
 
-    painter.framed(rect, radius, theme.sizes.border, color.withAlpha(look.tint), color.withAlpha(look.edge));
+    painter.framed(rect, theme.sizes.border, color.withAlpha(look.tint), color.withAlpha(look.edge));
 }
 
 // a coloured line over a darker one along the top inside the box lines
@@ -481,26 +478,23 @@ pub(crate) fn statusStrip(painter: &mut Painter, theme: &Theme, rect: Rect, colo
     let look: StatusStyle = theme.style.status;
     let scale: f32 = painter.scale();
     let border: f32 = grid::snapSize(theme.sizes.border, scale);
-    let inner: Rect = painter.metrics(rect, 0.0, 0.0).m_outer.inset(border * 2.0);
+    let inner: Rect = painter.metrics(rect, 0.0).m_outer.inset(border * 2.0);
     let line: Rect = Rect::new(inner.x, inner.y, inner.w, grid::snapSize(look.strip, scale));
     painter.rect(line, color);
     painter.rect(line.translated(Vec2::new(0.0, line.h)), color.scaled(look.shade));
 }
 
-// a container box with the theme rounding and border
+// container box with theme border
 pub(crate) fn block(painter: &mut Painter, theme: &Theme, rect: Rect) {
-    let edge: Color = theme.blockEdge();
-    casing::casing(painter, theme, rect, |painter, radius| {
-        painter.framed(rect, radius, theme.sizes.border, theme.blockFill(), edge);
-    });
+    casing::casing(painter, theme, rect, theme.blockFill(), theme.blockEdge());
 }
 
 // a box over the page with the shade at its foot
 pub(crate) fn floating(painter: &mut Painter, theme: &Theme, rect: Rect, fill: Color, edge: Color) {
-    let (radius, border): (f32, f32) = (theme.rounding.popup, theme.sizes.border);
-    let metrics: BoxMetrics = painter.metrics(rect, radius, border);
+    let border: f32 = theme.sizes.border;
+    let metrics: BoxMetrics = painter.metrics(rect, border);
 
-    painter.framed(rect, radius, border, fill, edge);
+    painter.framed(rect, border, fill, edge);
     painter.footShade(&metrics, fill);
 }
 
@@ -516,7 +510,7 @@ pub(crate) fn floatBox(painter: &mut Painter, theme: &Theme, rect: Rect, [fill, 
 
 pub(crate) fn floatLine(painter: &mut Painter, theme: &Theme, rect: Rect) {
     if let Some(line) = theme.style.float.line {
-        innerLine(painter, theme, rect, theme.rounding.popup, line.color(&theme.palette));
+        innerLine(painter, theme, rect, line.color(&theme.palette));
     }
 }
 
@@ -537,7 +531,7 @@ pub(crate) fn dialogBox(painter: &mut Painter, theme: &Theme, rect: Rect) {
 
     floatBox(painter, theme, rect, [Slot::Window, Slot::PopupBorder]);
 
-    let metrics: BoxMetrics = painter.metrics(rect, theme.rounding.popup, theme.sizes.border);
+    let metrics: BoxMetrics = painter.metrics(rect, theme.sizes.border);
     let foot: f32 = painter.band(&metrics, theme.sizes.title_band, theme.palette.get(Slot::TitleBar));
     painter.bandRule(&metrics, foot, theme.sizes.bar, edge);
 
@@ -546,18 +540,18 @@ pub(crate) fn dialogBox(painter: &mut Painter, theme: &Theme, rect: Rect) {
 }
 
 // a title band in a square window
-pub(crate) fn titleBand(painter: &mut Painter, theme: &Theme, band: Rect, radius: f32, rule: Color) {
+pub(crate) fn titleBand(painter: &mut Painter, theme: &Theme, band: Rect, rule: Color) {
     let below: Rect = Rect::new(band.x, band.y, band.w, band.h * 2.0);
-    let metrics: BoxMetrics = painter.metrics(below, radius, 0.0);
+    let metrics: BoxMetrics = painter.metrics(below, 0.0);
     bandIn(painter, theme, &metrics, band.h, rule);
 }
 
 // the band on top of a whole window, a strip where the style joins its tabs
-pub(crate) fn headBand(painter: &mut Painter, theme: &Theme, band: Rect, radius: f32) {
+pub(crate) fn headBand(painter: &mut Painter, theme: &Theme, band: Rect) {
     if theme.style.tabs.strip == RailMark::Join {
         shelf(painter, theme, band);
     } else {
-        titleBand(painter, theme, band, radius, theme.glow());
+        titleBand(painter, theme, band, theme.glow());
     }
 }
 

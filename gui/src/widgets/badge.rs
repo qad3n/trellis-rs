@@ -82,9 +82,9 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, status: Status, pr
     let fill: Color = lifted.scaled(skin.chip.shade);
     let blend: [Color; 2] = [fill, stepped(fill, -skin.chip.bevel)].map(|shade| shade.faded(alpha));
     let painter: &mut Painter = ui.painter();
-    painter.blended(rect, theme.rounding.widget, theme.sizes.border, blend, edge);
+    painter.blended(rect, theme.sizes.border, blend, edge);
     if let Some(line) = skin.chip.inner {
-        super::innerLine(painter, &theme, rect, theme.rounding.widget, line.color(&theme.palette));
+        super::innerLine(painter, &theme, rect, line.color(&theme.palette));
     }
 
     ui.caption(rect, text, TextStyle::SmallStrong, Align::Center, theme.clearInk(fill));

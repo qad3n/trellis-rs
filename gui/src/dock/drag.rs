@@ -97,7 +97,7 @@ impl Dock {
             let painter: &mut Painter = ui.painter();
             painter.pushUnsnapped();
             painter.rect(shown, accent.withAlpha(skin.drop.preview * lit));
-            painter.border(shown, 0.0, theme.sizes.border * skin.drop.outline, accent.withAlpha(lit));
+            painter.border(shown, theme.sizes.border * skin.drop.outline, accent.withAlpha(lit));
             painter.popUnsnapped();
         });
 
@@ -107,7 +107,7 @@ impl Dock {
         let rect: Rect =
             Rect::fromPosSize(pointer + Vec2::splat(pad), size + Vec2::splat(pad * 2.0)).keptInside(&screen);
         painter.rect(rect, theme.palette.get(Slot::TitleBar));
-        painter.border(rect, 0.0, theme.sizes.border, accent);
+        painter.border(rect, theme.sizes.border, accent);
         painter.text(rect.pos() + Vec2::splat(pad), Face::Sans, theme.fonts.body, title, theme.palette.get(Slot::Text));
         painter.setLayer(previous);
     }

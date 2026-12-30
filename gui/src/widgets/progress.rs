@@ -58,7 +58,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, amount: Option<f32>) {
     super::block(painter, &theme, rect);
 
     if filled.w >= layout::LEAST {
-        painter.roundRect(filled, theme.rounding.panel, theme.palette.get(Slot::Accent));
+        painter.rect(filled, theme.palette.get(Slot::Accent));
     }
 }
 

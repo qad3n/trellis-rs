@@ -235,5 +235,5 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, flag: &Flag) {
 
     let lit: f32 = super::ring(ui, state);
     let accent: Color = theme.palette.get(Slot::Accent).faded(lit);
-    ui.painter().border(square.inset(-theme.sizes.bar), 0.0, theme.sizes.border, accent);
+    ui.painter().border(square.inset(-theme.sizes.bar), theme.sizes.border, accent);
 }

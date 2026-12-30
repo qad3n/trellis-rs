@@ -42,19 +42,13 @@ impl<'f> Ui<'f> {
         match backing {
             Backing::Block => super::block(painter, &theme, rect),
 
-            Backing::Sunk => casing::casing(painter, &theme, rect, |painter, radius| {
-                painter.framed(rect, radius, theme.sizes.border, theme.insetFill(), theme.blockEdge());
-            }),
-
+            Backing::Sunk => casing::casing(painter, &theme, rect, theme.insetFill(), theme.blockEdge()),
             Backing::Sheet => super::sheet(painter, &theme, rect),
             Backing::Dialog => super::dialogBox(painter, &theme, rect),
             Backing::Plate => super::plate(painter, &theme, rect, 1.0),
             Backing::Hover => super::rowBack(painter, &theme, rect, (1.0, 0.0)),
-            Backing::Status => super::status(painter, &theme, rect, theme.rounding.widget, color),
-
-            Backing::Lit => casing::casing(painter, &theme, rect, |painter, radius| {
-                painter.framed(rect, radius, theme.sizes.border, color.faded(LIT), color);
-            }),
+            Backing::Status => super::status(painter, &theme, rect, color),
+            Backing::Lit => casing::casing(painter, &theme, rect, color.faded(LIT), color),
 
             Backing::Popup => {
                 super::floatBox(painter, &theme, rect, [Slot::Window, Slot::PopupBorder]);
@@ -82,16 +76,15 @@ impl<'f> Ui<'f> {
         self.flushItem();
 
         let theme: Theme = *self.theme();
-        let radius: f32 = theme.windowRadius();
         let (band, body): (Rect, Rect) = self.paneRoom(rect, height);
         self.windowBase(rect, band, backdrop);
 
         let room: Rect = Rect::new(band.x, band.y, band.w, band.h + body.h);
         let painter: &mut Painter = self.painter();
-        let metrics: BoxMetrics = painter.metrics(room, (radius - room.x + rect.x).max(0.0), 0.0);
+        let metrics: BoxMetrics = painter.metrics(room, 0.0);
         painter.part(&metrics, body, theme.pageFill());
 
-        self.surround(rect, radius);
+        self.surround(rect);
     }
 
     // lit sides of a window ready to resize, left, right, top and bottom

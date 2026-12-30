@@ -42,7 +42,7 @@ impl Ui<'_> {
         if entry.m_hop > 0.0 {
             let theme: Theme = *self.theme();
             let glow: Color = theme.glow().faded(entry.m_hop);
-            self.m_gui.m_painter.border(drawn, theme.rounding.panel, theme.sizes.border, glow);
+            self.m_gui.m_painter.border(drawn, theme.sizes.border, glow);
         }
 
         if shifted {

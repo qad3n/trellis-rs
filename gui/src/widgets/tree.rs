@@ -323,7 +323,7 @@ impl<'f> Ui<'f> {
         match target {
             Some(Place::Before) => painter.hline(left, rect.right(), rect.y, bar, accent),
             Some(Place::After) => painter.hline(left, rect.right(), rect.bottom(), bar, accent),
-            Some(Place::Inside) => painter.border(rect, 0.0, bar, accent),
+            Some(Place::Inside) => painter.border(rect, bar, accent),
             None => {}
         }
     }

@@ -187,18 +187,18 @@ pub extern "C" fn ui_tip(rect: *const [f32; 4], text: Text) { draw("ui_tip", |ui
 pub extern "C" fn ui_block(rect: *const [f32; 4]) { draw("ui_block", |ui| ui.block(area(rect))); }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn ui_fill(rect: *const [f32; 4], radius: f32, color: *const [f32; 4]) {
-    draw("ui_fill", |ui| ui.painter().roundRect(area(rect), radius, tint(color)));
+pub extern "C" fn ui_fill(rect: *const [f32; 4], color: *const [f32; 4]) {
+    draw("ui_fill", |ui| ui.painter().rect(area(rect), tint(color)));
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn ui_outline(rect: *const [f32; 4], radius: f32, thickness: f32, color: *const [f32; 4]) {
-    draw("ui_outline", |ui| ui.painter().border(area(rect), radius, thickness, tint(color)));
+pub extern "C" fn ui_outline(rect: *const [f32; 4], thickness: f32, color: *const [f32; 4]) {
+    draw("ui_outline", |ui| ui.painter().border(area(rect), thickness, tint(color)));
 }
 
 // colours of the corners, top left, top right, bottom right, bottom left
 #[unsafe(no_mangle)]
-pub extern "C" fn ui_gradient(rect: *const [f32; 4], radius: f32, colors: *const [[f32; 4]; 4]) {
+pub extern "C" fn ui_gradient(rect: *const [f32; 4], colors: *const [[f32; 4]; 4]) {
     draw("ui_gradient", |ui| {
         // SAFETY: host passes sixteen floats it pins for the call
         let Some(colors) = (unsafe { colors.as_ref() }) else {
@@ -206,7 +206,7 @@ pub extern "C" fn ui_gradient(rect: *const [f32; 4], radius: f32, colors: *const
         };
 
         let colors: [Color; 4] = colors.map(|[r, g, b, a]| Color::rgba(r, g, b, a));
-        ui.painter().roundGradient(area(rect), radius, colors);
+        ui.painter().gradient(area(rect), colors);
     });
 }
 

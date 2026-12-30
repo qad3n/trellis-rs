@@ -118,7 +118,7 @@ impl<'f> Ui<'f> {
             let fill: Paint = theme.chrome(Control::TrackFill).m_normal;
             let bright: Color = self.color(Slot::AccentHover);
             let inks: [Color; 2] = [fill.m_fill, fill.m_foot].map(|ink| ink.lerp(bright, lit));
-            self.painter().blended(bar, 0.0, 0.0, inks, Color::CLEAR);
+            self.painter().blended(bar, 0.0, inks, Color::CLEAR);
 
             let shown: String = self.fit(Face::Sans, theme.fonts.small, name, slot);
             let width: f32 = self.measure(TextStyle::Small, &shown).x;
@@ -195,11 +195,11 @@ impl<'f> Ui<'f> {
 }
 
 fn backdrop(painter: &mut Painter, theme: &Theme, rect: Rect) {
-    painter.roundRect(rect, theme.rounding.widget, theme.blockFill());
-    painter.border(rect, theme.rounding.widget, theme.sizes.border, theme.blockEdge());
+    painter.rect(rect, theme.blockFill());
+    painter.border(rect, theme.sizes.border, theme.blockEdge());
 
     if let Some(line) = theme.style.card.line {
-        super::innerLine(painter, theme, rect, theme.rounding.widget, line.color(&theme.palette));
+        super::innerLine(painter, theme, rect, line.color(&theme.palette));
     }
 }
 

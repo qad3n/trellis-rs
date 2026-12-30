@@ -23,7 +23,6 @@ mod layout {
     pub const WINDOW_WIDTH: u32 = 480;
     pub const WINDOW_HEIGHT: u32 = 320;
     pub const MARGIN: f32 = 24.0;
-    pub const RADIUS: f32 = 12.0;
     pub const BORDER: f32 = 2.0;
     pub const TEXT_INSET: f32 = 32.0;
     pub const TEXT_SIZE: u32 = 18;
@@ -39,14 +38,13 @@ struct Demo {
 }
 
 impl Demo {
-    fn panel(frame: &mut Frame<'_>, index: usize) {
+    fn panel(frame: &mut Frame<'_>) {
         let scale: f32 = frame.m_scale;
         let margin: f32 = layout::MARGIN * scale;
         let size: Vec2 = Vec2::new(frame.m_width as f32, frame.m_height as f32) - Vec2::splat(margin * 2.0);
         let area: Rect = Rect::fromPosSize(Vec2::splat(margin), size);
-        let radius: f32 = layout::RADIUS * scale * (index + 1) as f32;
-        frame.m_draw.roundRect(area, radius, colors::PANEL);
-        frame.m_draw.roundBorder(area, radius, layout::BORDER * scale, colors::ACCENT);
+        frame.m_draw.roundRect(area, 0.0, colors::PANEL);
+        frame.m_draw.roundBorder(area, 0.0, layout::BORDER * scale, colors::ACCENT);
 
         let center: Vec2 = area.center();
         let reach: f32 = area.w.min(area.h) * layout::SPOKE_REACH;
@@ -81,7 +79,8 @@ impl App for Demo {
         frame.m_clear = colors::BACKDROP;
 
         let index: usize = self.m_windows.iter().position(|key| *key == window).unwrap_or_default();
-        Self::panel(frame, index);
+
+        Self::panel(frame);
 
         self.m_frames += 1;
 

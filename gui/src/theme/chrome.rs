@@ -235,8 +235,6 @@ impl Theme {
     // area behind menu pages
     pub fn pageFill(&self) -> Color { self.style.menu.panel.map_or(self.panelFill(), |tint| tint.color(&self.palette)) }
 
-    pub(crate) fn windowRadius(&self) -> f32 { self.style.frame.radius.unwrap_or(self.rounding.panel) }
-
     // own colour of a part or the palette one
     pub fn tinted(&self, tint: Option<Tint>, slot: Slot) -> Color {
         tint.map_or(self.palette.get(slot), |tint| tint.color(&self.palette))

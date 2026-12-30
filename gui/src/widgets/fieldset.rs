@@ -69,7 +69,7 @@ fn outline(painter: &mut Painter, theme: &Theme, rect: Rect, gap: Rect) {
     for part in [left, under.splitTop(under.h * 0.5).1, right] {
         painter.pushClip(part);
 
-        painter.border(rect, theme.rounding.widget, theme.sizes.border, edge);
+        painter.border(rect, theme.sizes.border, edge);
 
         painter.popClip();
     }

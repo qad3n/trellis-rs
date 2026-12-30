@@ -32,7 +32,6 @@ mod tint;
 mod limits {
     pub const SPACE_MAX: f32 = 128.0;
     pub const SIZE_MAX: f32 = 1024.0;
-    pub const ROUNDING_MAX: f32 = 32.0;
     pub const FONT_MIN: f32 = 6.0;
     pub const FONT_MAX: f32 = 72.0;
 }
@@ -200,15 +199,6 @@ impl Default for Sizes {
     }
 }
 
-// corner radius in logical pixels, zero keeps the square trellis look
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct Rounding {
-    pub widget: f32,
-    pub panel: f32,
-    pub popup: f32,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Fonts {
@@ -247,7 +237,6 @@ pub struct Theme {
     pub look: Look,
     pub spacing: Spacing,
     pub sizes: Sizes,
-    pub rounding: Rounding,
     pub fonts: Fonts,
     pub motion: Tokens,
     pub controls: Controls,
@@ -275,7 +264,6 @@ impl Theme {
             look: Look::default(),
             spacing: Spacing::default(),
             sizes: Sizes::default(),
-            rounding: Rounding::default(),
             fonts: Fonts::default(),
             motion: Tokens::default(),
             controls: Controls::default(),
@@ -333,12 +321,6 @@ impl Theme {
 
         for (name, value) in self.sizes.checked() {
             within(&format!("sizes.{name}"), value, 1.0, limits::SIZE_MAX)?;
-        }
-
-        let rounding: [(&str, f32); 3] =
-            [("widget", self.rounding.widget), ("panel", self.rounding.panel), ("popup", self.rounding.popup)];
-        for (name, value) in rounding {
-            within(&format!("rounding.{name}"), value, 0.0, limits::ROUNDING_MAX)?;
         }
 
         let fonts: [(&str, f32); 6] = [

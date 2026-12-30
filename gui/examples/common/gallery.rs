@@ -55,7 +55,6 @@ mod layout {
     pub const CHECK_SIZE: u32 = 4;
     pub const FONT_LIMIT: f32 = 40.0;
     pub const SPACE_LIMIT: f32 = 64.0;
-    pub const ROUNDING_LIMIT: f32 = 16.0;
     pub const MOTION_LIMIT: f32 = 10.0;
     pub const PROGRESS_SECONDS: f64 = 4.0;
     pub const PAGES_WIDTH: f32 = 240.0;
@@ -926,7 +925,7 @@ impl Demo {
             });
         });
 
-        ui.section("Fonts and corners", false, |ui| {
+        ui.section("Fonts and timing", false, |ui| {
             ui.form(|ui| {
                 let fonts: [(&str, &mut f32); 6] = [
                     ("Body", &mut theme.fonts.body),
@@ -939,18 +938,6 @@ impl Demo {
                 for (name, value) in fonts {
                     ui.field(name, |ui| {
                         ui.slider(value, 6.0..=layout::FONT_LIMIT, 1.0).tip("Text size in points");
-                    });
-                }
-
-                let corners: [(&str, &mut f32); 3] = [
-                    ("Widgets", &mut theme.rounding.widget),
-                    ("Panels", &mut theme.rounding.panel),
-                    ("Popups", &mut theme.rounding.popup),
-                ];
-                for (name, value) in corners {
-                    ui.field(name, |ui| {
-                        ui.slider(value, 0.0..=layout::ROUNDING_LIMIT, 1.0)
-                            .tip("Corner radius, zero keeps corners square");
                     });
                 }
 

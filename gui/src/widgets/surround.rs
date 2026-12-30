@@ -37,39 +37,25 @@ fn weave(texture: &TextureStyle, shades: &[Color], cell: usize) -> PixelCanvas {
 
 impl Ui<'_> {
     // window colour with its texture on top
-    pub(crate) fn backing(&mut self, rect: Rect, radius: f32) {
-        let theme: Theme = *self.theme();
-        self.painter().roundRect(rect, radius, theme.palette.get(Slot::Window));
+    pub(crate) fn backing(&mut self, rect: Rect) {
+        let fill: Color = self.theme().palette.get(Slot::Window);
+        self.painter().rect(rect, fill);
 
-        let Some(sprite) = self.texture() else {
-            return;
-        };
-
-        // round corners keep plain colour
-        let middle: Rect = Rect::new(rect.x + radius, rect.y, rect.w - radius * 2.0, rect.h);
-        self.painter().tiled(&sprite, middle);
-
-        if radius <= 0.0 {
-            return;
-        }
-
-        for x in [rect.x, rect.right() - radius] {
-            self.painter().tiled(&sprite, Rect::new(x, rect.y + radius, radius, rect.h - radius * 2.0));
-        }
+        self.cloth(rect);
     }
 
     // everything of a window below its content and frame
     pub(crate) fn windowBase(&mut self, rect: Rect, band: Rect, backdrop: Option<&Backdrop>) {
         let theme: Theme = *self.theme();
-        let radius: f32 = theme.windowRadius();
-        self.backing(rect, radius);
+
+        self.backing(rect);
 
         if let Some(backdrop) = backdrop {
             backdrop.behind(self, rect);
         }
 
         if band.h > 0.0 {
-            super::headBand(self.painter(), &theme, band, (radius - band.x + rect.x).max(0.0));
+            super::headBand(self.painter(), &theme, band);
         }
     }
 
@@ -97,23 +83,22 @@ impl Ui<'_> {
     }
 
     // frame rings or the plain border with the crown inside
-    pub(crate) fn surround(&mut self, rect: Rect, radius: f32) {
+    pub(crate) fn surround(&mut self, rect: Rect) {
         let theme: Theme = *self.theme();
         let painter: &mut Painter = self.painter();
         if theme.style.frame.rings.is_empty() {
-            painter.border(rect, radius, theme.sizes.border, theme.palette.get(Slot::Border));
+            painter.border(rect, theme.sizes.border, theme.palette.get(Slot::Border));
 
             crown(painter, &theme, rect);
             return;
         }
 
-        let (mut room, mut radius): (Rect, f32) = (rect, radius);
+        let mut room: Rect = rect;
         for ring in theme.style.frame.rings.iter() {
             let width: f32 = grid::snapSize(ring.width, painter.scale());
-            painter.border(room, radius, width, ring.color.color(&theme.palette));
+            painter.border(room, width, ring.color.color(&theme.palette));
 
             room = room.inset(width);
-            radius = (radius - width).max(0.0);
         }
         crown(painter, &theme, room);
     }

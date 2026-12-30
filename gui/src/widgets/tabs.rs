@@ -361,8 +361,8 @@ impl<'f> Ui<'f> {
         };
 
         let painter: &mut Painter = self.painter();
-        painter.blended(cell, 0.0, theme.sizes.border, [paint.m_fill, paint.m_foot], paint.m_border);
-        painter.border(cell, 0.0, theme.sizes.border, accent.withAlpha(accent.m_a * ring));
+        painter.blended(cell, theme.sizes.border, [paint.m_fill, paint.m_foot], paint.m_border);
+        painter.border(cell, theme.sizes.border, accent.withAlpha(accent.m_a * ring));
         if let Some((sprite, slot)) = icon {
             painter.sprite(sprite, slot, Color::WHITE);
         }

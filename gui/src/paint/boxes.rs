@@ -3,86 +3,54 @@ use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 use trellis_render::Sprite;
 
-mod trim {
-    // device pixels off the fill radius under a border
-    pub const RADIUS: f32 = 0.25;
-    // device pixels a rounded tint stays inside its box
-    pub const TINT: f32 = 0.49;
-}
-
 impl Painter {
     // a box whose fill stops where its border starts
-    pub fn framed(&mut self, rect: Rect, radius: f32, thickness: f32, fill: Color, edge: Color) {
-        let metrics: BoxMetrics = self.metrics(rect, radius, thickness);
+    pub fn framed(&mut self, rect: Rect, thickness: f32, fill: Color, edge: Color) {
+        let metrics: BoxMetrics = self.metrics(rect, thickness);
         let bordered: bool = edge.m_a > 0.0 && metrics.m_border > 0.0;
         if !bordered {
-            self.roundRect(rect, radius, fill);
+            self.rect(rect, fill);
             return;
         }
 
         if fill.m_a <= 0.0 {
-            self.border(rect, radius, thickness, edge);
+            self.border(rect, thickness, edge);
             return;
         }
 
         // unsnapped edges are soft and would show a seam
         if !self.snapping() {
-            self.roundRect(rect, radius, fill);
+            self.rect(rect, fill);
 
-            self.border(rect, radius, thickness, edge);
+            self.border(rect, thickness, edge);
             return;
         }
 
         self.fillCore(&metrics, fill);
 
-        self.border(rect, radius, thickness, edge.over(fill));
+        self.border(rect, thickness, edge.over(fill));
     }
 
     // a box whose fill blends from top to foot under its border
-    pub fn blended(&mut self, rect: Rect, radius: f32, thickness: f32, [top, foot]: [Color; 2], edge: Color) {
+    pub fn blended(&mut self, rect: Rect, thickness: f32, [top, foot]: [Color; 2], edge: Color) {
         if top == foot {
-            self.framed(rect, radius, thickness, top, edge);
+            self.framed(rect, thickness, top, edge);
             return;
         }
 
-        self.roundGradient(rect, radius, [top, top, foot, foot]);
+        self.gradient(rect, [top, top, foot, foot]);
 
-        self.border(rect, radius, thickness, edge);
+        self.border(rect, thickness, edge);
     }
 
-    // a light film over a whole box
-    pub(crate) fn tint(&mut self, rect: Rect, radius: f32, color: Color) {
-        let metrics: BoxMetrics = self.metrics(rect, radius, 0.0);
-        if metrics.empty() || color.m_a <= 0.0 {
-            return;
-        }
-
-        if metrics.m_radius <= 0.0 {
-            self.fill(metrics.m_outer, color);
-            return;
-        }
-
-        let inset: f32 = trim::TINT * self.pixel();
-        self.soft(metrics.m_outer.inset(inset), (metrics.m_radius - inset).max(0.0), 0.0, color);
-    }
-
-    // a part of a box that follows its rounded corners
+    // part of box inside border
     pub(crate) fn part(&mut self, metrics: &BoxMetrics, part: Rect, color: Color) {
         let area: Rect = self.snap(part).intersection(&metrics.inner());
         if area.w <= 0.0 || area.h <= 0.0 || color.m_a <= 0.0 {
             return;
         }
 
-        if metrics.m_radius <= 0.0 {
-            self.fill(area, color);
-            return;
-        }
-
-        self.pushClip(area);
-
-        self.fillCore(metrics, color);
-
-        self.popClip();
+        self.fill(area, color);
     }
 
     // the title band of a box, returns its foot
@@ -97,16 +65,13 @@ impl Painter {
     pub(crate) fn bandRule(&mut self, metrics: &BoxMetrics, foot: f32, thickness: f32, color: Color) {
         let thickness: f32 = grid::snapSize(thickness, self.scale());
         let top: f32 = foot - thickness;
-        let clear: bool = top >= metrics.m_outer.y + metrics.m_radius;
-        self.across(metrics, top, thickness, clear, color);
+        self.across(metrics, top, thickness, color);
     }
 
     // a one pixel shade of a surface across a box
     pub(crate) fn shade(&mut self, metrics: &BoxMetrics, top: f32, surface: Color) {
         let thickness: f32 = grid::snapSize(self.shading().line, self.scale());
-        let outer: Rect = metrics.m_outer;
-        let clear: bool = top >= outer.y + metrics.m_radius && top + thickness <= outer.bottom() - metrics.m_radius;
-        self.across(metrics, top, thickness, clear, surface.scaled(self.shading().factor));
+        self.across(metrics, top, thickness, surface.scaled(self.shading().factor));
     }
 
     // the shade at the foot of a floating box
@@ -115,12 +80,11 @@ impl Painter {
         self.shade(metrics, metrics.inner().bottom() - thickness, surface);
     }
 
-    // a stripe along the top edge of a box between its corners
+    // stripe along top edge
     pub(crate) fn stripe(&mut self, metrics: &BoxMetrics, thickness: f32, color: Color) {
         let outer: Rect = metrics.m_outer;
         let thickness: f32 = grid::snapSize(thickness, self.scale());
-        let width: f32 = outer.w - metrics.m_radius * 2.0;
-        self.stroke(Rect::new(outer.x + metrics.m_radius, outer.y, width, thickness), color);
+        self.stroke(Rect::new(outer.x, outer.y, outer.w, thickness), color);
     }
 
     // a rule inside the bottom edge of a rect
@@ -159,25 +123,20 @@ impl Painter {
     }
 
     // a ring just outside a box
-    pub(crate) fn halo(&mut self, rect: Rect, radius: f32, thickness: f32, color: Color) {
-        let metrics: BoxMetrics = self.metrics(rect, radius, thickness);
+    pub(crate) fn halo(&mut self, rect: Rect, thickness: f32, color: Color) {
+        let metrics: BoxMetrics = self.metrics(rect, thickness);
         if metrics.empty() || color.m_a <= 0.0 {
             return;
         }
 
-        let radius: f32 = if metrics.m_radius > 0.0 {
-            metrics.m_radius + metrics.m_border
-        } else {
-            0.0
-        };
-        self.border(metrics.m_outer.inset(-metrics.m_border), radius, metrics.m_border, color);
+        self.border(metrics.m_outer.inset(-metrics.m_border), metrics.m_border, color);
     }
 
     // a ring one device pixel wide just outside a rect
     pub(crate) fn outline(&mut self, rect: Rect, color: Color) {
         let pixel: f32 = self.pixel();
         let ring: Rect = self.snap(rect).inset(-pixel);
-        self.border(ring, 0.0, pixel, color);
+        self.border(ring, pixel, color);
     }
 
     // one device pixel right and down
@@ -185,14 +144,9 @@ impl Painter {
 
     pub(crate) fn pixel(&self) -> f32 { 1.0 / self.scale().max(f32::EPSILON) }
 
-    fn across(&mut self, metrics: &BoxMetrics, top: f32, thickness: f32, clear: bool, color: Color) {
-        let inset: f32 = if clear {
-            metrics.m_border
-        } else {
-            metrics.m_border.max(metrics.m_radius)
-        };
-        let outer: Rect = metrics.m_outer;
-        self.stroke(Rect::new(outer.x + inset, top, outer.w - inset * 2.0, thickness), color);
+    fn across(&mut self, metrics: &BoxMetrics, top: f32, thickness: f32, color: Color) {
+        let inner: Rect = metrics.inner();
+        self.stroke(Rect::new(inner.x, top, inner.w, thickness), color);
     }
 
     fn fillCore(&mut self, metrics: &BoxMetrics, color: Color) {
@@ -200,17 +154,7 @@ impl Painter {
             return;
         }
 
-        let radius: f32 = if metrics.m_border > 0.0 {
-            (metrics.innerRadius() - trim::RADIUS * self.pixel()).max(0.0)
-        } else {
-            metrics.m_radius
-        };
-        if metrics.m_radius <= 0.0 {
-            self.fill(metrics.inner(), color);
-            return;
-        }
-
-        self.soft(metrics.inner(), radius, 0.0, color);
+        self.fill(metrics.inner(), color);
     }
 }
 
@@ -230,7 +174,7 @@ mod tests {
     #[test]
     fn aFillStopsAtItsBorder() {
         let mut painter: Painter = Painter::new();
-        painter.framed(RECT, 0.0, 1.0, FILL, EDGE);
+        painter.framed(RECT, 1.0, FILL, EDGE);
 
         let shapes: Vec<Shape> = shapes(&painter);
         assert_eq!(shapes.len(), 5);
@@ -240,22 +184,11 @@ mod tests {
     }
 
     #[test]
-    fn aRoundedFillTrimsItsRadius() {
+    fn aBandRuleStopsAtTheBorder() {
         let mut painter: Painter = Painter::new();
-        painter.framed(RECT, 6.0, 1.0, FILL, EDGE);
-
-        assert!(matches!(shapes(&painter)[0], Shape::Soft { radius, .. } if radius == 4.75));
-    }
-
-    #[test]
-    fn aBandRuleClearsTheCornersOnlyBelowThem() {
-        let mut painter: Painter = Painter::new();
-        let metrics: BoxMetrics = painter.metrics(RECT, 6.0, 1.0);
-        painter.bandRule(&metrics, 6.0, 2.0, FILL);
+        let metrics: BoxMetrics = painter.metrics(RECT, 1.0);
         painter.bandRule(&metrics, 10.0, 2.0, FILL);
 
-        let shapes: Vec<Shape> = shapes(&painter);
-        assert!(matches!(shapes[0], Shape::Fill { rect, .. } if rect == Rect::new(6.0, 4.0, 28.0, 2.0)));
-        assert!(matches!(shapes[1], Shape::Fill { rect, .. } if rect == Rect::new(1.0, 8.0, 38.0, 2.0)));
+        assert!(matches!(shapes(&painter)[0], Shape::Fill { rect, .. } if rect == Rect::new(1.0, 8.0, 38.0, 2.0)));
     }
 }

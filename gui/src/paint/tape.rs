@@ -205,9 +205,8 @@ impl Shape {
                 *tint = touch.color(*tint);
             }
 
-            Self::Gradient { rect, radius, colors } => {
+            Self::Gradient { rect, colors } => {
                 *rect = touch.rect(*rect);
-                *radius *= scale;
                 *colors = colors.map(|color| touch.color(color));
             }
         }

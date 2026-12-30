@@ -2,7 +2,6 @@ use super::{Item, Look};
 use crate::context::{Id, Ui};
 use crate::layout::{Align, Axis};
 use crate::motion::Part;
-use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::Face;
 use crate::theme::{Control, Paint, Slot, Style, Theme};
@@ -86,16 +85,13 @@ fn body(ui: &mut Ui<'_>, id: Id, lit: f32, hovered: bool) -> Paint {
     off.lerp(theme.chrome(Control::CheckOn).paint(hover, false), lit)
 }
 
-pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, on: bool, mark: Choice) {
+pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, on: bool) {
     let skin: Style = ui.theme().style;
     let theme: Theme = *ui.theme();
     let state: &ItemState = &item.m_state;
     let rect: Rect = state.m_rect;
     let (face, size): (Face, f32) = (skin.check.text.face(), skin.check.text.size(&theme.fonts));
-    let slot: Vec2 = match mark {
-        Choice::Check => slotSize(&theme),
-        Choice::Radio => Vec2::splat(theme.sizes.check),
-    };
+    let slot: Vec2 = slotSize(&theme);
     let left: f32 = rect.x + slot.x + skin.check.room(theme.spacing.sm);
     let room: f32 = rect.right() - left;
     let tall: bool = rect.h > slot.y + skin.check.edge * 2.0;
@@ -107,21 +103,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, on: bool, mark: Ch
     };
     let square: Rect = ui.painter().fixed(Rect::new(rect.x, row.y + (row.h - slot.y) * 0.5, slot.x, slot.y));
     let over: bool = state.m_hovered && state.m_enabled;
-    match mark {
-        Choice::Check => self::mark(ui, state.m_id, square, on, over),
-
-        Choice::Radio => {
-            let lit: f32 = ui.toggled(state.m_id.with(super::lights::ON), on);
-            let body: Paint = body(ui, state.m_id, lit, over);
-            let painter: &mut Painter = ui.painter();
-            if body.m_fill == body.m_foot {
-                painter.disc(square.center(), square.w * 0.5, body.m_fill);
-            } else {
-                painter.roundGradient(square, square.w * 0.5, [body.m_fill, body.m_fill, body.m_foot, body.m_foot]);
-            }
-            painter.ring(square.center(), square.w * 0.5, theme.sizes.border, body.m_border);
-        }
-    }
+    mark(ui, state.m_id, square, on, over);
 
     let ink: Color = theme.palette.get(if over { Slot::HoverText } else { Slot::Text });
     if wraps {
@@ -134,7 +116,5 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, on: bool, mark: Ch
     let lit: f32 = super::ring(ui, state);
     let accent: Color = theme.palette.get(Slot::Accent).faded(lit);
     let ringed: Rect = square.inset(-theme.sizes.bar);
-    let round: bool = mark == Choice::Radio || slot.x > slot.y;
-    let radius: f32 = if round { ringed.h * 0.5 } else { 0.0 };
-    ui.painter().border(ringed, radius, theme.sizes.border, accent);
+    ui.painter().border(ringed, theme.sizes.border, accent);
 }

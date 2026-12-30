@@ -18,19 +18,13 @@ pub(crate) fn lift(theme: &Theme) -> f32 {
 }
 
 // content box with inner line
-pub(crate) fn casing(painter: &mut Painter, theme: &Theme, rect: Rect, draw: impl Fn(&mut Painter, f32)) {
-    let radius: f32 = theme.rounding.panel;
-
-    draw(painter, radius);
-
-    line(painter, theme, rect, radius);
-}
-
-fn line(painter: &mut Painter, theme: &Theme, rect: Rect, radius: f32) {
+pub(crate) fn casing(painter: &mut Painter, theme: &Theme, rect: Rect, fill: Color, edge: Color) {
     let border: f32 = theme.sizes.border;
+    painter.framed(rect, border, fill, edge);
+
     if let Some(line) = theme.style.card.line {
         let width: f32 = grid::snapSize(border, painter.scale());
-        painter.border(rect.inset(width), (radius - width).max(0.0), border, line.color(&theme.palette));
+        painter.border(rect.inset(width), border, line.color(&theme.palette));
     }
 }
 
@@ -106,12 +100,6 @@ fn cut(painter: &mut Painter, theme: &Theme, rect: Rect) {
 fn band(painter: &mut Painter, theme: &Theme, rect: Rect) {
     let look: CardStyle = theme.style.card;
     let width: f32 = grid::snapSize(theme.sizes.border, painter.scale());
-    let radius: f32 = (theme.rounding.panel - width).max(0.0);
     let inner: Rect = Rect::new(rect.x + width, rect.y + width, rect.w - width * 2.0, rect.h - width);
-    let fill: Color = theme.tinted(look.bar, Slot::TitleBar);
-
-    painter.pushClip(inner);
-    // rounded foot falls outside clip
-    painter.roundRect(Rect::new(inner.x, inner.y, inner.w, inner.h + radius), radius, fill);
-    painter.popClip();
+    painter.rect(inner, theme.tinted(look.bar, Slot::TitleBar));
 }

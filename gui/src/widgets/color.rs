@@ -34,8 +34,8 @@ pub(crate) fn paintSwatch(ui: &mut Ui<'_>, item: &Item, color: Color) {
 
     let painter: &mut Painter = ui.painter();
     let [top, foot]: [Color; 2] = [look.bevel, -look.bevel].map(|step| stepped(color, step));
-    painter.blended(rect, 0.0, 0.0, [top, foot.faded(look.fade)], Color::CLEAR);
-    painter.border(rect, 0.0, theme.sizes.border, edge);
+    painter.blended(rect, 0.0, [top, foot.faded(look.fade)], Color::CLEAR);
+    painter.border(rect, theme.sizes.border, edge);
 
     super::focusRing(ui, state);
 }

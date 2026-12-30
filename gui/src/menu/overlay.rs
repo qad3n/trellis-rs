@@ -46,17 +46,16 @@ impl Ui<'_> {
 }
 
 fn drawFrame(painter: &mut Painter, theme: &Theme, rect: Rect, band: Rect, content: Rect) {
-    let radius: f32 = theme.rounding.panel;
-    painter.roundRect(rect, radius, theme.palette.get(Slot::Window));
-    painter.roundRect(content, radius, theme.panelFill());
+    painter.rect(rect, theme.palette.get(Slot::Window));
+    painter.rect(content, theme.panelFill());
 
-    titleBand(painter, theme, band, radius, theme.glow());
+    titleBand(painter, theme, band, theme.glow());
 
-    painter.border(rect, radius, theme.sizes.border, theme.tinted(theme.style.float.edge, Slot::Border));
+    painter.border(rect, theme.sizes.border, theme.tinted(theme.style.float.edge, Slot::Border));
 
     floatLine(painter, theme, rect);
 
-    let metrics: BoxMetrics = painter.metrics(rect, radius, theme.sizes.border);
+    let metrics: BoxMetrics = painter.metrics(rect, theme.sizes.border);
     painter.footShade(&metrics, theme.panelFill());
 }
 

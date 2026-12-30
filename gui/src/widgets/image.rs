@@ -66,7 +66,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, sprite: Option<&Sprite>, fit: 
     let area: Rect = item.m_state.m_rect;
     let Some(sprite) = sprite else {
         let (border, ink): (f32, Color) = (ui.theme().sizes.border, ui.color(Slot::Border));
-        ui.painter().border(area, 0.0, border, ink);
+        ui.painter().border(area, border, ink);
         return;
     };
 

@@ -154,7 +154,7 @@ pub(crate) fn paintTrack(ui: &mut Ui<'_>, state: &ItemState, bar: Rect, ratio: f
     super::body(painter, &theme, knob, &body);
 
     let accent: Color = theme.palette.get(Slot::HoverText).faded(super::ring(ui, state));
-    ui.painter().border(knob.inset(-theme.sizes.bar), theme.rounding.widget, theme.sizes.border, accent);
+    ui.painter().border(knob.inset(-theme.sizes.bar), theme.sizes.border, accent);
 
     paintValue(ui, bar, knob.center().x, text);
 }
@@ -179,7 +179,7 @@ pub(crate) fn gauge(
     if filled.w > 0.0 {
         painter.pushClip(filled);
         // blend spans whole track
-        painter.blended(outer, theme.rounding.widget, 0.0, [fill.m_fill, fill.m_foot], Color::CLEAR);
+        painter.blended(outer, 0.0, [fill.m_fill, fill.m_foot], Color::CLEAR);
         painter.popClip();
     }
     filled.right()
@@ -189,7 +189,6 @@ pub(crate) fn gauge(
 fn paintFilled(ui: &mut Ui<'_>, state: &ItemState, bar: Rect, [ratio, hover]: [f32; 2]) -> f32 {
     let theme: Theme = *ui.theme();
     let held: bool = state.m_enabled && state.m_pressed;
-    let radius: f32 = theme.rounding.widget;
     let [track, fill]: [Paint; 2] =
         [Control::Track, Control::TrackFill].map(|control| theme.chrome(control).paint(hover, held));
     let painter: &mut Painter = ui.painter();
@@ -198,7 +197,7 @@ fn paintFilled(ui: &mut Ui<'_>, state: &ItemState, bar: Rect, [ratio, hover]: [f
     let end: f32 = gauge(painter, &theme, outer, [0.0, ratio], [&track, &fill]);
 
     let accent: Color = theme.palette.get(Slot::HoverText).faded(super::ring(ui, state));
-    ui.painter().border(outer.inset(-theme.sizes.bar), radius, theme.sizes.border, accent);
+    ui.painter().border(outer.inset(-theme.sizes.bar), theme.sizes.border, accent);
     end
 }
 

@@ -376,7 +376,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, pick: &Pick) {
     } else {
         theme.palette.get(Slot::Accent).faded(skin.keybind.capture * lit)
     };
-    ui.painter().roundRect(rect, theme.rounding.widget, tint);
+    ui.painter().rect(rect, tint);
 
     super::focusRing(ui, state);
 }

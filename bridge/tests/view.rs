@@ -26,7 +26,7 @@ extern "C" fn overlay() {
     let (name, x): (&str, f32) = VIEWS[SHOWN.get()];
     text("switch", |key| text(name, |view| ui_begin_view(key, view)));
 
-    ui_fill(&[x, 100.0, 50.0, 50.0], 0.0, &INK);
+    ui_fill(&[x, 100.0, 50.0, 50.0], &INK);
 
     ui_end();
 }

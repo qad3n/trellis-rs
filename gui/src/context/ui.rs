@@ -695,9 +695,9 @@ impl<'f> Ui<'f> {
             return None;
         }
 
-        let (radius, border): (f32, f32) = (self.theme().rounding.widget, self.theme().sizes.border);
+        let border: f32 = self.theme().sizes.border;
         let accent: Color = self.color(Slot::Accent);
-        self.painter().border(rect, radius, border * skin.drop.edge, accent);
+        self.painter().border(rect, border * skin.drop.edge, accent);
 
         if !self.m_gui.m_input.button(PointerButton::Primary).m_released {
             return None;

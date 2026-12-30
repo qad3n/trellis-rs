@@ -220,7 +220,7 @@ impl<'f> Ui<'f> {
     fn colorEditor(&mut self, id: Id, color: &mut Color, rainbow: Option<&mut Rainbow>) {
         let skin: Style = self.theme().style;
         let theme: Theme = *self.theme();
-        let edge: Vec2 = Vec2::new(theme.sizes.border, theme.sizes.border.max(theme.rounding.popup));
+        let edge: Vec2 = Vec2::new(theme.sizes.border, theme.sizes.border);
         let size: Vec2 = Vec2::new(width(&skin), Parts::height(rainbow.as_deref().copied(), &skin));
         let area: Rect = self.place(size - edge * 2.0);
         let parts: Parts = Parts::new(Rect::fromPosSize(area.pos() - edge, size), &skin);
@@ -419,10 +419,10 @@ impl<'f> Ui<'f> {
         let painter: &mut Painter = self.painter();
         if let Some(fill) = skin.picker.fill {
             let border: Color = theme.tinted(skin.popup.edge, Slot::Border);
-            painter.framed(parts.m_popup, theme.rounding.popup, theme.sizes.border, fill.color(&theme.palette), border);
+            painter.framed(parts.m_popup, theme.sizes.border, fill.color(&theme.palette), border);
         }
         if let Some(line) = skin.picker.line {
-            super::innerLine(painter, &theme, parts.m_popup, theme.rounding.popup, line.color(&theme.palette));
+            super::innerLine(painter, &theme, parts.m_popup, line.color(&theme.palette));
         }
 
         painter.gradient(square, [Color::WHITE, pure, pure, Color::WHITE]);
@@ -491,7 +491,7 @@ fn halo(painter: &Painter, core: f32) -> [(f32, Color); 2] {
 fn boxMark(painter: &mut Painter, theme: &Theme, mark: Rect, area: Rect, edge: Color) {
     let mark: Rect = painter.snap(mark.keptInside(&area));
     painter.rect(mark, theme.style.picker.mark_fill.color(&theme.palette));
-    painter.border(mark, 0.0, theme.sizes.border, edge);
+    painter.border(mark, theme.sizes.border, edge);
 }
 
 fn svCursor(painter: &mut Painter, at: Vec2, skin: &Style) {
