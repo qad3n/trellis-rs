@@ -303,7 +303,10 @@ action_width = 90.0
 
 [style.keybind]
 shape = "brackets"
+menu = 100.0
+aside = true
 text = "small"
+boxed = "compact"
 ink = "#727272"
 lit = "#8d8d8d"
 left = 7.0

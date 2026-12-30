@@ -38,7 +38,7 @@ pub(crate) struct Row {
     pub(crate) m_text: String,
     pub(crate) m_shortcut: String,
     pub(crate) m_check: Option<bool>,
-    // text start in place of the usual one
+    // text start override
     pub(crate) m_left: Option<f32>,
     m_kind: RowKind,
     m_open: bool,
@@ -268,7 +268,11 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, row: &Row) {
     let hover: Paint = theme.chrome(Control::Item).paint(lit, false);
     let inked: bool = skin.item.chosen == Chosen::Ink;
     let ink: Color = hover.ink(theme.palette.get(Slot::Text)).lerp(theme.palette.get(Slot::Accent), chosen);
-    let bold: bool = row.m_check == Some(true) || (inked && hovered);
+    let bold: bool = if inked {
+        hovered
+    } else {
+        row.m_check == Some(true)
+    };
     let style: TextStyle = if bold {
         TextStyle::CompactStrong
     } else {

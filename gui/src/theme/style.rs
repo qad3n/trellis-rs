@@ -349,14 +349,14 @@ sections! {
         swatch: f32 = 22.0,
         text: TextStyle = TextStyle::Strong,
         pad: f32 = 4.0,
-        // row height in place of the usual one
+        // row height override
         height: Option<f32> = None,
     }
     item: ItemStyle {
         left: f32 = 10.0,
         right: f32 = 10.0,
         slack: f32 = 10.0,
-        // row height in place of the usual one
+        // row height override
         height: Option<f32> = None,
         chosen: Chosen = Chosen::Tick,
         // fill of a picked row in place of the open sub tab
@@ -364,10 +364,16 @@ sections! {
     }
     keybind: KeybindStyle {
         shape: KeyShape = KeyShape::Box,
+        // least width of mode menu
+        menu: f32 = 0.0,
+        // mode menu opens left of key
+        aside: bool = false,
         // text in brackets at rest and under pointer
         ink: Option<Tint> = None,
         lit: Option<Tint> = None,
         text: TextStyle = TextStyle::Compact,
+        // text of boxed row beside bare keys
+        boxed: Option<TextStyle> = None,
         pad: f32 = 42.0,
         least: f32 = 120.0,
         label: f32 = 48.0,

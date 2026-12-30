@@ -462,3 +462,20 @@ fn enterInAFieldRowSubmitsIt() {
 
     assert_eq!((text.as_str(), submits), ("ok", 1));
 }
+
+#[test]
+fn aKeyMenuOpensBesideItsKey() {
+    let theme: Theme = Preset::Skoot.theme().unwrap();
+    let mut chord: KeyChord = KeyChord::default();
+    let mut mode: KeyMode = KeyMode::Always;
+    let capture: Capture = drive(&["wait:3", "rclick:Menu key", "wait:60"], |ui| {
+        ui.setTheme(theme).unwrap();
+
+        ui.size(Size::Fixed(300.0)).keybindMode("Menu key", &mut chord, &mut mode, |_| None);
+    })
+    .unwrap();
+
+    let place = |label: &str| find(&capture, label).unwrap().m_rect;
+    let (key, first): (Rect, Rect) = (place("Menu key"), place("Always on"));
+    assert!(first.right() <= key.x && first.y >= key.y && first.y < key.bottom());
+}

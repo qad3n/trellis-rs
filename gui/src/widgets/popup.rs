@@ -14,6 +14,8 @@ pub(crate) enum Side {
     Below,
     // right edges in line
     BelowEnd,
+    // left of anchor and level with it
+    Aside,
     Right,
     // a panel past a gap that only fades in
     Beside,
@@ -62,6 +64,7 @@ pub(crate) fn place(anchor: Rect, size: Vec2, screen: Rect, side: Side, skin: &S
         // a popup with no room below moves up over its anchor
         Side::Below => (anchor.x, anchor.bottom() + skin.popup.gap),
         Side::BelowEnd => (anchor.right() - size.x, anchor.bottom() + skin.popup.gap),
+        Side::Aside => (anchor.x - size.x, anchor.y),
 
         Side::Right | Side::Beside => {
             let gap: f32 = if side == Side::Beside {
@@ -238,6 +241,7 @@ mod tests {
 
         let last: Rect = Rect::new(35.0, 10.0, 10.0, 5.0);
         assert_eq!(place(last, size, SCREEN, Side::BelowEnd, &Style::default()).pos(), Vec2::new(25.0, 17.0));
+        assert_eq!(place(last, size, SCREEN, Side::Aside, &Style::default()).pos(), Vec2::new(15.0, 10.0));
 
         let low: Rect = Rect::new(10.0, 40.0, 10.0, 5.0);
         assert_eq!(place(low, size, SCREEN, Side::Below, &Style::default()).y, 30.0);

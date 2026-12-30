@@ -7,6 +7,7 @@ use crate::input::{Bind, Key, Tap};
 use crate::layout::Align;
 use crate::motion::Part;
 use crate::response::{ItemState, Response, Sense};
+use crate::text::TextStyle;
 use crate::theme::shape::KeyShape;
 use crate::theme::style::KeybindStyle;
 use crate::theme::{Control, Paint, Slot, Style, Theme};
@@ -295,7 +296,13 @@ impl<'f> Ui<'f> {
     // the modes under a key, true when another one was picked
     fn modeList(&mut self, id: Id, key: Rect, mode: &mut KeyMode) -> bool {
         let before: KeyMode = *mode;
-        popup::show(self, id, key, Side::BelowEnd, key.w, |ui| {
+        let look: KeybindStyle = self.theme().style.keybind;
+        let side: Side = if look.aside {
+            Side::Aside
+        } else {
+            Side::BelowEnd
+        };
+        popup::show(self, id, key, side, look.menu.max(key.w), |ui| {
             for known in KeyMode::all() {
                 let mut chosen: bool = known == before;
                 if ui.menuCheck(&mut chosen, known.label(), "").clicked() {
@@ -360,7 +367,8 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, pick: &Pick) {
     let left: f32 = rect.x + skin.keybind.left;
     let label: Rect = Rect::new(left, rect.y + shift, (rect.right() - left).max(0.0), rect.h);
     let ink: Color = body.ink(theme.palette.get(Slot::Text));
-    ui.caption(label, &pick.m_text, skin.keybind.text, Align::Start, ink);
+    let style: TextStyle = skin.keybind.boxed.unwrap_or(skin.keybind.text);
+    ui.caption(label, &pick.m_text, style, Align::Start, ink);
 
     let lit: f32 = ui.lightOf(Part::Hover, state.m_id.with(super::lights::ON), capturing);
     let tint: Color = if pick.m_wash == Wash::Clash {
