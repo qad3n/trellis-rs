@@ -308,7 +308,7 @@ fn clearBand(rect: Rect, inset: f32, rule: f32) -> (f32, f32) {
 }
 
 // the nearest scroll that shows the span
-fn follow(scroll: f32, at: f32, extent: f32, view: f32, content: f32) -> f32 {
+pub(super) fn follow(scroll: f32, at: f32, extent: f32, view: f32, content: f32) -> f32 {
     let scroll: f32 = scroll.clamp(0.0, (content - view).max(0.0));
     let shown: f32 = scroll.max(at + extent - view);
     shown.min(at)
