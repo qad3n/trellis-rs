@@ -2,8 +2,6 @@
 const SETTLE_ENVELOPE: f32 = 3.912023;
 // solves (1 + x) e^-x = 0.02 for a critically damped settle to 2 percent
 const CRITICAL_SETTLE: f32 = 5.8335;
-// the usual 1 plus 0.7 zeta rise fit
-const RISE_DAMPING: f32 = 0.7;
 const CUBE_ROOT: f32 = 1.0 / 3.0;
 
 // damping ratio of a spring that overshoots by the given stretch, critical when there is none
@@ -27,9 +25,6 @@ pub fn criticalOmega(seconds: f32) -> f32 { CRITICAL_SETTLE / seconds }
 pub fn massOmega(anchorOmega: f32, anchorExtent: f32, extent: f32) -> f32 {
     anchorOmega * (anchorExtent / extent.max(1.0)).sqrt()
 }
-
-// seconds to cover half the gap
-pub fn halfRise(omega: f32, damping: f32) -> f32 { (1.0 + RISE_DAMPING * damping) / omega }
 
 // constant acceleration that crosses the span in the given seconds from rest
 pub fn ventAcceleration(span: f32, seconds: f32) -> f32 { 2.0 * span / (seconds * seconds) }

@@ -78,7 +78,6 @@ pub struct DressInput {
 #[derive(Clone, Copy, Debug)]
 pub struct MotionInput {
     pub m_speed: f32,
-    pub m_amount: f32,
     pub m_dim: f32,
     pub m_opening: i32,
     pub m_closing: i32,
@@ -158,21 +157,20 @@ pub extern "C" fn ui_motion(session: *const Session, input: *const MotionInput) 
             m_on: on(0),
             m_reduced: on(1),
             m_speed: input.m_speed,
-            m_amount: input.m_amount,
             m_dim: input.m_dim,
             m_parts: Parts {
                 m_hover: on(2),
                 m_press: on(3),
                 m_tabs: on(4),
-                m_stagger: on(5),
-                m_shuffle: on(6),
-                m_popups: on(7),
-                m_sections: on(8),
-                m_scroll: on(9),
-                m_window: on(10),
-                m_tooltips: on(11),
-                m_toasts: true,
+                m_shuffle: on(5),
+                m_popups: on(6),
+                m_sections: on(7),
+                m_scroll: on(8),
+                m_window: on(9),
+                m_tooltips: on(10),
+                ..Parts::ALL
             },
+            ..Prefs::new()
         };
         let motions: Vec<MenuMotion> = MenuMotion::all().collect();
         let (opening, closing): (MenuMotion, MenuMotion) =

@@ -1,5 +1,5 @@
 use super::plan::{Change, Measure, Plan, Planned, Planner, Request, columnWidth};
-use super::switch::{Entry, Move, Wave};
+use super::switch::Move;
 use crate::context::{Id, Ui};
 use crate::layout::Stack;
 use crate::motion::{Clock, Part};
@@ -20,16 +20,6 @@ mod layout {
     pub const CULL: f32 = 96.0;
 }
 
-#[derive(Clone, Copy, Debug)]
-struct Block {
-    m_move: Option<Move>,
-    m_entry: Entry,
-}
-
-impl Block {
-    fn new(clock: &Clock) -> Self { Self { m_move: None, m_entry: Entry::new(clock) } }
-}
-
 // block last under pointer
 #[derive(Clone, Copy, Debug)]
 struct Anchor {
@@ -40,18 +30,14 @@ struct Anchor {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Pages {
     m_planner: Planner,
-    m_blocks: FxHashMap<Id, Block>,
+    m_moves: FxHashMap<Id, Move>,
     // grids each page drew last frame
     m_grids: FxHashMap<Id, usize>,
     m_anchor: Option<Anchor>,
 }
 
 impl Pages {
-    pub(crate) fn settle(&mut self) {
-        for block in self.m_blocks.values_mut() {
-            block.m_move = None;
-        }
-    }
+    pub(crate) fn settle(&mut self) { self.m_moves.clear(); }
 
     pub(crate) fn release(&mut self, now: f64) -> Option<Duration> {
         let left: f64 = self.m_anchor.filter(|anchor| anchor.m_seen < now)?.m_seen + layout::HOLD - now;
@@ -69,16 +55,15 @@ impl Pages {
 
     fn change(&mut self, blocks: &[Id], change: Change) {
         for id in blocks {
-            let Some(block) = self.m_blocks.get_mut(id) else {
-                continue;
-            };
-
             match change {
                 Change::Keep => {}
-                Change::Snap => block.m_move = None,
+
+                Change::Snap => {
+                    self.m_moves.remove(id);
+                }
 
                 Change::Shuffle { hops } => {
-                    if let Some(moving) = &mut block.m_move {
+                    if let Some(moving) = self.m_moves.get_mut(id) {
                         moving.arm(hops);
                     }
                 }
@@ -104,7 +89,6 @@ pub struct MenuView<'a> {
     // view foot while page rests at top
     pub(crate) m_foot: f32,
     pub(crate) m_stage: Stage,
-    pub(crate) m_wave: Option<Wave>,
     // grids drawn so far
     pub(crate) m_grid: usize,
     // false for page fading out
@@ -244,22 +228,14 @@ impl MenuView<'_> {
             return target.h.max(slotted.m_least);
         }
 
-        let (light, offset): (f32, Vec2) = if slotted.m_measuring {
-            (1.0, Vec2::ZERO)
-        } else {
-            self.enter(ui, id, rect)
-        };
         self.hover(ui, id, rect);
 
-        ui.painter().pushOrigin(offset);
+        ui.flushItem();
 
-        let measure: Measure = ui.faded(light, |ui| {
-            let (_, frame): (Rect, Rect) = rect.splitTop(casing::lift(ui.theme()));
-            drawBox(ui, frame, glow);
-            content(ui, id, frame, add)
-        });
+        let (_, frame): (Rect, Rect) = rect.splitTop(casing::lift(ui.theme()));
+        drawBox(ui, frame, glow);
 
-        ui.painter().popOrigin();
+        let measure: Measure = content(ui, id, frame, add);
 
         self.note(ui, id, measure);
         measure.m_live.max(slotted.m_least)
@@ -267,25 +243,12 @@ impl MenuView<'_> {
 
     fn glide(&mut self, ui: &mut Ui<'_>, id: Id, target: Rect) -> (Vec2, f32) {
         let clock: Clock = ui.clock().of(Part::Shuffle);
-        let block: &mut Block = self.m_pages.m_blocks.entry(id).or_insert_with(|| Block::new(&clock));
-        let moving: &mut Move = block.m_move.get_or_insert_with(|| Move::new(target.pos(), &clock));
+        let moving: &mut Move = self.m_pages.m_moves.entry(id).or_insert_with(|| Move::new(target.pos(), &clock));
         let place: Vec2 = moving.show(target, &clock);
         let glow: f32 = moving.glow(&clock);
 
         ui.m_gui.m_moving |= !moving.rest();
         (place, glow)
-    }
-
-    fn enter(&mut self, ui: &mut Ui<'_>, id: Id, rect: Rect) -> (f32, Vec2) {
-        let clock: Clock = ui.clock().of(Part::Stagger);
-        let (Some(wave), Some(block)) = (&self.m_wave, self.m_pages.m_blocks.get_mut(&id)) else {
-            return (1.0, Vec2::ZERO);
-        };
-
-        let shown: (f32, Vec2) = block.m_entry.sample(wave, rect, &clock);
-
-        ui.m_gui.m_moving |= !block.m_entry.rest();
-        shown
     }
 
     fn culled(&self, rect: Rect) -> bool {

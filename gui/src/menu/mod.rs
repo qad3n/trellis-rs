@@ -28,7 +28,6 @@ pub use sticky::Sticky;
 use switch::Switch;
 use tabs::{TabState, fitTabs};
 pub(crate) use tabs::{closedRail, parted, shelf};
-use trellis_core::Vec2;
 use trellis_core::math::{Rect, spring};
 use trellis_render::Sprite;
 use window::Frame;
@@ -250,12 +249,11 @@ impl Menu {
             return;
         };
 
-        let at: Vec2 = self.m_frame.m_rect.center();
-        self.pick(ui, wanted.m_tab, at);
+        self.pick(ui, wanted.m_tab);
 
         let known: usize = tabs[wanted.m_tab].m_subs.len();
         if let Some(sub) = wanted.m_sub.filter(|sub| *sub < known) {
-            self.pickSub(ui, wanted.m_tab, sub, at);
+            self.pickSub(ui, wanted.m_tab, sub);
         }
     }
 }

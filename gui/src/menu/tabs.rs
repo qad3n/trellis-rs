@@ -2,7 +2,7 @@ use super::geometry::Layout;
 use super::page::{MenuView, Stage};
 use super::press::{Face, join, press};
 use super::scroll::{Scroller, reserve, whole};
-use super::switch::{Switch, Wave};
+use super::switch::Switch;
 use super::window::Strip;
 use super::{Backdrop, Menu, MenuTab};
 use crate::context::{Id, Ui};
@@ -126,20 +126,19 @@ impl Menu {
             };
             let id: Id = ui.makeId(("tab", index));
             if press(ui, id, cell(index), Face { m_label: tab.m_label, m_icon: tab.m_icon }, control) {
-                self.pick(ui, index, cell(index).center());
+                self.pick(ui, index);
             }
         }
 
         ui.painter().popClip();
     }
 
-    pub(crate) fn pick(&mut self, ui: &mut Ui<'_>, tab: usize, at: Vec2) {
+    pub(crate) fn pick(&mut self, ui: &mut Ui<'_>, tab: usize) {
         if tab == self.m_tab {
             return;
         }
 
-        let trigger: Vec2 = ui.events().pointer().unwrap_or(at);
-        self.m_switch.note(self.m_tab, tab, trigger, &ui.clock().of(Part::Tabs));
+        self.m_switch.note(self.m_tab, tab, &ui.clock().of(Part::Tabs));
 
         self.m_tab = tab;
         self.m_shut = true;
@@ -149,13 +148,12 @@ impl Menu {
         ui.repaint();
     }
 
-    pub(crate) fn pickSub(&mut self, ui: &mut Ui<'_>, tab: usize, sub: usize, at: Vec2) {
-        let trigger: Vec2 = ui.events().pointer().unwrap_or(at);
+    pub(crate) fn pickSub(&mut self, ui: &mut Ui<'_>, tab: usize, sub: usize) {
         let Some(state) = self.m_tabs.get_mut(tab).filter(|state| state.m_sub != sub) else {
             return;
         };
 
-        state.m_switch.note(state.m_sub, sub, trigger, &ui.clock().of(Part::Tabs));
+        state.m_switch.note(state.m_sub, sub, &ui.clock().of(Part::Tabs));
 
         state.m_sub = sub;
         self.m_shut = true;
@@ -232,7 +230,7 @@ impl Menu {
                 press(ui, id, cell(place), Face::text(&label.to_uppercase()), control)
             };
             if picked {
-                self.pickSub(ui, index, place, cell(place).center());
+                self.pickSub(ui, index, place);
             }
         }
 
@@ -268,8 +266,6 @@ impl Menu {
         let turning: Clock = ui.clock().of(Part::Tabs);
         let old: Option<(usize, f32)> = state.m_switch.outgoing(sub, &turning);
         let incoming: f32 = state.m_switch.incoming(&turning);
-        let inner: Option<Wave> = state.m_switch.wave(Id::new(("sub", scene.m_tab)), view.w);
-        let wave: Option<Wave> = Wave::latest(self.m_switch.wave(Id::new("tab"), view.w), inner);
 
         ui.m_gui.m_moving |= !state.m_switch.rest();
 
@@ -286,7 +282,6 @@ impl Menu {
                 m_rect: view,
                 m_foot: region.y + view.h,
                 m_stage: stage,
-                m_wave: wave.filter(|_| live),
                 m_grid: 0,
                 m_live: live,
             };
