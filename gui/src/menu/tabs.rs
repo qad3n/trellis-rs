@@ -265,8 +265,9 @@ impl Menu {
         };
         let region: Rect = Rect::new(view.x, view.y - offset, width, view.h + limit);
         let sub: usize = state.m_sub;
-        let old: Option<(usize, f32)> = state.m_switch.outgoing(sub, &clock);
-        let incoming: f32 = state.m_switch.incoming(&clock);
+        let turning: Clock = ui.clock().of(Part::Tabs);
+        let old: Option<(usize, f32)> = state.m_switch.outgoing(sub, &turning);
+        let incoming: f32 = state.m_switch.incoming(&turning);
         let inner: Option<Wave> = state.m_switch.wave(Id::new(("sub", scene.m_tab)), view.w);
         let wave: Option<Wave> = Wave::latest(self.m_switch.wave(Id::new("tab"), view.w), inner);
 
