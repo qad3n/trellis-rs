@@ -1,6 +1,6 @@
 use super::{Item, Look};
 use crate::context::{Id, Ui};
-use crate::paint::grid;
+use crate::paint::{Painter, grid};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::{Face, FontSet, Layout, Markup, Run, TextStyle};
 use crate::theme::{Slot, Style, Theme};
@@ -12,6 +12,12 @@ use trellis_core::math::{Color, Rect};
 const SLACK: f32 = 0.5;
 // type never shrinks below this to fit
 const SMALLEST: f32 = 9.0;
+
+// shares of the type size
+mod underline {
+    pub const DROP: f32 = 0.12;
+    pub const THICKNESS: f32 = 0.07;
+}
 
 #[derive(Clone, Debug)]
 pub(crate) struct Rich {
@@ -123,7 +129,7 @@ impl Base {
 }
 
 impl<'f> Ui<'f> {
-    // text with b, size and color tags, wrapped like any label
+    // text with b, i, u, size and color tags, wrapped like any label
     pub fn rich(&mut self, source: &str, style: TextStyle, slot: Slot) -> Response<'_, 'f> {
         let id: Id = self.makeId(("rich", source));
         let markup: Markup = Markup::parse(source);
@@ -292,12 +298,25 @@ impl Base {
                 let color: Color = run.m_color.map_or(ink, |color| color.faded(ink.m_a));
                 let text: &str = &markup.text()[run.m_range];
                 let at: Vec2 = Vec2::new(x, baseline - ui.fonts().line(face, size).1);
-                match shadow {
-                    Some(shadow) => ui.painter().textShadowed(at, face, size, text, color, shadow),
-                    None => ui.painter().text(at, face, size, text, color),
+                let advance: f32 = ui.fonts().extent(face, size, text).x;
+                let pixel: f32 = 1.0 / scale;
+                let painter: &mut Painter = ui.painter();
+                for (color, shift) in shadow.map(|shadow| (shadow, pixel)).into_iter().chain([(color, 0.0)]) {
+                    let at: Vec2 = at + Vec2::splat(shift);
+                    if run.m_italic {
+                        painter.textSlanted(at, face, size, text, color);
+                    } else {
+                        painter.text(at, face, size, text, color);
+                    }
+
+                    if run.m_underline {
+                        let top: f32 = baseline + shift + size * underline::DROP;
+                        let thickness: f32 = (size * underline::THICKNESS).max(pixel);
+                        painter.stroke(Rect::new(x + shift, top, advance, thickness), color);
+                    }
                 }
 
-                x += ui.fonts().extent(face, size, text).x;
+                x += advance;
             }
 
             top += height;

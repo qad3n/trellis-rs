@@ -10,6 +10,8 @@ use trellis_core::{FxHashMap, Vec2};
 
 const GLYPH_ATLAS_SIZE: u32 = 1024;
 const WHITE_CHANNEL: u8 = 255;
+// sideways lean of slanted text per pixel of height
+const SLANT: f32 = 0.2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TextAlign {
@@ -22,6 +24,7 @@ pub enum TextAlign {
 struct GlyphKey {
     m_character: char,
     m_size: u32,
+    m_slanted: bool,
 }
 
 // the unrounded width of text measured so far and its last character for kerning the next one
@@ -77,8 +80,8 @@ impl Font {
     // whole pixel baseline of a line whose box starts at a top
     fn baseline(&self, top: f32, size: u32) -> f32 { (top + self.ascent(size)).round() }
 
-    fn glyph(&mut self, character: char, size: u32) -> Glyph {
-        let key: GlyphKey = GlyphKey { m_character: character, m_size: size };
+    fn glyph(&mut self, character: char, size: u32, slanted: bool) -> Glyph {
+        let key: GlyphKey = GlyphKey { m_character: character, m_size: size, m_slanted: slanted };
         if let Some(glyph) = self.m_glyphs.get(&key) {
             return *glyph;
         }
@@ -89,7 +92,8 @@ impl Font {
         } else {
             fallback::draw(character, size as f32)
         };
-        let drawn: Drawn = borrowed.unwrap_or_else(|| self.rasterize(character, size));
+        let upright: Drawn = borrowed.unwrap_or_else(|| self.rasterize(character, size));
+        let drawn: Drawn = if slanted { lean(&upright) } else { upright };
         let sprite: Option<Sprite> = if drawn.m_width == 0 || drawn.m_height == 0 {
             None
         } else {
@@ -164,7 +168,7 @@ impl Font {
     fn advance(&mut self, run: &str, size: u32, pen: Pen) -> Pen {
         let Pen { m_width: mut width, m_last: mut previous } = pen;
         for character in run.chars() {
-            width += self.kern(previous, character, size) + self.glyph(character, size).m_advance;
+            width += self.kern(previous, character, size) + self.glyph(character, size, false).m_advance;
             previous = Some(character);
         }
         Pen { m_width: width, m_last: previous }
@@ -185,22 +189,31 @@ impl Font {
     }
 
     pub fn draw(&mut self, list: &mut DrawList, text: &str, position: Vec2, size: u32, color: Color) {
+        self.drawLines(list, text, position, size, color, false);
+    }
+
+    // the same leaning to the right with the widths of upright text
+    pub fn drawSlanted(&mut self, list: &mut DrawList, text: &str, position: Vec2, size: u32, color: Color) {
+        self.drawLines(list, text, position, size, color, true);
+    }
+
+    fn drawLines(&mut self, list: &mut DrawList, text: &str, position: Vec2, size: u32, color: Color, slanted: bool) {
         let lineHeight: f32 = self.lineHeight(size);
         for (index, line) in text.split('\n').enumerate() {
             let top: f32 = position.y + index as f32 * lineHeight;
             let pen: Vec2 = Vec2::new(position.x.round(), self.baseline(top, size));
-            self.drawLine(list, line, pen, size, color);
+            self.drawLine(list, line, pen, size, color, slanted);
         }
     }
 
     // position is the pen on the baseline
-    fn drawLine(&mut self, list: &mut DrawList, line: &str, position: Vec2, size: u32, color: Color) {
+    fn drawLine(&mut self, list: &mut DrawList, line: &str, position: Vec2, size: u32, color: Color, slanted: bool) {
         let mut penX: f32 = position.x;
         let mut previous: Option<char> = None;
         for character in line.chars() {
             penX += self.kern(previous, character, size);
 
-            let glyph: Glyph = self.glyph(character, size);
+            let glyph: Glyph = self.glyph(character, size, slanted);
             if let Some(sprite) = glyph.m_sprite {
                 let dest: Rect = Rect::fromPosSize(
                     Vec2::new((penX + glyph.m_offset.x).round(), position.y + glyph.m_offset.y),
@@ -324,7 +337,7 @@ impl Font {
         for (index, (start, end)) in spans.iter().enumerate() {
             let top: f32 = position.y + index as f32 * lineHeight;
             let pen: Vec2 = Vec2::new(position.x.round(), self.baseline(top, size));
-            self.drawLine(list, &text[*start..*end], pen, size, color);
+            self.drawLine(list, &text[*start..*end], pen, size, color, false);
         }
 
         let height: f32 = (spans.len() as f32 * lineHeight).ceil();
@@ -339,5 +352,63 @@ impl Font {
         };
 
         gpu.patch(self.m_texture, &self.m_canvas, area)
+    }
+}
+
+// each row moves sideways by its height over the baseline
+fn lean(upright: &Drawn) -> Drawn {
+    let (width, height): (u32, u32) = (upright.m_width, upright.m_height);
+    if width == 0 || height == 0 {
+        return upright.clone();
+    }
+
+    let half: f32 = 0.5;
+    let shift = |row: u32| -(upright.m_offset.y + row as f32 + half) * SLANT;
+    let left: f32 = shift(height - 1).floor();
+    let wide: u32 = width + (shift(0) - left).ceil() as u32 + 1;
+    let mut coverage: Vec<f32> = vec![0.0; (wide * height) as usize];
+    for row in 0..height {
+        let moved: f32 = shift(row) - left;
+        let (whole, part): (u32, f32) = (moved as u32, moved.fract());
+        for column in 0..width {
+            let ink: f32 = f32::from(upright.m_coverage[(row * width + column) as usize]);
+            let at: usize = (row * wide + column + whole) as usize;
+            coverage[at] += ink * (1.0 - part);
+            coverage[at + 1] += ink * part;
+        }
+    }
+
+    Drawn {
+        m_width: wide,
+        m_offset: upright.m_offset + Vec2::new(left, 0.0),
+        m_coverage: coverage.into_iter().map(|ink| ink.round() as u8).collect(),
+        ..upright.clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn slantedGlyphsLeanAroundTheBaseline() {
+        // a bar of ten rows over the baseline and five under it
+        let bar: Drawn = Drawn {
+            m_width: 1,
+            m_height: 15,
+            m_offset: Vec2::new(0.0, -10.0),
+            m_advance: 3.0,
+            m_coverage: vec![WHITE_CHANNEL; 15],
+        };
+        let leaned: Drawn = lean(&bar);
+        let center = |row: u32| {
+            let inks = (0..leaned.m_width)
+                .map(|column| f32::from(leaned.m_coverage[(row * leaned.m_width + column) as usize]) * column as f32);
+            leaned.m_offset.x + inks.sum::<f32>() / f32::from(WHITE_CHANNEL)
+        };
+
+        assert!((center(0) - 1.9).abs() < 0.02 && (center(14) + 0.9).abs() < 0.02);
+
+        assert_eq!((leaned.m_height, leaned.m_offset.y, leaned.m_advance), (15, -10.0, 3.0));
     }
 }

@@ -9,6 +9,8 @@ const GUARD: char = '\u{200B}';
 
 mod names {
     pub const BOLD: &str = "b";
+    pub const ITALIC: &str = "i";
+    pub const UNDERLINE: &str = "u";
     pub const SIZE: &str = "size";
     pub const COLOR: &str = "color";
 }
@@ -16,6 +18,8 @@ mod names {
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Tag {
     Bold,
+    Italic,
+    Underline,
     Size(f32),
     Color(Color),
 }
@@ -24,6 +28,8 @@ impl Tag {
     fn name(self) -> &'static str {
         match self {
             Self::Bold => names::BOLD,
+            Self::Italic => names::ITALIC,
+            Self::Underline => names::UNDERLINE,
             Self::Size(_) => names::SIZE,
             Self::Color(_) => names::COLOR,
         }
@@ -38,6 +44,8 @@ impl Tag {
         let (name, value): (&str, &str) = body.split_once('=').unwrap_or((body, ""));
         match name.to_ascii_lowercase().as_str() {
             names::BOLD if value.is_empty() => Some(Self::Bold),
+            names::ITALIC if value.is_empty() => Some(Self::Italic),
+            names::UNDERLINE if value.is_empty() => Some(Self::Underline),
             names::SIZE => value.parse().ok().filter(|size: &f32| size.is_finite() && *size > 0.0).map(Self::Size),
             names::COLOR => Color::parseHex(value).map(Self::Color),
             _ => None,
@@ -52,6 +60,8 @@ pub(crate) struct Run {
     // where it starts in the text with its tags
     m_source: usize,
     pub(crate) m_bold: bool,
+    pub(crate) m_italic: bool,
+    pub(crate) m_underline: bool,
     pub(crate) m_size: Option<f32>,
     pub(crate) m_color: Option<Color>,
 }
@@ -62,6 +72,8 @@ impl Run {
         for tag in open {
             match *tag {
                 Tag::Bold => run.m_bold = true,
+                Tag::Italic => run.m_italic = true,
+                Tag::Underline => run.m_underline = true,
                 Tag::Size(size) => run.m_size = Some(size),
                 Tag::Color(color) => run.m_color = Some(color),
             }
@@ -70,7 +82,7 @@ impl Run {
     }
 }
 
-// visible text with its b, size and color runs
+// visible text with its b, i, u, size and color runs
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Markup {
     m_text: String,
@@ -213,8 +225,16 @@ mod tests {
 
     #[test]
     fn unknownTagsVanishAndLooseBracketsStay() {
-        assert_eq!(Markup::parse("<i>a</i> </b>b").text(), "a b");
+        assert_eq!(Markup::parse("<s>a</s> </b>b").text(), "a b");
         assert_eq!(Markup::parse("1 < 2 <3 <b").text(), "1 < 2 <3 <b");
+    }
+
+    #[test]
+    fn slantsAndUnderlinesMarkTheirRuns() {
+        let markup: Markup = Markup::parse("<i>a<u>b</u></i>c");
+        let runs: Vec<(bool, bool)> =
+            markup.runs(0..markup.text().len()).map(|run| (run.m_italic, run.m_underline)).collect();
+        assert_eq!(runs, vec![(true, false), (true, true), (false, false)]);
     }
 
     #[test]

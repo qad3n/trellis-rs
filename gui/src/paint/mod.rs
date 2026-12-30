@@ -50,7 +50,7 @@ enum Shape {
     Soft { rect: Rect, radius: f32, border: f32, color: Color },
     Line { from: Vec2, to: Vec2, thickness: f32, color: Color },
     Path { points: Vec<Vec2>, thickness: f32, color: Color, closed: bool },
-    Text { text: String, face: Face, size: f32, position: Vec2, color: Color, wrap: Option<f32> },
+    Text { text: String, face: Face, size: f32, position: Vec2, color: Color, wrap: Option<f32>, slanted: bool },
     Sprite { sprite: Sprite, rect: Rect, tint: Color },
     // a picture file turned into a sprite at flush where the gpu is at hand
     Picture { picture: Picture, rect: Rect, tint: Color },
@@ -397,6 +397,16 @@ impl Painter {
         self.glyphs(position, face, size, text, color, None);
     }
 
+    // text leaning to the right
+    pub(crate) fn textSlanted(&mut self, position: Vec2, face: Face, size: f32, text: &str, color: Color) {
+        self.glyphs(position, face, size, text, color, None);
+
+        let layer: usize = self.layer() as usize;
+        if let Some(Command { m_shape: Shape::Text { slanted, .. }, .. }) = self.m_commands[layer].last_mut() {
+            *slanted = true;
+        }
+    }
+
     // a shadow one device pixel down and right drawn under the text
     pub fn textShadowed(&mut self, position: Vec2, face: Face, size: f32, text: &str, color: Color, shadow: Color) {
         let offset: f32 = 1.0 / self.m_scale.max(f32::EPSILON);
@@ -610,7 +620,7 @@ impl Painter {
         let wrap: Option<f32> = wrap.map(|width| width * self.m_scale);
         let color: Color = self.faded(color);
         let size: f32 = size * self.m_zoom;
-        self.push(Shape::Text { text: text.to_string(), face, size, position, color, wrap });
+        self.push(Shape::Text { text: text.to_string(), face, size, position, color, wrap, slanted: false });
     }
 
     fn faded(&self, color: Color) -> Color { color.withAlpha(color.m_a * self.alpha()) }
@@ -656,7 +666,11 @@ fn draw(list: &mut DrawList, fonts: &mut FontSet, shape: &Shape) {
         Shape::Line { from, to, thickness, color } => list.line(*from, *to, *thickness, *color),
         Shape::Path { points, thickness, color, closed } => list.polyline(points, *thickness, *color, *closed),
 
-        Shape::Text { text, face, size, position, color, wrap } => {
+        Shape::Text { text, face, size, position, color, slanted: true, .. } => {
+            fonts.drawSlanted(list, *face, *size, text, *position, *color);
+        }
+
+        Shape::Text { text, face, size, position, color, wrap, .. } => {
             fonts.draw(list, *face, *size, text, *position, *color, *wrap);
         }
 

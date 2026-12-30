@@ -303,6 +303,19 @@ impl FontSet {
         }
     }
 
+    pub(crate) fn drawSlanted(
+        &mut self,
+        list: &mut DrawList,
+        face: Face,
+        size: f32,
+        text: &str,
+        position: Vec2,
+        color: Color,
+    ) {
+        let pixels: u32 = self.pixels(size);
+        self.font(face).drawSlanted(list, text, position, pixels, color);
+    }
+
     pub(crate) fn flush(&mut self, gpu: &mut dyn Textures) -> Result<(), GuiError> {
         self.m_sans.flush(gpu)?;
 
