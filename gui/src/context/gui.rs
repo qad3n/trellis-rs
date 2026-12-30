@@ -26,7 +26,7 @@ mod limits {
     // entries of the state that outlives hidden widgets
     pub const KEPT: usize = 4096;
     pub const MIN_SCALE: f32 = 0.25;
-    pub const MIN_ZOOM: f32 = 0.5;
+    pub const MIN_ZOOM: f32 = 0.25;
     pub const MAX_ZOOM: f32 = 3.0;
 }
 

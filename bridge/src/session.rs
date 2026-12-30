@@ -149,7 +149,7 @@ impl Session {
 
         {
             let mut fed = self.m_input.borrow_mut();
-            fed.m_scale = input.m_scale;
+            fed.m_scale = input.m_scale * core.m_gui.zoom();
             fed.m_modifiers = keys::flags();
             core.m_input = fed.clone();
 
