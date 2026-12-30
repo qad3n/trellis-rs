@@ -9,6 +9,8 @@ pub(crate) enum Hold {
     Form,
     // up and down step through rows
     Rows,
+    // nothing has focus until a press or tab gives it
+    Page,
 }
 
 // a surface that keeps the keyboard inside while it is open
@@ -127,6 +129,7 @@ impl Focus {
         match trap.m_hold {
             Hold::Form => inside.find(|id| texts.contains(id)),
             Hold::Rows => inside.next().filter(|_| keyed),
+            Hold::Page => None,
         }
     }
 

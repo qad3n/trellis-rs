@@ -105,7 +105,7 @@ impl<'f> Ui<'f> {
     }
 
     // the screen dimmed behind a dialog as it lights over the dialog's size
-    fn scrim(&mut self, id: Id, rect: Rect) {
+    pub(super) fn scrim(&mut self, id: Id, rect: Rect) {
         let skin: Style = self.theme().style;
         let screen: Rect = self.screen();
         let light: f32 = self.opening(Part::Popups, id, spring::extent(rect.w, rect.h));
