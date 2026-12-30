@@ -117,9 +117,20 @@ impl DressInput {
     }
 }
 
-// one when the look was taken
+fn painted(theme: &Theme) -> [[f32; 4]; SLOTS.len()] {
+    SLOTS.map(|slot| {
+        let color: Color = theme.palette.get(slot);
+        [color.m_r, color.m_g, color.m_b, color.m_a]
+    })
+}
+
+// one when the look was taken, colours of every slot go out in host order
 #[unsafe(no_mangle)]
-pub extern "C" fn ui_dress(session: *const Session, input: *const DressInput) -> i32 {
+pub extern "C" fn ui_dress(
+    session: *const Session,
+    input: *const DressInput,
+    out: *mut [[f32; 4]; SLOTS.len()],
+) -> i32 {
     at("ui_dress", session, |session| {
         // SAFETY: host passes a filled struct
         let Some(input) = (unsafe { input.as_ref() }) else {
@@ -132,6 +143,11 @@ pub extern "C" fn ui_dress(session: *const Session, input: *const DressInput) ->
             theme.rounding.widget = input.m_radius;
             theme.rounding.panel = input.m_radius;
             theme.rounding.popup = input.m_radius;
+        }
+
+        // SAFETY: host passes room for every slot or null
+        if let Some(out) = unsafe { out.as_mut() } {
+            *out = painted(&theme);
         }
 
         session.setTheme(theme);
@@ -205,6 +221,15 @@ mod tests {
         for (index, slot) in SLOTS.iter().enumerate() {
             assert!(!SLOTS[..index].contains(slot), "{slot:?}");
         }
+    }
+
+    #[test]
+    fn slotsGoOutInHostOrder() {
+        let mut theme: Theme = Theme::default();
+        theme.palette.set(Slot::Danger, Color::rgba(1.0, 0.5, 0.25, 1.0));
+
+        let out: [[f32; 4]; SLOTS.len()] = painted(&theme);
+        assert_eq!(out[24], [1.0, 0.5, 0.25, 1.0]);
     }
 
     #[test]
