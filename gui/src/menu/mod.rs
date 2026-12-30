@@ -15,6 +15,7 @@ mod window;
 use crate::context::{Id, Ui};
 use crate::motion::{Clock, Fade, Motion, Part};
 use crate::paint::{Tape, Touch};
+use crate::text::TextStyle;
 use crate::theme::{Slot, Style};
 pub use backdrop::Backdrop;
 use notice::Notice;
@@ -69,7 +70,7 @@ struct Wanted {
 
 #[derive(Clone, Debug)]
 pub struct Menu {
-    m_title: Vec<(String, Slot)>,
+    m_title: Vec<(String, TextStyle, Slot)>,
     m_meta: String,
     m_backdrop: Option<Backdrop>,
     m_opening: MenuMotion,
@@ -94,7 +95,7 @@ pub struct Menu {
 impl Menu {
     pub fn new(title: &str) -> Self {
         Self {
-            m_title: vec![(title.to_string(), Slot::Text)],
+            m_title: vec![(title.to_string(), TextStyle::Heading, Slot::Text)],
             m_meta: String::new(),
             m_backdrop: None,
             m_opening: MenuMotion::default(),
@@ -120,8 +121,8 @@ impl Menu {
         self
     }
 
-    pub fn setTitle(&mut self, runs: &[(&str, Slot)]) {
-        self.m_title = runs.iter().map(|(text, slot)| ((*text).to_string(), *slot)).collect();
+    pub fn setTitle(&mut self, runs: &[(&str, TextStyle, Slot)]) {
+        self.m_title = runs.iter().map(|(text, style, slot)| ((*text).to_string(), *style, *slot)).collect();
     }
 
     pub fn setMeta(&mut self, meta: &str) { self.m_meta = meta.to_string(); }

@@ -200,10 +200,9 @@ impl Frame {
         drawEdges(painter, self.m_rect, self.m_edges, theme.palette.get(Slot::EdgeHighlight).faded(glow), &skin);
     }
 
-    pub(crate) fn caption(&self, ui: &mut Ui<'_>, runs: &[(String, Slot)], meta: &str) {
+    pub(crate) fn caption(&self, ui: &mut Ui<'_>, runs: &[(String, TextStyle, Slot)], meta: &str) {
         let skin: Style = ui.theme().style;
         let theme: Theme = *ui.theme();
-        let style: TextStyle = TextStyle::Heading;
         let band: Rect = self.band(ui);
         if band.h <= 0.0 {
             return;
@@ -211,10 +210,10 @@ impl Frame {
 
         let line: Rect = band.splitTop(band.h - theme.sizes.bar).0;
         let mut rest: Rect = line.splitLeft(skin.menu.title_left).1;
-        for (run, slot) in runs {
+        for (run, style, slot) in runs {
             let width: f32 = ui.fonts().measure(style.face(), style.size(&theme.fonts), run).x;
 
-            ui.caption(rest, run, style, Align::Start, theme.palette.get(*slot));
+            ui.caption(rest, run, *style, Align::Start, theme.palette.get(*slot));
 
             rest = rest.splitLeft(width).1;
         }

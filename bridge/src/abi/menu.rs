@@ -4,7 +4,7 @@ use crate::session::{Session, Shown, TabSpec};
 use crate::text::Text;
 use crate::{array, live};
 use trellis_core::math::Rect;
-use trellis_gui::Slot;
+use trellis_gui::{Slot, TextStyle};
 
 const SLOTS: [Slot; 9] = [
     Slot::Text,
@@ -34,13 +34,14 @@ pub extern "C" fn ui_menu_add(session: *const Session, label: Text, subs: Text, 
     });
 }
 
-// two runs of the title and the note at its end
+// title, small status after it and note at end
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_menu_title(session: *const Session, first: Text, second: Text, tint: i32, meta: Text) {
     at("ui_menu_title", session, |session| {
         let (first, second, meta): (String, String, String) = (first.read(), second.read(), meta.read());
         session.ask(move |core| {
-            core.m_menu.setTitle(&[(&first, Slot::HeaderTitle), (&second, slot(tint))]);
+            core.m_menu
+                .setTitle(&[(&first, TextStyle::Heading, Slot::HeaderTitle), (&second, TextStyle::Small, slot(tint))]);
             core.m_menu.setMeta(&meta);
         });
     });
