@@ -65,7 +65,7 @@ impl Ui<'_> {
         self.backing(rect, radius);
 
         if let Some(backdrop) = backdrop {
-            backdrop.draw(self, rect.inset(theme.sizes.border));
+            backdrop.behind(self, rect);
         }
 
         if band.h > 0.0 {

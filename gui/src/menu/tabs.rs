@@ -4,7 +4,7 @@ use super::press::{Face, join, press};
 use super::scroll::{Scroller, reserve, whole};
 use super::switch::{Switch, Wave};
 use super::window::Strip;
-use super::{Menu, MenuTab};
+use super::{Backdrop, Menu, MenuTab};
 use crate::context::{Id, Ui};
 use crate::layout::Stack;
 use crate::motion::{Clock, Fade, Part};
@@ -351,7 +351,9 @@ impl Menu {
         }
 
         scroll.bar(ui, id, view, frozen);
-        scroll.fades(ui, view, light);
+
+        let behind: Option<(&Backdrop, Rect)> = self.m_backdrop.as_ref().map(|back| (back, self.m_frame.m_rect));
+        scroll.fades(ui, view, light, behind);
     }
 }
 

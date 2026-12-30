@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use trellis_core::math::{Color, Rect};
 use trellis_gui::headless::{Capture, Script, Shot, run, runUi};
 use trellis_gui::host::{App, Commands, Frame, WindowKey};
-use trellis_gui::{Backdrop, Gui, GuiError, Preset, Theme, Ui};
+use trellis_gui::{Backdrop, Gui, GuiError, Menu, MenuTab, MenuView, Preset, Theme, Ui};
 use trellis_render::Gpu;
 
 const SCALES: [f32; 4] = [1.0, 1.1, 1.25, 1.5];
@@ -99,4 +99,70 @@ fn aPictureFillsAWindowUpToItsFrameAndLeavesTheTitleBand() {
         let title: [u8; 4] = capture.m_image.get(left + 1, (band.center().y * scale) as i32);
         assert_ne!(title, capture.m_image.get(left + 1, row), "{key} {scale}");
     }
+}
+
+// a menu with two blocks longer than it
+fn tall(menu: &mut Menu, theme: Theme, scale: f32) -> Capture {
+    const TABS: [MenuTab<'static>; 1] = [MenuTab::new("Main")];
+    const ROWS: usize = 60;
+
+    themed(theme, Shot::new(900, 700).withScale(scale), |ui| {
+        menu.show(ui, &TABS, |ui, view: &mut MenuView<'_>| {
+            view.page(ui, &[0, 1], |ui, block: usize| {
+                ui.header(&format!("Block {block}"));
+                for row in 0..ROWS {
+                    ui.button(&format!("{block} {row}"));
+                }
+            });
+        });
+    })
+}
+
+#[test]
+fn aScrolledPageFadesToItsPictureBetweenBlocks() {
+    let picture: Red = Red::new("fade");
+    let mut menu: Menu = Menu::new("TEST");
+    menu.setOpen(true);
+    menu.setBackdrop(Some(Backdrop::new(picture.0.as_path())));
+
+    let theme: Theme = Preset::Skoot.theme().unwrap();
+    for scale in SCALES {
+        let capture: Capture = tall(&mut menu, theme, scale);
+        let button = |label: &str| -> Rect { capture.m_tree.find(label, 0).unwrap().m_rect };
+        let (left, right): (Rect, Rect) = (button("0 0"), button("1 0"));
+        let window: Rect = menu.rect();
+        let rows = |x: f32| {
+            let [from, to]: [i32; 2] = [window.center().y, window.bottom() - 8.0].map(|y| (y * scale) as i32);
+            (from..to).map(move |y| ((x * scale) as i32, y))
+        };
+        let gutter: f32 = left.right() + theme.style.card.pad_x.unwrap() + theme.style.blocks.gap * 0.5;
+        assert!(gutter < right.x);
+
+        let shown: Vec<[u8; 4]> = rows(gutter).map(|(x, y)| capture.m_image.get(x, y)).collect();
+        let same = |color: &[u8; 4]| color.iter().zip(&shown[0]).all(|(one, other)| one.abs_diff(*other) <= 1);
+        assert!(reddish(shown[0]) && shown.iter().all(same), "{scale}");
+
+        // no row of block past its fade
+        let block: Vec<[u8; 4]> = rows(left.center().x).map(|(x, y)| capture.m_image.get(x, y)).collect();
+        let faded: usize = block.iter().position(same).unwrap();
+        assert!(block[faded..].iter().all(same), "{scale}");
+    }
+}
+
+#[test]
+fn aPageStillFadesWhileItsPictureIsMissing() {
+    // where the fill of a block stops
+    let end = |backdrop: Option<Backdrop>| {
+        let mut menu: Menu = Menu::new("TEST");
+        menu.setOpen(true);
+        menu.setBackdrop(backdrop);
+
+        let capture: Capture = tall(&mut menu, Preset::Skoot.theme().unwrap(), 1.0);
+        let button: Rect = capture.m_tree.find("0 0", 0).unwrap().m_rect;
+        let [middle, foot]: [i32; 2] = [menu.rect().center().y, menu.rect().bottom()].map(|y| y as i32);
+        let shade = |y: i32| capture.m_image.get(button.right() as i32 + 4, y);
+        (middle..foot).find(|y| shade(*y) != shade(middle)).unwrap()
+    };
+    let (missing, plain): (i32, i32) = (end(Some(Backdrop::new("missing.png"))), end(None));
+    assert!((missing - plain).abs() <= 2, "{missing} {plain}");
 }

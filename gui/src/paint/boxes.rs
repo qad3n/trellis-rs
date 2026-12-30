@@ -183,7 +183,7 @@ impl Painter {
     // one device pixel right and down
     pub(crate) fn shadowOffset(&self) -> Vec2 { Vec2::splat(self.pixel()) }
 
-    fn pixel(&self) -> f32 { 1.0 / self.scale().max(f32::EPSILON) }
+    pub(crate) fn pixel(&self) -> f32 { 1.0 / self.scale().max(f32::EPSILON) }
 
     fn across(&mut self, metrics: &BoxMetrics, top: f32, thickness: f32, clear: bool, color: Color) {
         let inset: f32 = if clear {

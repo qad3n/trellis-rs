@@ -1,3 +1,4 @@
+use super::Backdrop;
 use crate::context::{Id, Ui};
 use crate::host::PointerButton;
 use crate::motion::{Clock, Fade, Motion, Part};
@@ -134,7 +135,8 @@ impl Scroller {
         });
     }
 
-    pub(crate) fn fades(&mut self, ui: &mut Ui<'_>, view: Rect, light: f32) {
+    // fade to page or window picture
+    pub(crate) fn fades(&mut self, ui: &mut Ui<'_>, view: Rect, light: f32, behind: Option<(&Backdrop, Rect)>) {
         let skin: Style = ui.theme().style;
         let limit: f32 = self.limit(view.h);
         if limit <= 0.0 {
@@ -151,13 +153,23 @@ impl Scroller {
                 continue;
             }
 
+            // clip of view may show one pixel more
+            let spare: f32 = ui.painter().pixel();
             let y: f32 = if top {
-                view.y
+                view.y - spare
             } else {
                 view.bottom() - skin.scroll.band
             };
-            let band: Rect = Rect::new(view.x - skin.scroll.taper, y, width, skin.scroll.band);
-            shade(ui.painter(), band, backdrop.faded(strength), top, &skin);
+            let band: Rect = Rect::new(view.x - skin.scroll.taper, y, width, skin.scroll.band + spare);
+            match behind {
+                Some((picture, window)) => {
+                    let rows: Vec<(Rect, f32)> = steps(ui.painter(), band, strength, top);
+
+                    picture.blend(ui, window, &rows, theme.pageFill());
+                }
+
+                None => shade(ui.painter(), band, backdrop.faded(strength), top, &skin),
+            }
         }
     }
 }
@@ -263,6 +275,19 @@ fn paint(ui: &mut Ui<'_>, track: Rect, thumb: Rect, lit: f32) {
     }
     painter.rect(thumb, theme.scrollThumb());
     painter.rect(thumb, theme.scrollGlow().faded(lit));
+}
+
+// device pixel rows with weight
+fn steps(painter: &Painter, band: Rect, strength: f32, top: bool) -> Vec<(Rect, f32)> {
+    let area: Rect = painter.snap(band);
+    let pixel: f32 = painter.pixel();
+    let count: usize = grid::roundHalfUp(area.h / pixel) as usize;
+    let row = |index: usize| {
+        let share: f32 = (index as f32 + 0.5) / count as f32;
+        let weight: f32 = strength * edgeWeight(if top { share } else { 1.0 - share });
+        (Rect::new(area.x, area.y + pixel * index as f32, area.w, pixel), weight)
+    };
+    (0..count).map(row).collect()
 }
 
 fn shade(painter: &mut Painter, band: Rect, color: Color, top: bool, skin: &Style) {
