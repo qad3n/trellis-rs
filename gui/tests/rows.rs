@@ -2,7 +2,7 @@ use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 use trellis_gui::headless::{Capture, Role, Script, Shot, Widget, runUi};
 use trellis_gui::{
-    Action, Bind, Choices, GuiError, Key, KeyChord, Picked, Preset, Rolled, SelectItem, SelectStyle, Ui, Unit,
+    Action, Bind, Choices, GuiError, Key, KeyChord, KeyMode, Picked, Preset, Rolled, SelectItem, SelectStyle, Ui, Unit,
 };
 
 const PASSWORD: &str = "hunter2";
@@ -64,7 +64,7 @@ fn draggingASliderMovesItByWholeSteps() {
 }
 
 #[test]
-fn aKeyBindsOnReleaseAndARightClickClearsIt() {
+fn aKeyBindsOnReleaseAndEscapeClearsIt() {
     let mut chord: KeyChord = KeyChord::new(&[letter('i')]);
     let mut draw = |ui: &mut Ui<'_>| {
         ui.keybind("Menu", &mut chord);
@@ -73,16 +73,29 @@ fn aKeyBindsOnReleaseAndARightClickClearsIt() {
     assert_eq!(find(&capture, "Menu").unwrap().m_value, "<press a key>");
 
     drive(&["click:Menu", "key:p"], &mut draw).unwrap();
-    drive(&["click:Menu", "key:escape"], &mut draw).unwrap();
+    drive(&["rclick:Menu"], &mut draw).unwrap();
 
     assert_eq!(chord, KeyChord::new(&[letter('p')]));
 
     let mut draw = |ui: &mut Ui<'_>| {
         ui.keybind("Menu", &mut chord);
     };
-    drive(&["rclick:Menu"], &mut draw).unwrap();
+    drive(&["click:Menu", "key:escape"], &mut draw).unwrap();
 
     assert!(!chord.bound());
+}
+
+#[test]
+fn aRightClickOnAKeyPicksItsMode() {
+    let mut chord: KeyChord = KeyChord::new(&[letter('i')]);
+    let mut mode: KeyMode = KeyMode::Always;
+    let capture: Capture = drive(&["rclick:Menu", "click:Toggle"], |ui| {
+        ui.keybindMode("Menu", &mut chord, &mut mode, |_| None);
+    })
+    .unwrap();
+
+    assert_eq!((chord, mode), (KeyChord::new(&[letter('i')]), KeyMode::Toggle));
+    assert!(find(&capture, "Off hotkey").is_none());
 }
 
 #[test]

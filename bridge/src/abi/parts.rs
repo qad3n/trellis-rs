@@ -4,7 +4,7 @@ use crate::keys::{self, CHORD};
 use crate::live;
 use crate::text::{Text, borrowed};
 use trellis_core::math::Color;
-use trellis_gui::{Choices, Hint, KeyChord, Rainbow, Response, Size, Ui};
+use trellis_gui::{Choices, Hint, KeyChord, KeyMode, Rainbow, Response, Size, Ui};
 
 // what sits at the end of a toggle row
 mod kind {
@@ -28,6 +28,7 @@ pub struct Part {
     pub m_kind: i32,
     pub m_changed: i32,
     pub m_color: [f32; 4],
+    // chosen option, or mode of a key
     pub m_index: i32,
     // length of the values below
     pub m_count: i32,
@@ -158,12 +159,21 @@ impl Part {
     }
 
     fn key(&mut self, ui: &mut Ui<'_>) -> bool {
-        let mut chord: KeyChord = keys::chord(&self.m_keys);
-        let changed: bool = tipped(ui.keyButton(&mut chord), self.m_tip) & CHANGED != 0;
-        if changed {
+        let (mut chord, mut mode): (KeyChord, KeyMode) = self.bind();
+        tipped(ui.keyButtonMode(&mut chord, &mut mode), self.m_tip);
+        self.rebind(chord, mode)
+    }
+
+    fn bind(&self) -> (KeyChord, KeyMode) { (keys::chord(&self.m_keys), keys::mode(self.m_index)) }
+
+    fn rebind(&mut self, chord: KeyChord, mode: KeyMode) -> bool {
+        let before: (KeyChord, KeyMode) = self.bind();
+        if chord != before.0 {
             self.m_keys = keys::sided(&chord);
         }
-        changed
+
+        self.m_index = mode.index() as i32;
+        (chord, mode) != before
     }
 }
 
@@ -202,14 +212,10 @@ pub extern "C" fn ui_toggle_parts(
 
             let flags: i32 = match parts {
                 [key] if key.m_kind == kind::KEY => {
-                    let mut chord: KeyChord = keys::chord(&key.m_keys);
-                    let before: KeyChord = chord;
-                    let flags: i32 = tipped(ui.toggleKey(&mut on, &label, &mut chord), tip);
+                    let (mut chord, mut mode): (KeyChord, KeyMode) = key.bind();
+                    let flags: i32 = tipped(ui.toggleKey(&mut on, &label, &mut chord, &mut mode), tip);
 
-                    key.m_changed = i32::from(chord != before);
-                    if key.m_changed != 0 {
-                        key.m_keys = keys::sided(&chord);
-                    }
+                    key.m_changed = i32::from(key.rebind(chord, mode));
                     flags
                 }
 

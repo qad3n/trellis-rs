@@ -1,5 +1,6 @@
 use super::buttons::Action;
-use super::{Item, KeyChord, Look};
+use super::popup::{self, Side};
+use super::{Item, KeyChord, KeyMode, Look};
 use crate::context::{Id, Ui};
 use crate::host::PointerButton;
 use crate::input::{Bind, Key, Tap};
@@ -15,7 +16,7 @@ use trellis_core::math::{Color, Rect};
 const PROMPT: &str = "<press a key>";
 const UNBOUND: &str = "-";
 const WAITING: &str = "...";
-const TIP: &str = "Bind a key, mouse button or combo like Ctrl + I. Right click to clear.";
+const TIP: &str = "Click to bind a key, mouse button or combo like Ctrl + I, then Escape to clear it.";
 // the keys held while a button listens
 #[derive(Clone, Copy, Debug, Default)]
 struct Capture {
@@ -45,15 +46,14 @@ pub(crate) struct Pick {
 enum Catch {
     Held(KeyChord),
     Done(KeyChord),
-    Dropped,
 }
 
-// a key let go or a mouse button ends the chord and escape drops it
+// a key let go or a mouse button ends the chord and escape clears it
 fn catch(held: KeyChord, taps: &[Tap]) -> Catch {
     let mut held: KeyChord = held;
     for tap in taps {
         match (tap.m_bind, tap.m_down) {
-            (Bind::Key(Key::Escape), true) => return Catch::Dropped,
+            (Bind::Key(Key::Escape), true) => return Catch::Done(KeyChord::default()),
 
             (Bind::Button(_), true) => {
                 held.hold(tap.m_bind);
@@ -86,6 +86,27 @@ impl<'f> Ui<'f> {
         chord: &mut KeyChord,
         clash: impl Fn(&KeyChord) -> Option<String>,
     ) -> Response<'_, 'f> {
+        self.keyRow(label, chord, None, clash)
+    }
+
+    // the same with a list of modes on a right click
+    pub fn keybindMode(
+        &mut self,
+        label: &str,
+        chord: &mut KeyChord,
+        mode: &mut KeyMode,
+        clash: impl Fn(&KeyChord) -> Option<String>,
+    ) -> Response<'_, 'f> {
+        self.keyRow(label, chord, Some(mode), clash)
+    }
+
+    fn keyRow(
+        &mut self,
+        label: &str,
+        chord: &mut KeyChord,
+        mut mode: Option<&mut KeyMode>,
+        clash: impl Fn(&KeyChord) -> Option<String>,
+    ) -> Response<'_, 'f> {
         let skin: Style = self.theme().style;
         let bare: bool = skin.keybind.shape == KeyShape::Brackets;
         let row: ItemState = if bare {
@@ -111,15 +132,22 @@ impl<'f> Ui<'f> {
 
         self.enabled(row.m_enabled);
 
-        let state: ItemState = self.catchKey(id, rect, chord, before);
+        let state: ItemState = self.catchKey(id, rect, chord, before, mode.as_deref_mut());
         let warning: Option<String> = clash(chord);
         let look: Look = self.keyLook(id, chord, warning.is_some());
         let response: Response<'_, 'f> = self.addRow(row, state, look, label);
-        response.tip(warning.as_deref().unwrap_or(TIP))
+        response.tip(warning.as_deref().unwrap_or_else(|| hint(mode.as_deref())))
     }
 
     // the key button alone, for a row that brings its own label
-    pub fn keyButton(&mut self, chord: &mut KeyChord) -> Response<'_, 'f> {
+    pub fn keyButton(&mut self, chord: &mut KeyChord) -> Response<'_, 'f> { self.keyAlone(chord, None) }
+
+    // the same with a list of modes on a right click
+    pub fn keyButtonMode(&mut self, chord: &mut KeyChord, mode: &mut KeyMode) -> Response<'_, 'f> {
+        self.keyAlone(chord, Some(mode))
+    }
+
+    fn keyAlone(&mut self, chord: &mut KeyChord, mode: Option<&mut KeyMode>) -> Response<'_, 'f> {
         let id: Id = self.makeId("key");
         let before: KeyChord = *chord;
 
@@ -128,7 +156,7 @@ impl<'f> Ui<'f> {
         let room: f32 = self.region().m_rect.w;
         let size: Vec2 = Vec2::new(self.keyWidth(id, chord, room), self.keyHeight());
         let rect: Rect = self.place(size);
-        self.keyAt(id, rect, chord, before)
+        self.keyAt(id, rect, chord, before, mode)
     }
 
     // a button with the key that also runs it, true when the button was clicked
@@ -150,15 +178,22 @@ impl<'f> Ui<'f> {
         self.together(|ui| {
             let clicked: bool = ui.actionAt(press, action);
 
-            ui.keyAt(id, key, chord, before);
+            ui.keyAt(id, key, chord, before, None);
             clicked
         })
     }
 
-    fn keyAt(&mut self, id: Id, rect: Rect, chord: &mut KeyChord, before: KeyChord) -> Response<'_, 'f> {
-        let state: ItemState = self.catchKey(id, rect, chord, before);
+    fn keyAt(
+        &mut self,
+        id: Id,
+        rect: Rect,
+        chord: &mut KeyChord,
+        before: KeyChord,
+        mut mode: Option<&mut KeyMode>,
+    ) -> Response<'_, 'f> {
+        let state: ItemState = self.catchKey(id, rect, chord, before, mode.as_deref_mut());
         let look: Look = self.keyLook(id, chord, false);
-        self.add(state, look).tip(TIP)
+        self.add(state, look).tip(hint(mode.as_deref()))
     }
 
     // text in brackets stands as tall as the toggle beside it
@@ -224,30 +259,55 @@ impl<'f> Ui<'f> {
         }
         *self.state::<Capture>(id) = match caught {
             Catch::Held(held) => Capture { m_on: true, m_held: held },
-            Catch::Done(_) | Catch::Dropped => Capture::default(),
+            Catch::Done(_) => Capture::default(),
         };
     }
 
-    // a click starts or stops listening, a right click clears and a press elsewhere stops
-    fn catchKey(&mut self, id: Id, rect: Rect, chord: &mut KeyChord, before: KeyChord) -> ItemState {
+    // a click starts or stops listening, a right click opens the modes and a press elsewhere stops
+    fn catchKey(
+        &mut self,
+        id: Id,
+        rect: Rect,
+        chord: &mut KeyChord,
+        before: KeyChord,
+        mode: Option<&mut KeyMode>,
+    ) -> ItemState {
         let mut state: ItemState = self.interact(id, rect, Sense::click().focusable());
         let on: bool = self.state::<Capture>(id).m_on;
         let over: bool = state.m_hovered && state.m_enabled;
-        let cleared: bool = over && self.events().button(PointerButton::Secondary).m_pressed;
+        let asked: bool = over && self.events().button(PointerButton::Secondary).m_pressed;
         let away: bool = !over && self.events().button(PointerButton::Primary).m_pressed;
-        if cleared {
-            *chord = KeyChord::default();
+        let list: Id = id.with("modes");
+        if asked || state.m_clicked {
+            popup::set(self, list, asked && mode.is_some());
         }
 
-        if state.m_clicked && !cleared {
+        let picked: bool = mode.is_some_and(|mode| self.modeList(list, rect, mode));
+        if state.m_clicked && !asked {
             *self.state::<Capture>(id) = Capture { m_on: !on, m_held: KeyChord::default() };
-        } else if cleared || away || !state.m_enabled {
+        } else if asked || away || !state.m_enabled {
             *self.state::<Capture>(id) = Capture::default();
         }
-        state.m_changed = *chord != before;
+        state.m_changed = *chord != before || picked;
         state
     }
+
+    // the modes under a key, true when another one was picked
+    fn modeList(&mut self, id: Id, key: Rect, mode: &mut KeyMode) -> bool {
+        let before: KeyMode = *mode;
+        popup::show(self, id, key, Side::BelowEnd, key.w, |ui| {
+            for known in KeyMode::all() {
+                let mut chosen: bool = known == before;
+                if ui.menuCheck(&mut chosen, known.label(), "").clicked() {
+                    *mode = known;
+                }
+            }
+        });
+        *mode != before
+    }
 }
+
+fn hint(mode: Option<&KeyMode>) -> &'static str { mode.map_or(TIP, |mode| mode.tip()) }
 
 fn bracketed(chord: &KeyChord, capture: Capture) -> String {
     let shown: KeyChord = if capture.m_on { capture.m_held } else { *chord };
@@ -333,11 +393,11 @@ mod tests {
     }
 
     #[test]
-    fn aMouseButtonEndsTheChordAndEscapeDropsIt() {
+    fn aMouseButtonEndsTheChordAndEscapeClearsIt() {
         let side: Bind = Bind::Button(PointerButton::Back);
         let held: KeyChord = KeyChord::new(&[Bind::Shift]);
         assert_eq!(catch(held, &[down(side)]), Catch::Done(KeyChord::new(&[Bind::Shift, side])));
-        assert_eq!(catch(held, &[down(Bind::Key(Key::Escape))]), Catch::Dropped);
+        assert_eq!(catch(held, &[down(Bind::Key(Key::Escape))]), Catch::Done(KeyChord::default()));
     }
 
     #[test]

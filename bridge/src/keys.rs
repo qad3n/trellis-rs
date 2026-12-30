@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 use trellis_gui::host::{KeyInput, Modifiers, PointerButton};
-use trellis_gui::{Bind, Key, KeyChord};
+use trellis_gui::{Bind, Key, KeyChord, KeyMode};
 use winit::keyboard::{Key as WindowKey, KeyCode, NamedKey, NativeKey, NativeKeyCode, PhysicalKey};
 
 // key numbers of the host, which follow the ascii table for signs
@@ -271,6 +271,8 @@ fn bind(code: i32) -> Option<Bind> {
     let key: Key = named.or(keypad).or_else(|| sign(code).map(Key::Char)).unwrap_or(Key::Code(code as u16));
     Some(Bind::Key(key))
 }
+
+pub(crate) fn mode(index: i32) -> KeyMode { usize::try_from(index).ok().and_then(KeyMode::at).unwrap_or_default() }
 
 pub(crate) fn chord(codes: &[i32]) -> KeyChord {
     let binds: Vec<Bind> = codes.iter().filter_map(|code| bind(*code)).collect();

@@ -1,4 +1,4 @@
-use super::{Item, KeyChord, Look, check};
+use super::{Item, KeyChord, KeyMode, Look, check};
 use crate::context::{Id, Ui};
 use crate::layout::{Align, Axis, Memory, Region, Size};
 use crate::motion::{Fade, Part};
@@ -45,12 +45,18 @@ impl<'f> Ui<'f> {
         self.flanked(id, value, text, side, add)
     }
 
-    // a toggle with the key that flips it, the key shows while it is off too
-    pub fn toggleKey(&mut self, value: &mut bool, text: &str, chord: &mut KeyChord) -> Response<'_, 'f> {
+    // a toggle with the key that drives it and its mode, the key shows while it is off too
+    pub fn toggleKey(
+        &mut self,
+        value: &mut bool,
+        text: &str,
+        chord: &mut KeyChord,
+        mode: &mut KeyMode,
+    ) -> Response<'_, 'f> {
         let id: Id = self.makeId(("toggle", text));
         let side: Side = Side { m_live: true, m_light: 1.0 };
         self.flanked(id, value, text, Some(side), |ui| {
-            ui.keyButton(chord);
+            ui.keyButtonMode(chord, mode);
         })
     }
 

@@ -78,7 +78,7 @@ extern "C" fn block(index: i32) {
             values.m_name = read(ui_answer());
         }
 
-        text("Key", |label| ui_keybind(&mut values.m_keys, label, NONE, 1, NONE));
+        text("Key", |label| ui_keybind(&mut values.m_keys, std::ptr::null_mut(), label, NONE, 1, NONE));
 
         let shown: i32 = text("more", |key| ui_begin_reveal(key, values.m_on));
         if shown != 0 {

@@ -4,7 +4,7 @@ use crate::keys::{self, CHORD};
 use crate::live;
 use crate::text::{Text, answer, borrowed};
 use trellis_core::math::Color;
-use trellis_gui::{Action, Align, ItemState, KeyChord, Response, Rolled, Size, TextStyle, Tone, Ui, Unit};
+use trellis_gui::{Action, Align, ItemState, KeyChord, KeyMode, Response, Rolled, Size, TextStyle, Tone, Ui, Unit};
 
 // what a row reports back
 pub(crate) const CHANGED: i32 = 1;
@@ -248,9 +248,16 @@ fn chord<'a>(codes: *mut [i32; CHORD]) -> Option<&'a mut [i32; CHORD]> {
     unsafe { codes.as_mut() }
 }
 
-// a clash text warns that the chord is taken
+// a clash text warns that the chord is taken, a key without modes passes null
 #[unsafe(no_mangle)]
-pub extern "C" fn ui_keybind(codes: *mut [i32; CHORD], label: Text, tip: Text, enabled: i32, clash: Text) -> i32 {
+pub extern "C" fn ui_keybind(
+    codes: *mut [i32; CHORD],
+    mode: *mut i32,
+    label: Text,
+    tip: Text,
+    enabled: i32,
+    clash: Text,
+) -> i32 {
     row("ui_keybind", |ui| {
         let Some(codes) = chord(codes) else {
             return 0;
@@ -259,9 +266,19 @@ pub extern "C" fn ui_keybind(codes: *mut [i32; CHORD], label: Text, tip: Text, e
         let mut held: KeyChord = keys::chord(codes);
         let warning: Option<String> = clash.maybe();
         let hint: Text = if warning.is_some() { clash } else { tip };
-        let response: Response<'_, '_> =
-            ui.enabled(enabled != 0).keybindWith(&label.read(), &mut held, |_| warning.clone());
-        let flags: i32 = tipped(response, hint);
+        let label: String = label.read();
+        let ui: &mut Ui<'_> = ui.enabled(enabled != 0);
+        // SAFETY: host passes null or one number it pins for the call
+        let flags: i32 = match unsafe { mode.as_mut() } {
+            Some(mode) => {
+                let mut picked: KeyMode = keys::mode(*mode);
+                let flags: i32 = tipped(ui.keybindMode(&label, &mut held, &mut picked, |_| warning.clone()), hint);
+                *mode = picked.index() as i32;
+                flags
+            }
+
+            None => tipped(ui.keybindWith(&label, &mut held, |_| warning.clone()), hint),
+        };
         if flags & CHANGED != 0 {
             *codes = keys::sided(&held);
         }

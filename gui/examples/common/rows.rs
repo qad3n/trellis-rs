@@ -1,8 +1,8 @@
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 use trellis_gui::{
-    Action, Align, Bind, Choices, Hint, Key, KeyChord, Picked, Rolled, SelectItem, SelectStyle, Slot, Tag, Tone, Ui,
-    Unit,
+    Action, Align, Bind, Choices, Hint, Key, KeyChord, KeyMode, Picked, Rolled, SelectItem, SelectStyle, Slot, Tag,
+    Tone, Ui, Unit,
 };
 
 const ANCHORS: [&str; 4] = ["Top left", "Top right", "Bottom left", "Bottom right"];
@@ -52,6 +52,7 @@ pub struct RowsDemo {
     m_ping: KeyChord,
     m_jump: KeyChord,
     m_fly: KeyChord,
+    m_flight: KeyMode,
     m_flying: bool,
     m_kinds: [bool; 4],
     m_pinned: [bool; 4],
@@ -81,6 +82,7 @@ impl RowsDemo {
             m_ping: KeyChord::new(&[Bind::Key(Key::Insert)]),
             m_jump: KeyChord::new(&[Bind::Ctrl, Bind::Key(Key::Char('i'))]),
             m_fly: KeyChord::default(),
+            m_flight: KeyMode::default(),
             m_flying: false,
             m_kinds: [true, true, false, false],
             m_pinned: [true, false, false, false],
@@ -134,7 +136,7 @@ impl RowsDemo {
             let taken: bool = chord.bound() && *chord == menu;
             taken.then(|| "Also opens the menu".to_string())
         });
-        ui.toggleKey(&mut self.m_flying, "Fly", &mut self.m_fly);
+        ui.toggleKey(&mut self.m_flying, "Fly", &mut self.m_fly, &mut self.m_flight);
 
         if ui.buttonKey(&Action::new("Jump"), &mut self.m_jump) {
             self.m_status = "jumped".to_string();
