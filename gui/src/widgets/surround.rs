@@ -1,4 +1,5 @@
 use crate::context::{Id, Ui};
+use crate::menu::Backdrop;
 use crate::paint::{Painter, grid};
 use crate::theme::style::{CrownStyle, TextureStyle};
 use crate::theme::{Palette, Slot, Style, Theme};
@@ -54,6 +55,21 @@ impl Ui<'_> {
 
         for x in [rect.x, rect.right() - radius] {
             self.painter().tiled(&sprite, Rect::new(x, rect.y + radius, radius, rect.h - radius * 2.0));
+        }
+    }
+
+    // everything of a window below its content and frame
+    pub(crate) fn windowBase(&mut self, rect: Rect, band: Rect, backdrop: Option<&Backdrop>) {
+        let theme: Theme = *self.theme();
+        let radius: f32 = theme.windowRadius();
+        self.backing(rect, radius);
+
+        if let Some(backdrop) = backdrop {
+            backdrop.draw(self, rect.inset(theme.sizes.border));
+        }
+
+        if band.h > 0.0 {
+            super::headBand(self.painter(), &theme, band, (radius - band.x + rect.x).max(0.0));
         }
     }
 

@@ -12,7 +12,7 @@ use crate::text::{Face, TextStyle};
 use crate::theme::style::MenuStyle;
 use crate::theme::{Slot, Style, Theme};
 use crate::widgets::edges::{Edges, drawEdges};
-use crate::widgets::{titleBand, within};
+use crate::widgets::within;
 use trellis_core::Vec2;
 use trellis_core::math::Rect;
 
@@ -187,18 +187,11 @@ impl Frame {
         let theme: Theme = *ui.theme();
         let clock: Clock = *ui.clock();
         let radius: f32 = theme.windowRadius();
-        ui.backing(self.m_rect, radius);
-        if let Some(backdrop) = backdrop {
-            backdrop.draw(ui, self.m_rect.inset(theme.sizes.border));
-        }
-
         let band: Rect = self.band(ui);
+        ui.windowBase(self.m_rect, band, backdrop);
         if band.h > 0.0 {
-            let painter: &mut Painter = ui.painter();
-            titleBand(painter, &theme, band, (radius - band.x + self.m_rect.x).max(0.0), theme.glow());
-
             let tinted: Rect = Rect::new(band.x, band.y, band.w, band.h - theme.sizes.bar);
-            painter.rect(tinted, theme.whisper().faded(self.m_tint.light(&clock)));
+            ui.painter().rect(tinted, theme.whisper().faded(self.m_tint.light(&clock)));
         }
         ui.surround(self.m_rect, radius);
 

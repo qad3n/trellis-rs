@@ -1,11 +1,12 @@
 use crate::context::{Id, Ui};
 use crate::headless::Role;
 use crate::layout::{Align, aligned};
+use crate::menu::shelf;
 use crate::motion::Part;
 use crate::paint::{BoxMetrics, Painter, grid};
 use crate::response::ItemState;
 use crate::text::{Face, Fitted, TextStyle};
-use crate::theme::shape::Relief;
+use crate::theme::shape::{RailMark, Relief};
 use crate::theme::style::{FloatStyle, PopupStyle, StatusStyle};
 use crate::theme::{Control, Paint, Slot, Style, Theme};
 pub use badge::Status;
@@ -542,6 +543,15 @@ pub(crate) fn titleBand(painter: &mut Painter, theme: &Theme, band: Rect, radius
     let below: Rect = Rect::new(band.x, band.y, band.w, band.h * 2.0);
     let metrics: BoxMetrics = painter.metrics(below, radius, 0.0);
     bandIn(painter, theme, &metrics, band.h, rule);
+}
+
+// the band on top of a whole window, a strip where the style joins its tabs
+pub(crate) fn headBand(painter: &mut Painter, theme: &Theme, band: Rect, radius: f32) {
+    if theme.style.tabs.strip == RailMark::Join {
+        shelf(painter, theme, band);
+    } else {
+        titleBand(painter, theme, band, radius, theme.glow());
+    }
 }
 
 // a title band with its rules and the shade below

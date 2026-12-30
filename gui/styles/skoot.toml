@@ -115,9 +115,9 @@ pad_y = 20.0
 
 [style.menu]
 width = 660.0
-height = 560.0
-band = 0.0
-handle = 21.0
+height = 588.0
+band = 28.0
+title_top = 6.0
 pad = 0.0
 tabs = 75.0
 left = 19.0
@@ -131,7 +131,6 @@ panel_edge = "#00000000"
 
 [style.side]
 mark = "join"
-above = 2.0
 top = 13.0
 height = 69.0
 gap = 6.0
