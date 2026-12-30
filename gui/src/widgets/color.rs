@@ -6,7 +6,6 @@ use crate::theme::style::SwatchStyle;
 use crate::theme::{Control, Paint, Slot, Theme, stepped};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
-use trellis_render::Sprite;
 
 // the light key of a swatch's chosen edge
 const CHOSEN: &str = "chosen";
@@ -25,18 +24,18 @@ impl<'f> Ui<'f> {
 // a square of the colour over a checker when it is see through
 pub(crate) fn paintSwatch(ui: &mut Ui<'_>, item: &Item, color: Color) {
     let state: &ItemState = &item.m_state;
-    let rect: Rect = state.m_rect;
+    let rect: Rect = ui.painter().fixed(state.m_rect);
     let theme: Theme = *ui.theme();
     let look: SwatchStyle = theme.style.swatch;
     let edge: Color = theme.tinted(look.edge, Slot::WidgetPressed);
-    let checker: Option<Sprite> = if color.m_a < 1.0 { ui.checker() } else { None };
-    let painter: &mut Painter = ui.painter();
-    if let Some(checker) = checker {
-        painter.sprite(checker, rect, Color::WHITE);
+    if color.m_a < 1.0 {
+        ui.checker(rect);
     }
+
+    let painter: &mut Painter = ui.painter();
     let [top, foot]: [Color; 2] = [look.bevel, -look.bevel].map(|step| stepped(color, step));
     painter.blended(rect, 0.0, 0.0, [top, foot.faded(look.fade)], Color::CLEAR);
-    painter.outline(rect, edge);
+    painter.border(rect, 0.0, theme.sizes.border, edge);
 
     super::focusRing(ui, state);
 }

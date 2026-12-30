@@ -185,6 +185,7 @@ size = 17.0
 height = 9.0
 bevel = 0.08
 edge = "#0c0c0c"
+checker = false
 
 [style.dropdown]
 left = 7.0

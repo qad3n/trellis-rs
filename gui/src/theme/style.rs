@@ -53,7 +53,8 @@ checked!(
     TabMark,
     ThumbShape,
     Tint,
-    TitlePlace
+    TitlePlace,
+    bool
 );
 
 impl<T: Checked> Checked for Option<T> {
@@ -662,6 +663,8 @@ sections! {
         // step up at top and down at foot, a share of full
         bevel: f32 = 0.0,
         edge: Option<Tint> = None,
+        // squares behind clear colour
+        checker: bool = true,
     }
     table: TableStyle {
         head: Option<Tint> = None,

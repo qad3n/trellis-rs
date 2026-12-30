@@ -6,6 +6,7 @@ use trellis_gui::{
 };
 
 const PASSWORD: &str = "hunter2";
+const CHECKER_CELL: f32 = 4.0;
 const OPTIONS: [&str; 3] = ["Boxes", "Lines", "Names"];
 
 // needs a gpu adapter
@@ -95,6 +96,7 @@ fn aRightClickOnAKeyPicksItsMode() {
     .unwrap();
 
     assert_eq!((chord, mode), (KeyChord::new(&[letter('i')]), KeyMode::Toggle));
+
     assert!(find(&capture, "Off hotkey").is_none());
 }
 
@@ -157,6 +159,35 @@ fn inlineControlsLeaveWithTheirToggle() {
 
     let capture: Capture = drive(&["click:Tint", "wait:120"], &mut draw).unwrap();
     assert!(role(&capture, Role::Swatch).is_none());
+}
+
+#[test]
+fn aSeeThroughColourShowsEvenSquares() {
+    let mut clear: Color = Color::CLEAR;
+    for scale in [1.0, 1.5, 2.0] {
+        let shot: Shot = Shot::new(200, 100).withScale(scale);
+        let capture: Capture = runUi(shot, &Script::parse(["wait:3"]).unwrap(), |ui| {
+            ui.setTheme(Preset::Trellis.theme().unwrap()).unwrap();
+
+            ui.colorPicker(&mut clear);
+        })
+        .unwrap();
+
+        let rect: Rect = role(&capture, Role::Swatch).unwrap().m_rect;
+        let (left, top): (i32, i32) = ((rect.x * scale).round() as i32, (rect.y * scale).round() as i32);
+        let cell: i32 = (CHECKER_CELL * scale) as i32;
+        // past edge line
+        let shade = |x: i32, y: i32| capture.m_image.get(left + cell + x, top + cell + y);
+        let (light, dark): ([u8; 4], [u8; 4]) = (shade(0, 0), shade(cell, 0));
+        assert_ne!(light, dark, "{scale}");
+
+        for y in 0..cell * 2 {
+            for x in 0..cell * 2 {
+                let want: [u8; 4] = if x / cell == y / cell { light } else { dark };
+                assert_eq!(shade(x, y), want, "{scale} at {x},{y}");
+            }
+        }
+    }
 }
 
 #[test]

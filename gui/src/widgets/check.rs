@@ -125,7 +125,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, on: bool, mark: Ch
     } else {
         rect
     };
-    let square: Rect = Rect::new(rect.x, row.y + (row.h - slot.y) * 0.5, slot.x, slot.y);
+    let square: Rect = ui.painter().fixed(Rect::new(rect.x, row.y + (row.h - slot.y) * 0.5, slot.x, slot.y));
     let over: bool = state.m_hovered && state.m_enabled;
     match mark {
         Choice::Check => self::mark(ui, state.m_id, square, on, over),

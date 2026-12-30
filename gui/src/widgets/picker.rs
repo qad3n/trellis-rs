@@ -16,8 +16,9 @@ use trellis_core::math::{Color, Rect, inverseLerp, lerp};
 use trellis_render::{PixelCanvas, Sprite};
 
 mod checker {
-    pub const SIDE: i32 = 64;
-    pub const CELL: i32 = 4;
+    // cells across one sprite
+    pub const CELLS: i32 = 16;
+    pub const CELL: f32 = 4.0;
     pub const LIGHT: u32 = 0x666666;
     pub const DARK: u32 = 0x404040;
 }
@@ -167,11 +168,12 @@ fn typed(text: &str, alpha: f32) -> Option<Color> {
     }
 }
 
-fn checkerCanvas() -> PixelCanvas {
-    let mut canvas: PixelCanvas = PixelCanvas::new(checker::SIDE as u32, checker::SIDE as u32);
-    for y in 0..checker::SIDE {
-        for x in 0..checker::SIDE {
-            let light: bool = (x / checker::CELL + y / checker::CELL) % 2 == 0;
+fn checkerCanvas(cell: i32) -> PixelCanvas {
+    let side: i32 = checker::CELLS * cell;
+    let mut canvas: PixelCanvas = PixelCanvas::new(side as u32, side as u32);
+    for y in 0..side {
+        for x in 0..side {
+            let light: bool = (x / cell + y / cell) % 2 == 0;
             canvas.set(x, y, Color::hex(if light { checker::LIGHT } else { checker::DARK }));
         }
     }
@@ -385,14 +387,23 @@ impl<'f> Ui<'f> {
         }
     }
 
-    pub(crate) fn checker(&mut self) -> Option<Sprite> {
-        let id: Id = Id::new("picker checker");
-        self.m_gui.m_common.borrow_mut().m_pictures.made(self.m_gpu, id, 0, checkerCanvas)
+    // even squares behind clear colour
+    pub(crate) fn checker(&mut self, rect: Rect) {
+        if !self.theme().style.swatch.checker {
+            return;
+        }
+
+        let cell: i32 = grid::roundHalfUp(checker::CELL * self.painter().scale()).max(1.0) as i32;
+        let id: Id = Id::new(("picker checker", cell));
+        let sprite: Option<Sprite> =
+            self.m_gui.m_common.borrow_mut().m_pictures.made(self.m_gpu, id, 0, || checkerCanvas(cell));
+        if let Some(sprite) = sprite {
+            self.painter().tiled(&sprite, rect);
+        }
     }
 
     fn paintPicker(&mut self, parts: &Parts, hsv: (f32, f32, f32), color: Color, shown: Color) {
         let skin: Style = self.theme().style;
-        let checker: Option<Sprite> = self.checker();
         let theme: Theme = *self.theme();
         let edge: Color = theme.tinted(skin.picker.edge, Slot::WidgetPressed);
         let (hue, saturation, value): (f32, f32, f32) = hsv;
@@ -438,10 +449,10 @@ impl<'f> Ui<'f> {
         }
 
         for rect in [strip, parts.m_preview] {
-            if let Some(checker) = checker {
-                painter.sprite(checker, rect, Color::WHITE);
-            }
+            self.checker(rect);
         }
+
+        let painter: &mut Painter = self.painter();
         painter.gradient(strip, [opaque.withAlpha(0.0), opaque, opaque, opaque.withAlpha(0.0)]);
 
         let level: f32 = (strip.x + color.m_a * strip.w)

@@ -225,6 +225,24 @@ impl Painter {
         grid::snapRect(rect, self.m_scale, self.origin())
     }
 
+    // thickness in whole device pixels
+    pub fn whole(&self, size: f32) -> f32 {
+        if self.snapping() {
+            grid::snapSize(size, self.m_scale)
+        } else {
+            size
+        }
+    }
+
+    // small mark with equal pixels on every row
+    pub fn fixed(&self, rect: Rect) -> Rect {
+        if !self.snapping() {
+            return rect;
+        }
+
+        grid::snapFixed(rect, self.m_scale, self.origin())
+    }
+
     // the snapped outer rect, border and radius every rounded box draws with
     pub fn metrics(&self, rect: Rect, radius: f32, border: f32) -> BoxMetrics {
         BoxMetrics::measure(self.snap(rect), radius, border, self.m_scale)

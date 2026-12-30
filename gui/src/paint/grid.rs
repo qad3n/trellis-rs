@@ -43,6 +43,14 @@ pub fn snapRect(rect: Rect, scale: f32, phase: Vec2) -> Rect {
     Rect::new(left, top, right - left, bottom - top)
 }
 
+// same pixel count on every row
+pub fn snapFixed(rect: Rect, scale: f32, phase: Vec2) -> Rect {
+    let size: Vec2 = Vec2::new(snapSize(rect.w, scale), snapSize(rect.h, scale));
+    let left: f32 = snapBand(rect.x, rect.w, size.x, scale, phase.x);
+    let top: f32 = snapBand(rect.y, rect.h, size.y, scale, phase.y);
+    Rect::fromPosSize(Vec2::new(left, top), size)
+}
+
 // a thin rect as a band of whole device pixels across its short side, edges snapped along the long one
 pub fn snapStroke(rect: Rect, scale: f32, phase: Vec2) -> Rect {
     if rect.w <= rect.h {
@@ -87,6 +95,18 @@ pub fn tiles(area: Rect, size: Vec2) -> impl Iterator<Item = Rect> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn aSmallMarkKeepsItsPixelsOnEveryRow() {
+        for scale in [1.0, 1.1, 1.25, 1.5] {
+            let want: f32 = roundHalfUp(8.0 * scale);
+            for step in 0..200 {
+                let mark: Rect =
+                    snapFixed(Rect::new(step as f32 * 0.37, step as f32 * 0.21, 8.0, 8.0), scale, Vec2::ZERO);
+                assert!(near(mark.w * scale, want) && near(mark.h * scale, want), "{scale} {step}");
+            }
+        }
+    }
 
     const SCALE: f32 = 1.25;
 
