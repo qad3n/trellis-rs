@@ -238,6 +238,37 @@ fn checkBoxesHangInEveryColumn() {
 }
 
 #[test]
+fn aLongSliderStepsByItsMarks() {
+    const LONG: i32 = 1000;
+
+    let mut value: i32 = 300;
+    let mut short: i32 = 3;
+    let mut draw = |ui: &mut Ui<'_>| {
+        ui.setTheme(Preset::Skoot.theme().unwrap()).unwrap();
+
+        ui.card("Box", |ui| {
+            ui.sliderRow("Range", &mut value, 0..=LONG, Unit::Plain);
+            ui.sliderRow("Short", &mut short, 0..=10, Unit::Plain);
+        });
+    };
+    let capture: Capture = drive(&["wait:3"], &mut draw).unwrap();
+    let beside = |label: &str, up: bool| {
+        let track: Rect = find(&capture, label).unwrap().m_rect;
+        let x: f32 = if up {
+            track.right() + 4.0
+        } else {
+            track.x - 4.0
+        };
+        format!("at:{x},{}", track.center().y)
+    };
+    let (less, more, still): (String, String, String) =
+        (beside("Range", false), beside("Range", true), beside("Short", true));
+    drive(&[&more, &more, &less, &still], &mut draw).unwrap();
+
+    assert_eq!((value, short), (301, 3));
+}
+
+#[test]
 fn aSwatchKeepsItsEdgeInsideItsRow() {
     let theme: Theme = Preset::Skoot.theme().unwrap();
     let mut color: Color = Color::WHITE;

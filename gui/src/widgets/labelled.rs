@@ -8,6 +8,7 @@ use crate::layout::Align;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::{CharFilter, EditResult};
 use crate::theme::shape::ValuePlace;
+use crate::theme::style::SliderStyle;
 use crate::theme::{Slot, Style};
 use std::ops::RangeInclusive;
 use trellis_core::Vec2;
@@ -31,6 +32,8 @@ struct Safe(Option<f64>);
 pub(crate) struct Track {
     m_ratio: f32,
     pub(crate) m_text: String,
+    // shown step marks, down then up
+    m_ticks: [bool; 2],
 }
 
 impl<'f> Ui<'f> {
@@ -108,9 +111,30 @@ impl<'f> Ui<'f> {
             self.kept::<Safe>(id).0 = Some(current);
         }
 
-        let look: Look = Look::Track(Track { m_ratio: gauge.ratio(next), m_text: gauge.text(next) });
+        let mut ticks: [bool; 2] = [false; 2];
+        if self.ticked(track, gauge) {
+            let ends: [f64; 2] = [-gauge.m_step, gauge.m_step];
+            for (index, area) in slider::tickAreas(self.theme(), track).into_iter().enumerate() {
+                let press: ItemState = self.interact(id.with(("tick", index)), area, Sense::click());
+                let stepped: f64 = gauge.snap(next + ends[index]);
+                ticks[index] = stepped != next;
+
+                if press.m_clicked {
+                    next = stepped;
+                }
+            }
+        }
+
+        let look: Look = Look::Track(Track { m_ratio: gauge.ratio(next), m_text: gauge.text(next), m_ticks: ticks });
         let state: ItemState = settle(state, value, next, gauge);
         self.addRow(host, state, look, label)
+    }
+
+    // range too long for exact dragging
+    fn ticked(&mut self, track: Rect, gauge: Gauge<'_>) -> bool {
+        let look: SliderStyle = self.theme().style.slider;
+        let room: f32 = self.region().hang(track);
+        look.ticks > 0.0 && room >= look.ticks + look.tick_gap && gauge.steps() > f64::from(track.w)
     }
 
     // where the pointer or the arrow keys moved the value this frame
@@ -214,4 +238,5 @@ fn settle<T: Number>(state: ItemState, value: &mut T, next: f64, gauge: Gauge<'_
 
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, track: &Track) {
     slider::paintTrack(ui, &item.m_state, item.m_state.m_rect, track.m_ratio, &track.m_text);
+    slider::paintTicks(ui, item.m_state.m_rect, track.m_ticks);
 }

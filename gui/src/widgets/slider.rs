@@ -227,6 +227,40 @@ fn paintValue(ui: &mut Ui<'_>, bar: Rect, at: f32, text: &str) {
     ui.captionEdged(room, text, look.text, Align::Center, ink, look.relief);
 }
 
+// step areas, down then up
+pub(crate) fn tickAreas(theme: &Theme, bar: Rect) -> [Rect; 2] {
+    let look: SliderStyle = theme.style.slider;
+    let wide: f32 = look.ticks + look.tick_gap;
+    [bar.x - wide, bar.right()].map(|x| Rect::new(x, bar.y, wide, bar.h))
+}
+
+// minus and plus past track ends
+pub(crate) fn paintTicks(ui: &mut Ui<'_>, bar: Rect, shown: [bool; 2]) {
+    let theme: Theme = *ui.theme();
+    let look: SliderStyle = theme.style.slider;
+    let ink: Color = theme.tinted(look.tick_ink, Slot::MutedText);
+    let line: f32 = theme.sizes.border;
+    let [down, up]: [Rect; 2] = tickAreas(&theme, bar);
+    let arm = |x: f32, size: Vec2| Rect::centered(Vec2::new(x + look.ticks * 0.5, bar.center().y), size);
+    let painter: &mut Painter = ui.painter();
+    let thin: f32 = painter.whole(line);
+    // odd pixels around line keep plus even
+    let long: f32 = thin + painter.whole((look.ticks - line) * 0.5) * 2.0;
+    let across: Vec2 = Vec2::new(long, thin);
+    if shown[0] {
+        let minus: Rect = painter.fixed(arm(down.x, across));
+        painter.rect(minus, ink);
+    }
+
+    if shown[1] {
+        let bar: Rect = painter.fixed(arm(up.right() - look.ticks, across));
+        let side: f32 = (long - thin) * 0.5;
+
+        painter.rect(bar, ink);
+        painter.rect(Rect::new(bar.x + side, bar.y - side, thin, long), ink);
+    }
+}
+
 // value text stays between both ends of the track
 fn held(room: Rect, bar: Rect) -> Rect {
     let most: f32 = (bar.right() - room.w).max(bar.x);

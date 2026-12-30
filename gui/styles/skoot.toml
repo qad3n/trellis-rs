@@ -241,6 +241,9 @@ text = "small_strong"
 ink = "#c1c1c1"
 relief = "outline"
 drop = 3.0
+ticks = 3.0
+tick_gap = 3.0
+tick_ink = "#646464"
 
 [style.labelled]
 name = "compact"

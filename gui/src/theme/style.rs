@@ -638,6 +638,10 @@ sections! {
         relief: Relief = Relief::None,
         // how far a value on the fill hangs below the track middle
         drop: f32 = 0.0,
+        // step marks past track ends, zero hides
+        ticks: f32 = 0.0,
+        tick_gap: f32 = 0.0,
+        tick_ink: Option<Tint> = None,
     }
     status: StatusStyle {
         tint: f32 = 0.1,

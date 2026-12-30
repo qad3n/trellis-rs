@@ -87,6 +87,8 @@ impl<'a> Gauge<'a> {
         trellis_core::math::inverseLerp(self.m_min as f32, self.m_max as f32, value as f32)
     }
 
+    pub(crate) fn steps(&self) -> f64 { (self.m_max - self.m_min) / self.m_step }
+
     // the stepped value at a share of the range
     pub(crate) fn at(&self, ratio: f32) -> f64 { self.snap(self.m_min + f64::from(ratio) * (self.m_max - self.m_min)) }
 
