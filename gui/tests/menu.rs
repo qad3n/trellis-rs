@@ -229,7 +229,12 @@ fn aShutMenuDrawsNothing() {
 
 #[test]
 fn aJoinedStripSwitchesOnClosedTabsAndMovesOnTheOpenOne() {
-    let run = |steps: &[&str]| styled(Preset::Skoot.theme().unwrap(), false, steps);
+    // no title band over strip
+    let mut theme: Theme = Preset::Skoot.theme().unwrap();
+    theme.style.menu.band = 0.0;
+    theme.style.menu.handle = 21.0;
+
+    let run = |steps: &[&str]| styled(theme, false, steps);
     let (seen, capture): (Seen, Capture) = run(&["click:Subs"]);
     let before: Rect = seen.m_menu.rect();
     let drag = |label: &str| {
