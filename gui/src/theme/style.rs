@@ -522,6 +522,11 @@ sections! {
         // line around each part
         edge: Option<Tint> = None,
         line: Option<Tint> = None,
+        // open under swatch
+        below: bool = false,
+        // hue bar strength
+        hue_saturation: f32 = 1.0,
+        hue_value: f32 = 1.0,
     }
     popup: PopupStyle {
         gap: f32 = 2.0,

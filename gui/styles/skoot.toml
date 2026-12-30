@@ -352,6 +352,9 @@ mark_fill = "#ffffff78"
 fill = "#282828"
 edge = "border"
 line = "popup_border"
+below = true
+hue_saturation = 0.864
+hue_value = 0.863
 
 [style.toast]
 pad_y = 8.0

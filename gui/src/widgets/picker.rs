@@ -203,7 +203,12 @@ impl<'f> Ui<'f> {
 
         let before: (Color, Option<Rainbow>) = (*color, rainbow.as_deref().copied());
 
-        popup::show(self, id, rect, Side::Beside, width(&skin), |ui| ui.colorEditor(id, color, rainbow.as_deref_mut()));
+        let side: Side = if skin.picker.below {
+            Side::Below
+        } else {
+            Side::Beside
+        };
+        popup::show(self, id, rect, side, width(&skin), |ui| ui.colorEditor(id, color, rainbow.as_deref_mut()));
 
         let after: (Color, Option<Rainbow>) = (*color, rainbow.as_deref().copied());
         state.m_changed = after != before;
@@ -432,7 +437,10 @@ impl<'f> Ui<'f> {
 
         let span: f32 = bar.h / HUES as f32;
         for index in 0..HUES {
-            let stop = |step: usize| Color::fromHsv(1.0 - step as f32 / HUES as f32, 1.0, 1.0, 1.0);
+            let stop = |step: usize| {
+                let hue: f32 = 1.0 - step as f32 / HUES as f32;
+                Color::fromHsv(hue, skin.picker.hue_saturation, skin.picker.hue_value, 1.0)
+            };
             let (top, bottom): (Color, Color) = (stop(index), stop(index + 1));
             painter.gradient(Rect::new(bar.x, bar.y + index as f32 * span, bar.w, span), [top, top, bottom, bottom]);
         }
