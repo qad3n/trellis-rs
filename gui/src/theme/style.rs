@@ -2,8 +2,8 @@ use super::Slot;
 use super::few::Few;
 use super::pattern::{Pattern, SHADES};
 use super::shape::{
-    ArrowShape, CheckMark, Chosen, Columns, Corners, HeaderShape, KeyShape, LabelPlace, ListMark, PickMark, RailLabel,
-    RailMark, RailText, Relief, TabMark, ThumbShape, TitlePlace, ValuePlace,
+    ArrowShape, Chosen, Columns, HeaderShape, KeyShape, LabelPlace, ListMark, PickMark, RailLabel, RailMark, RailText,
+    Relief, TabMark, ThumbShape, TitlePlace, ValuePlace,
 };
 use super::tint::Tint;
 use crate::error::GuiError;
@@ -44,9 +44,7 @@ checked!(
     ListMark,
     ValuePlace,
     TextStyle,
-    CheckMark,
     Columns,
-    Corners,
     HeaderShape,
     Pattern,
     Relief,
@@ -187,7 +185,6 @@ sections! {
         bar: Option<Tint> = Some(Tint::Slot(Slot::Widget, u8::MAX)),
         // second line inside border
         line: Option<Tint> = None,
-        corners: Corners = Corners::All,
         // room around content in place of the usual pad
         pad_x: Option<f32> = None,
         pad_y: Option<f32> = Some(18.0),
@@ -198,9 +195,6 @@ sections! {
         bar: f32 = 0.7,
     }
     check: CheckStyle {
-        mark: CheckMark = CheckMark::Fill,
-        // room between switch knob and its slot
-        knob: f32 = 3.0,
         edge: f32 = 1.0,
         below: f32 = 2.0,
         text: TextStyle = TextStyle::Strong,
@@ -398,10 +392,6 @@ sections! {
         reset_height: f32 = 24.0,
         reset_width: f32 = 58.0,
         reset_gap: f32 = 6.0,
-    }
-    link: LinkStyle {
-        ink: Option<Tint> = None,
-        hover: Option<Tint> = None,
     }
     list: ListStyle {
         branch: f32 = 0.4,
@@ -650,7 +640,6 @@ sections! {
         align: RailText = RailText::Start,
         // room above rail
         above: f32 = 0.0,
-        fill: Option<Tint> = None,
         // line at page side and a second one inside it
         edge: Option<Tint> = None,
         shade: Option<Tint> = None,
@@ -660,7 +649,7 @@ sections! {
         relief: Relief = Relief::None,
     }
     slider: SliderStyle {
-        thumb: ThumbShape = ThumbShape::Round,
+        thumb: ThumbShape = ThumbShape::Square,
         // least room of the number
         value: f32 = 40.0,
         place: ValuePlace = ValuePlace::Beside,
@@ -709,13 +698,8 @@ sections! {
         // same as head while unset
         head_foot: Option<Tint> = None,
         text: TextStyle = TextStyle::Compact,
-        ink: Option<Tint> = None,
         // line under head
         rule: Option<f32> = None,
-        rule_color: Option<Tint> = None,
-        row: Option<Tint> = None,
-        // line under each row
-        line: Option<Tint> = None,
     }
     tabs: TabsStyle {
         strip: RailMark = RailMark::Whole,
@@ -835,7 +819,7 @@ impl TextureStyle {
 mod tests {
     use super::RowsStyle;
     use crate::error::GuiError;
-    use crate::theme::{Preset, Slot, Theme};
+    use crate::theme::{Preset, Theme};
     use trellis_core::Vec2;
     use trellis_core::math::Rect;
 
@@ -882,31 +866,19 @@ mod tests {
     }
 
     #[test]
-    fn tablesLinksAndTabsTakeTheirOwnColours() {
-        let theme: Theme = kept("[style.table]\nhead = \"#353534\"\nrule = 2.0\nrule_color = \"accent\"\n");
-        assert_eq!(theme.tinted(theme.style.table.rule_color, Slot::Border), theme.palette.get(Slot::Accent));
-
-        kept("[style.table]\ntext = \"small\"\nink = \"#777777\"\nrow = \"#252524\"\nline = \"#333333\"\n");
-        kept("[style.link]\nink = \"#60a0dc\"\nhover = \"#80d6ff\"\n");
+    fn tablesAndTabsTakeTheirOwnLook() {
+        kept("[style.table]\nhead = \"#353534\"\nrule = 2.0\ntext = \"small\"\n");
         kept("[style.side]\ntext = \"strong\"\nopen = \"strong\"\n[style.nav]\ntext = \"strong\"\nopen = \"strong\"\n");
         kept("[style.button]\ntext = \"compact\"\n[style.field]\nrule = 0.0\n[style.frame]\nradius = 0.0\n");
 
         refused("[style.table]\nrule = -1.0\n", "style.table.rule");
-        refused("[style.link]\nink = \"blue\"\n", "blue");
-    }
-
-    #[test]
-    fn aRailColourLeavesTheTitleBandAlone() {
-        let theme: Theme = kept("[style.side]\nfill = \"#30302f\"\n");
-        assert_eq!(theme.bandFill(), flat().bandFill());
-
-        assert_ne!(theme.sidebarFill(), theme.bandFill());
+        refused("[style.table]\nhead = \"blue\"\n", "blue");
     }
 
     #[test]
     fn aBoxTakesItsTitleAndLines() {
         let theme: Theme = kept(
-            "[style.card]\ntitle = \"border\"\nrelief = \"shadow\"\nline = \"#303030\"\ncorners = \"top\"\ndrop = 1.0\npad_y = 6.0\n",
+            "[style.card]\ntitle = \"border\"\nrelief = \"shadow\"\nline = \"#303030\"\ndrop = 1.0\npad_y = 6.0\n",
         );
         assert_eq!(theme.style.card.pad(12.0), Vec2::new(12.0, 6.0));
 
@@ -951,9 +923,7 @@ mod tests {
 
     #[test]
     fn theMenuRailTakesItsLook() {
-        kept(
-            "[style.side]\nmark = \"join\"\nlabel = \"hidden\"\nrelief = \"shadow\"\nfill = \"#0c0c0c\"\nedge = \"#303030\"\n",
-        );
+        kept("[style.side]\nmark = \"join\"\nlabel = \"hidden\"\nrelief = \"shadow\"\nedge = \"#303030\"\n");
         kept("[style.menu]\nleft = 19.0\nreserve = 16.0\npanel = \"#00000000\"\npanel_edge = \"#00000000\"\n");
 
         refused("[style.side]\nicon = -1.0\n", "style.side.icon");

@@ -1,11 +1,10 @@
-use super::{Item, Look, glyph};
+use super::{Item, Look};
 use crate::context::{Id, Ui};
 use crate::layout::{Align, Axis};
 use crate::motion::Part;
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::Face;
-use crate::theme::shape::CheckMark;
 use crate::theme::{Control, Paint, Slot, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
@@ -69,35 +68,15 @@ impl<'f> Ui<'f> {
     }
 }
 
-// the slot every check box and switch takes beside its label
-pub(crate) fn slotSize(theme: &Theme) -> Vec2 {
-    match theme.style.check.mark {
-        CheckMark::Fill | CheckMark::Tick => Vec2::splat(theme.sizes.check),
-        CheckMark::Switch => Vec2::new(theme.sizes.switch_width, theme.sizes.switch_height),
-    }
-}
+// slot of a check box beside its label
+pub(crate) fn slotSize(theme: &Theme) -> Vec2 { Vec2::splat(theme.sizes.check) }
 
-// a check box in any slot, a square one never holds a switch
+// check box in any slot
 pub(crate) fn mark(ui: &mut Ui<'_>, id: Id, slot: Rect, on: bool, hovered: bool) {
     let theme: Theme = *ui.theme();
     let lit: f32 = ui.toggled(id.with(super::lights::ON), on);
     let body: Paint = body(ui, id, lit, hovered);
-    let ink: Color = body.ink(theme.onAccent());
-    let painter: &mut Painter = ui.painter();
-    if theme.style.check.mark == CheckMark::Switch && slot.w > slot.h {
-        painter.blended(slot, slot.h * 0.5, theme.sizes.border, [body.m_fill, body.m_foot], body.m_border);
-
-        let radius: f32 = slot.h * 0.5 - theme.style.check.knob;
-        let travel: f32 = slot.w - slot.h;
-        let center: Vec2 = Vec2::new(slot.x + slot.h * 0.5 + travel * lit, slot.center().y);
-        painter.disc(center, radius.max(0.0), theme.palette.get(Slot::MutedText).lerp(ink, lit));
-        return;
-    }
-
-    super::body(painter, &theme, slot, &body);
-    if theme.style.check.mark == CheckMark::Tick {
-        glyph::tick(painter, slot, theme.sizes.border * theme.style.glyph.stroke, ink.faded(lit));
-    }
+    super::body(ui.painter(), &theme, slot, &body);
 }
 
 fn body(ui: &mut Ui<'_>, id: Id, lit: f32, hovered: bool) -> Paint {

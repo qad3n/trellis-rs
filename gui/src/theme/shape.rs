@@ -1,24 +1,12 @@
 use serde::{Deserialize, Serialize};
 use trellis_core::math::Rect;
 
-// how a check box shows that it is on
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum CheckMark {
-    #[default]
-    Fill,
-    Tick,
-    // knob that slides across a wide slot
-    Switch,
-}
-
 // where the accent bar of an open tab sits
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TabMark {
     #[default]
     Under,
-    Over,
     Hidden,
 }
 
@@ -34,14 +22,12 @@ pub enum HeaderShape {
     Tactical,
     // text with a line after it, as in a titled box
     Line,
-    Plain,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ThumbShape {
     #[default]
-    Round,
     Square,
     // fill runs to value with no thumb
     None,
@@ -144,21 +130,11 @@ pub enum RailText {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TitlePlace {
-    // header row over content
-    #[default]
-    Above,
     // on top border line
+    #[default]
     Border,
     // bar across box top
     Bar,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Corners {
-    #[default]
-    All,
-    Top,
 }
 
 // dark edge behind text
@@ -196,7 +172,6 @@ impl TabMark {
     pub(crate) fn bar(self, cell: Rect, thickness: f32) -> Option<Rect> {
         let top: f32 = match self {
             Self::Under => cell.bottom() - thickness,
-            Self::Over => cell.y,
             Self::Hidden => return None,
         };
         Some(Rect::new(cell.x, top, cell.w, thickness))
@@ -211,7 +186,6 @@ mod tests {
     fn theTabBarSitsOnTheChosenEdge() {
         let cell: Rect = Rect::new(10.0, 20.0, 80.0, 30.0);
         assert_eq!(TabMark::Under.bar(cell, 2.0), Some(Rect::new(10.0, 48.0, 80.0, 2.0)));
-        assert_eq!(TabMark::Over.bar(cell, 2.0), Some(Rect::new(10.0, 20.0, 80.0, 2.0)));
         assert_eq!(TabMark::Hidden.bar(cell, 2.0), None);
     }
 }

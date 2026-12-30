@@ -32,7 +32,7 @@ pub use paint::{BoxMetrics, Layer, Mark, Painter, Plane};
 pub use pictures::{Cut, Picture, Source};
 pub use response::{ItemState, Response, Sense};
 pub use text::{CharFilter, EditResult, Face, Faces, Fitted, FontSet, Markup, Move, TextEdit, TextStyle};
-pub use theme::shape::{CheckMark, HeaderShape, TabMark, ThumbShape};
+pub use theme::shape::{HeaderShape, TabMark, ThumbShape};
 pub use theme::{
     Chrome, Coat, Control, Controls, Dress, Dwell, Few, Fonts, Load, Look, Paint, Palette, Pattern, Preset, Rounding,
     Shade, Sizes, Skin, Slot, Solver, Space, Spacing, Style, Theme, Tint, Tokens, shade, style,

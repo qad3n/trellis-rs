@@ -415,7 +415,7 @@ fn rail(painter: &mut Painter, theme: &Theme, rect: Rect, lines: Lines) {
         return;
     }
 
-    painter.rect(rect, theme.sidebarFill());
+    painter.rect(rect, theme.bandFill());
 
     let line: f32 = grid::snapSize(theme.sizes.border, painter.scale());
     let room = |drawn: bool| if drawn { line } else { 0.0 };

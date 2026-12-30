@@ -34,7 +34,7 @@ impl<'f> Ui<'f> {
         if theme.style.nav.mark == RailMark::Join {
             closedRail(painter, &theme, rect);
         } else {
-            painter.roundRect(rect, theme.rounding.panel, theme.sidebarFill());
+            painter.roundRect(rect, theme.rounding.panel, theme.bandFill());
         }
 
         let stack: Stack = Stack::vertical().withPadding(Space::Xs);

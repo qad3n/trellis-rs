@@ -6,9 +6,9 @@ use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 use trellis_gui::host::{App, Commands, Frame, WindowKey, WindowSpec};
 use trellis_gui::{
-    Align, Cell, CheckMark, Column, Dock, FilePicker, Fit, FontSet, Gui, GuiError, HeaderShape, Home, Key, Level, List,
-    PickMode, Preset, Rainbow, Response, RowAction, Scale, Scroll, Shortcut, Size, Slot, Sort, Space, Stack, Status,
-    Tab, TabBar, TabMark, Table, TextStyle, Theme, ThumbShape, Tree, Ui, View,
+    Align, Cell, Column, Dock, FilePicker, Fit, FontSet, Gui, GuiError, HeaderShape, Home, Key, Level, List, PickMode,
+    Preset, Rainbow, Response, RowAction, Scale, Scroll, Shortcut, Size, Slot, Sort, Space, Stack, Status, Tab, TabBar,
+    TabMark, Table, TextStyle, Theme, ThumbShape, Tree, Ui, View,
 };
 use trellis_render::{Gpu, PixelCanvas, Sprite, TextureId};
 
@@ -87,17 +87,14 @@ enum Page {
     Motion,
 }
 
-const CHECKS: [(CheckMark, &str); 3] =
-    [(CheckMark::Fill, "Fill"), (CheckMark::Tick, "Tick"), (CheckMark::Switch, "Switch")];
-const TAB_MARKS: [(TabMark, &str); 3] =
-    [(TabMark::Under, "Under"), (TabMark::Over, "Over"), (TabMark::Hidden, "Hidden")];
+const TAB_MARKS: [(TabMark, &str); 2] = [(TabMark::Under, "Under"), (TabMark::Hidden, "Hidden")];
 const HEADERS: [(HeaderShape, &str); 4] = [
     (HeaderShape::Band, "Band"),
     (HeaderShape::Rule, "Rule"),
     (HeaderShape::Tactical, "Tactical"),
-    (HeaderShape::Plain, "Plain"),
+    (HeaderShape::Line, "Line"),
 ];
-const THUMBS: [(ThumbShape, &str); 2] = [(ThumbShape::Round, "Round"), (ThumbShape::Square, "Square")];
+const THUMBS: [(ThumbShape, &str); 2] = [(ThumbShape::Square, "Square"), (ThumbShape::None, "None")];
 
 // one sidebar entry and the page it opens
 struct PageRow {
@@ -317,7 +314,6 @@ fn styles(ui: &mut Ui<'_>, theme: &mut Theme) {
     });
 
     let shapes: &mut trellis_gui::Style = &mut theme.style;
-    shape(ui, "Checks", &mut shapes.check.mark, &CHECKS);
     shape(ui, "Tabs", &mut shapes.tabs.mark, &TAB_MARKS);
     shape(ui, "Headers", &mut shapes.section.header, &HEADERS);
     shape(ui, "Slider thumbs", &mut shapes.slider.thumb, &THUMBS);

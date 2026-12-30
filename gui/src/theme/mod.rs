@@ -110,8 +110,6 @@ pub struct Sizes {
     pub sidebar: f32,
     pub scrollbar: f32,
     pub border: f32,
-    pub switch_width: f32,
-    pub switch_height: f32,
     pub tip_width: f32,
     pub field: f32,
     pub check: f32,
@@ -133,7 +131,7 @@ pub struct Sizes {
 }
 
 impl Sizes {
-    fn checked(&self) -> [(&'static str, f32); 30] {
+    fn checked(&self) -> [(&'static str, f32); 28] {
         [
             ("row", self.row),
             ("control", self.control),
@@ -145,8 +143,6 @@ impl Sizes {
             ("sidebar", self.sidebar),
             ("scrollbar", self.scrollbar),
             ("border", self.border),
-            ("switch_width", self.switch_width),
-            ("switch_height", self.switch_height),
             ("tip_width", self.tip_width),
             ("field", self.field),
             ("check", self.check),
@@ -182,8 +178,6 @@ impl Default for Sizes {
             sidebar: SIDEBAR_WIDTH,
             scrollbar: 8.0,
             border: 1.0,
-            switch_width: 36.0,
-            switch_height: 20.0,
             tip_width: 300.0,
             field: 200.0,
             check: 20.0,

@@ -3,7 +3,7 @@ use crate::context::{Id, Ui};
 use crate::layout::Align;
 use crate::paint::{Painter, grid};
 use crate::response::{ItemState, Response, Sense};
-use crate::theme::shape::{Corners, TitlePlace};
+use crate::theme::shape::TitlePlace;
 use crate::theme::style::CardStyle;
 use crate::theme::{Slot, Theme};
 use trellis_core::Vec2;
@@ -13,30 +13,17 @@ use trellis_core::math::{Color, Rect};
 pub(crate) fn lift(theme: &Theme) -> f32 {
     match theme.style.card.title {
         TitlePlace::Border => theme.style.card.lift,
-        TitlePlace::Above | TitlePlace::Bar => 0.0,
+        TitlePlace::Bar => 0.0,
     }
 }
 
-// draws a content box at its radius, then the inner line and corners of the style
+// content box with inner line
 pub(crate) fn casing(painter: &mut Painter, theme: &Theme, rect: Rect, draw: impl Fn(&mut Painter, f32)) {
     let radius: f32 = theme.rounding.panel;
-    if theme.style.card.corners == Corners::All || radius <= 0.0 {
-        draw(painter, radius);
 
-        line(painter, theme, rect, radius);
-        return;
-    }
+    draw(painter, radius);
 
-    let (top, foot): (Rect, Rect) = rect.splitTop(radius);
-    for (part, radius) in [(top, radius), (foot, 0.0)] {
-        painter.pushClip(part);
-
-        draw(painter, radius);
-
-        line(painter, theme, rect, radius);
-
-        painter.popClip();
-    }
+    line(painter, theme, rect, radius);
 }
 
 fn line(painter: &mut Painter, theme: &Theme, rect: Rect, radius: f32) {

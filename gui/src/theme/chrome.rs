@@ -230,10 +230,6 @@ impl Theme {
 
     pub(crate) fn blockEdge(&self) -> Color { self.tinted(self.style.card.edge, Slot::ContainerBorder) }
 
-    pub fn sidebarFill(&self) -> Color {
-        self.style.side.fill.map_or(self.bandFill(), |tint| tint.color(&self.palette))
-    }
-
     pub fn bandFill(&self) -> Color { self.palette.get(Slot::TitleBar).faded(self.look.panel_opacity) }
 
     // area behind menu pages
@@ -415,15 +411,13 @@ mod tests {
 
     #[test]
     fn textOnAnAccentTakesTheOppositeShadeInEveryStyle() {
-        let rows: [(Preset, Slot); 4] = [
-            (Preset::Trellis, Slot::Text),
-            (Preset::Site, Slot::Window),
-            (Preset::Paper, Slot::Window),
-            (Preset::Skoot, Slot::Text),
-        ];
-        for (preset, wanted) in rows {
-            let theme: Theme = preset.theme().unwrap();
-            assert_eq!(theme.onAccent(), theme.palette.get(wanted), "{}", preset.key());
+        for preset in Preset::all() {
+            let mut theme: Theme = preset.theme().unwrap();
+            assert_eq!(theme.onAccent(), theme.palette.get(Slot::Text), "{}", preset.key());
+
+            theme.palette.set(Slot::Accent, Color::hex(0xFACADE));
+
+            assert_eq!(theme.onAccent(), theme.palette.get(Slot::Window), "{}", preset.key());
         }
     }
 

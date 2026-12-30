@@ -44,7 +44,7 @@ fn track(theme: &Theme, rect: Rect, width: f32) -> Rect {
 // room a thumb takes on its track
 pub(crate) fn thumb(theme: &Theme) -> f32 {
     match theme.style.slider.thumb {
-        ThumbShape::Round | ThumbShape::Square => theme.sizes.thumb,
+        ThumbShape::Square => theme.sizes.thumb,
         ThumbShape::None => 0.0,
     }
 }
@@ -151,20 +151,10 @@ pub(crate) fn paintTrack(ui: &mut Ui<'_>, state: &ItemState, bar: Rect, ratio: f
     if rest.w > 0.0 {
         painter.stroke(rest, theme.palette.get(Slot::SliderTrack));
     }
-    let round: bool = theme.style.slider.thumb == ThumbShape::Round;
-    if round {
-        painter.disc(knob.center(), side * 0.5, body.m_fill);
-    } else {
-        super::body(painter, &theme, knob, &body);
-    }
+    super::body(painter, &theme, knob, &body);
 
-    let ring: f32 = super::ring(ui, state);
-    let accent: Color = theme.palette.get(Slot::HoverText).faded(ring);
-    if round {
-        ui.painter().ring(knob.center(), side * 0.5 + theme.sizes.bar, theme.sizes.border, accent);
-    } else {
-        ui.painter().border(knob.inset(-theme.sizes.bar), theme.rounding.widget, theme.sizes.border, accent);
-    }
+    let accent: Color = theme.palette.get(Slot::HoverText).faded(super::ring(ui, state));
+    ui.painter().border(knob.inset(-theme.sizes.bar), theme.rounding.widget, theme.sizes.border, accent);
 
     paintValue(ui, bar, knob.center().x, text);
 }

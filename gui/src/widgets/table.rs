@@ -10,7 +10,6 @@ use crate::layout::Size;
 use crate::paint::{Mark, Painter};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::Face;
-use crate::theme::style::TableStyle;
 use crate::theme::{Slot, Style, Theme};
 use std::cmp::Ordering;
 use trellis_core::Vec2;
@@ -247,17 +246,8 @@ impl<'f> Ui<'f> {
 
                 let lights: (f32, f32) = ui.rowLights(&state, selection.contains(index));
                 let theme: Theme = *ui.theme();
-                let look: TableStyle = theme.style.table;
                 ui.painter().fillMark(mark, |painter| {
-                    if let Some(tint) = look.row {
-                        painter.rect(rect, tint.color(&theme.palette));
-                    }
-
                     super::rowBack(painter, &theme, rect, lights);
-
-                    if let Some(tint) = look.line {
-                        painter.underline(rect, theme.sizes.border, tint.color(&theme.palette));
-                    }
                 });
             })
             .state();
@@ -311,7 +301,7 @@ impl<'f> Ui<'f> {
         let head: Color = theme.tinted(skin.table.head, Slot::TitleBar);
         let foot: Color = skin.table.head_foot.map_or(head, |tint| tint.color(&theme.palette));
         painter.blended(rect, 0.0, 0.0, [head, foot], Color::CLEAR);
-        painter.underline(rect, rule, theme.tinted(skin.table.rule_color, Slot::Border));
+        painter.underline(rect, rule, theme.palette.get(Slot::Border));
 
         let least: f32 = theme.sizes.column;
         let grab: Id = self.makeId("widths");
@@ -358,7 +348,7 @@ impl<'f> Ui<'f> {
             let inner: Rect = super::padded(&theme, cell);
             let shown: String = self.fonts().ellipsize(face, size, &title, inner.w - theme.sizes.icon).into_owned();
             let height: f32 = self.fonts().lineHeight(face, size);
-            let ink: Color = theme.tinted(skin.table.ink, Slot::Text);
+            let ink: Color = theme.palette.get(Slot::Text);
             let lit: f32 = super::hovered(self, &head);
             let hover: Color = theme.palette.get(Slot::WidgetHover);
             let painter: &mut Painter = self.painter();

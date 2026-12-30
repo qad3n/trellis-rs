@@ -4,7 +4,7 @@ use crate::layout::{Align, Stack};
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
-use crate::theme::shape::{HeaderShape, TitlePlace};
+use crate::theme::shape::HeaderShape;
 use crate::theme::style::SectionStyle;
 use crate::theme::{Shade, Slot, Style, Theme, shade};
 use std::hash::Hash;
@@ -137,7 +137,7 @@ impl<'f> Ui<'f> {
     pub fn headerWith(&mut self, text: &str, trailing: &str) -> Response<'_, 'f> {
         let id: Id = self.makeId(("header", text));
         let theme: Theme = *self.theme();
-        let boxed: bool = theme.style.card.title != TitlePlace::Above && !theme.look.tactical_headers;
+        let boxed: bool = !theme.look.tactical_headers;
         if let Some(frame) = self.m_frame.take().filter(|_| boxed) {
             return self.boxTitle(id, frame, text, trailing);
         }
@@ -218,10 +218,8 @@ pub(crate) fn paintHeader(ui: &mut Ui<'_>, item: &Item, text: &str, trailing: &s
             ruled(ui, room, written, skin.section.line.map_or(theme.divider(), |tint| tint.color(&theme.palette)));
         }
 
-        HeaderShape::Rule | HeaderShape::Plain => {
-            if shape == HeaderShape::Rule {
-                ui.painter().underline(rect, skin.section.rule, theme.divider());
-            }
+        HeaderShape::Rule => {
+            ui.painter().underline(rect, skin.section.rule, theme.divider());
 
             let room: Rect = Rect::new(rect.x, rect.y, (rect.w - past).max(0.0), rect.h);
             ui.caption(room, text, TextStyle::Strong, Align::Start, title);

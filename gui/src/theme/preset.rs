@@ -11,8 +11,6 @@ pub enum Preset {
     #[default]
     Skoot,
     Trellis,
-    Site,
-    Paper,
 }
 
 struct PresetRow {
@@ -24,7 +22,7 @@ struct PresetRow {
 }
 
 // enum order, so a preset indexes its own row
-const PRESETS: [PresetRow; 4] = [
+const PRESETS: [PresetRow; 2] = [
     PresetRow {
         m_preset: Preset::Skoot,
         m_key: "skoot",
@@ -32,18 +30,6 @@ const PRESETS: [PresetRow; 4] = [
         m_text: include_str!("../../styles/skoot.toml"),
     },
     PresetRow { m_preset: Preset::Trellis, m_key: "trellis", m_label: "Trellis", m_text: "" },
-    PresetRow {
-        m_preset: Preset::Site,
-        m_key: "site",
-        m_label: "Site",
-        m_text: include_str!("../../styles/site.toml"),
-    },
-    PresetRow {
-        m_preset: Preset::Paper,
-        m_key: "paper",
-        m_label: "Paper",
-        m_text: include_str!("../../styles/paper.toml"),
-    },
 ];
 
 impl Preset {
@@ -98,7 +84,7 @@ fn lay(below: &mut Table, over: Table) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::theme::{Rounding, Slot};
+    use crate::theme::Slot;
     use trellis_core::math::Color;
 
     #[test]
@@ -114,6 +100,15 @@ mod tests {
     }
 
     #[test]
+    fn aSwatchFitsTheRowItEnds() {
+        for preset in Preset::all() {
+            let theme: Theme = preset.theme().unwrap();
+            let height: f32 = theme.style.swatch.height.unwrap_or(theme.style.swatch.size);
+            assert!(height + theme.sizes.border * 2.0 <= theme.sizes.entry, "{}", preset.key());
+        }
+    }
+
+    #[test]
     fn theDefaultIsBlueSkoot() {
         let theme: Theme = Theme::default();
         assert_eq!((Preset::default(), theme), (Preset::Skoot, Preset::Skoot.theme().unwrap()));
@@ -124,28 +119,20 @@ mod tests {
     }
 
     #[test]
-    fn cornersStaySquareUnlessAStyleRoundsThem() {
-        assert_eq!(Theme::default().rounding, Rounding::default());
-        assert_eq!(Preset::Site.theme().unwrap().rounding.widget, 0.0);
-
-        assert!(Preset::Paper.theme().unwrap().rounding.widget > 0.0);
-    }
-
-    #[test]
     fn aFileChangesOnlyWhatItListsOverItsBase() {
-        let site: Theme = Preset::Site.theme().unwrap();
-        let file: &str = "base = \"site\"\n[palette]\naccent = \"#ff8800\"\n[style.check]\nknob = 5.0\n";
+        let trellis: Theme = Preset::Trellis.theme().unwrap();
+        let file: &str = "base = \"trellis\"\n[palette]\naccent = \"#ff8800\"\n[style.check]\nedge = 5.0\n";
         let theme: Theme = Theme::parse(file).unwrap();
         assert_eq!(theme.palette.get(Slot::Accent), Color::hex(0xFF8800));
-        assert_eq!(theme.palette.get(Slot::Window), site.palette.get(Slot::Window));
-        assert_eq!(theme.style.check.knob, 5.0);
-        assert_eq!(theme.style.check.mark, site.style.check.mark);
-        assert_eq!(theme.fonts, site.fonts);
+        assert_eq!(theme.palette.get(Slot::Window), trellis.palette.get(Slot::Window));
+        assert_eq!(theme.style.check.edge, 5.0);
+        assert_eq!(theme.style.check.text, trellis.style.check.text);
+        assert_eq!(theme.fonts, trellis.fonts);
     }
 
     #[test]
     fn anUnknownBaseNamesTheKnownStyles() {
         let error: String = Theme::parse("base = \"glass\"\n").unwrap_err().to_string();
-        assert!(error.contains("glass") && error.contains("paper"), "{error}");
+        assert!(error.contains("glass") && error.contains("skoot, trellis"), "{error}");
     }
 }

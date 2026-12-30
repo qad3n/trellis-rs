@@ -72,16 +72,13 @@ All three take `--style <name>` or `--style my-theme.toml`. `menu` and `panel` a
 Pick a style to start from and list only what changes. A file without `base` starts from the default style. Unknown keys and values out of range are errors.
 
 ```toml
-base = "site"
+base = "trellis"
 
 [palette]
 accent = "#7cc4ff"
 
-[rounding]
-widget = 4.0
-
-[style.check]
-mark = "switch"
+[style.tabs]
+mark = "hidden"
 
 [controls.button]
 hover = { top = "accent", bottom = "accent 50%" }
@@ -91,10 +88,8 @@ hover = { top = "accent", bottom = "accent 50%" }
 | --- | --- |
 | `skoot` | Default, near black with a blue accent, woven background, gradient controls |
 | `trellis` | Flat dark, same as the C# version's `Trellis` style |
-| `site` | Warm greys, titled boxes, blue links |
-| `paper` | Light, rounded |
 
-A colour is `#rrggbb`, `#rrggbbaa` or a palette name with an optional strength. The files in `gui/styles` show the other sections, and the Theme page of the gallery saves a complete theme to copy keys from.
+A colour is `#rrggbb`, `#rrggbbaa` or a palette name with an optional strength. `gui/styles/skoot.toml` shows the other sections, and the Theme page of the gallery saves a complete theme to copy keys from.
 
 `Theme::load(path)` reads a theme and `gui.setTheme(theme)` applies it live. A theme for one project belongs in that project, not here.
 

@@ -114,13 +114,6 @@ pub(crate) fn cross(painter: &mut Painter, center: Vec2, size: f32, thickness: f
     painter.line(center + Vec2::new(-reach, reach), center + Vec2::new(reach, -reach), thickness, color);
 }
 
-// a check mark inside a box
-pub(crate) fn tick(painter: &mut Painter, rect: Rect, thickness: f32, color: Color) {
-    let points: [Vec2; 3] = [Vec2::new(0.24, 0.52), Vec2::new(0.43, 0.71), Vec2::new(0.76, 0.31)];
-    let placed: [Vec2; 3] = points.map(|point| rect.pos() + rect.size() * point);
-    painter.polyline(&placed, thickness, color, false);
-}
-
 // a square icon box of the given side centred vertically at the left of a rect
 pub(crate) fn slot(rect: Rect, left: f32, side: f32) -> Rect {
     Rect::new(left, rect.y + (rect.h - side) * 0.5, side, side)
