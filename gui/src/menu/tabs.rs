@@ -62,6 +62,8 @@ struct Scene {
     m_light: f32,
     // false for tab fading out
     m_live: bool,
+    // opening of a joined rail
+    m_gap: Option<Rect>,
 }
 
 impl Menu {
@@ -76,7 +78,7 @@ impl Menu {
         let layout: Layout = Layout::new(self.m_frame.room(ui), &skin);
         let clock: Clock = ui.clock().of(Part::Tabs);
 
-        self.sidebar(ui, tabs, &layout);
+        let gap: Option<Rect> = self.sidebar(ui, tabs, &layout);
 
         let tape: Tape = ui.painter().startTape();
         let theme: Theme = *ui.theme();
@@ -88,11 +90,11 @@ impl Menu {
         let closing: bool = std::mem::replace(&mut ui.m_popups.m_close, shut);
         let tab: usize = self.m_tab;
         if let Some((old, fade)) = self.m_switch.outgoing(tab, &clock).filter(|(old, _)| *old < tabs.len()) {
-            let scene: Scene = Scene { m_tab: old, m_light: fade, m_live: false };
+            let scene: Scene = Scene { m_tab: old, m_light: fade, m_live: false, m_gap: gap };
             ui.sealed(true, |ui| self.scene(ui, tabs, &layout, scene, light, add));
         }
 
-        let scene: Scene = Scene { m_tab: tab, m_light: self.m_switch.incoming(&clock), m_live: true };
+        let scene: Scene = Scene { m_tab: tab, m_light: self.m_switch.incoming(&clock), m_live: true, m_gap: gap };
         self.scene(ui, tabs, &layout, scene, light, add);
 
         ui.m_popups.m_close = closing;
@@ -107,7 +109,8 @@ impl Menu {
         ui.painter().retouch(&tape, &Touch { m_shade: shade, ..Touch::default() });
     }
 
-    fn sidebar(&mut self, ui: &mut Ui<'_>, tabs: &[MenuTab<'_>], layout: &Layout) {
+    // returns the opening of a joined rail
+    fn sidebar(&mut self, ui: &mut Ui<'_>, tabs: &[MenuTab<'_>], layout: &Layout) -> Option<Rect> {
         let skin: Style = ui.theme().style;
         let theme: Theme = *ui.theme();
         let column: Rect = layout.m_tabs;
@@ -115,8 +118,11 @@ impl Menu {
         let cell = |index: usize| layout.tab(index, tabs.len(), &skin);
         let open: Rect = cell(self.m_tab);
         let marker: Id = ui.makeId("tab accent");
-        match skin.side.mark {
-            RailMark::Whole => rail(ui.painter(), &theme, layout.m_sidebar, SIDE),
+        let opening: Option<Rect> = match skin.side.mark {
+            RailMark::Whole => {
+                rail(ui.painter(), &theme, layout.m_sidebar, SIDE);
+                None
+            }
 
             RailMark::Join => {
                 let gap: Rect = ui.anchored(marker, column.pos(), open, false);
@@ -126,8 +132,9 @@ impl Menu {
                 );
                 rail(ui.painter(), &theme, above, Lines { m_foot: true, ..SIDE });
                 rail(ui.painter(), &theme, below, Lines { m_top: true, ..SIDE });
+                Some(gap)
             }
-        }
+        };
 
         ui.painter().pushClip(column);
 
@@ -144,6 +151,7 @@ impl Menu {
         }
 
         ui.painter().popClip();
+        opening
     }
 
     pub(crate) fn pick(&mut self, ui: &mut Ui<'_>, tab: usize) {
@@ -221,7 +229,11 @@ impl Menu {
 
         if joined {
             let open: Rect = cell(self.sub(index));
-            strip(ui, bar, open, resized);
+            let closed: Rect = bar.splitLeft(strip(ui, bar, open, resized).x - bar.x).0;
+            if let Some(gap) = scene.m_gap {
+                let theme: Theme = *ui.theme();
+                seam(ui.painter(), &theme, closed, gap);
+            }
 
             if scene.m_live {
                 self.m_frame.m_strip = Some(Strip { m_bar: bar, m_open: open });
@@ -404,12 +416,33 @@ impl Ui<'_> {
     }
 }
 
-// closed parts of sub tab bar around open tab
-fn strip(ui: &mut Ui<'_>, bar: Rect, open: Rect, snap: bool) {
+// closed parts of sub tab bar around open tab, returns the opening
+fn strip(ui: &mut Ui<'_>, bar: Rect, open: Rect, snap: bool) -> Rect {
     let theme: Theme = *ui.theme();
     let marker: Id = ui.makeId("sub gap");
     let gap: Rect = ui.anchored(marker, bar.pos(), open, snap);
     parted(ui.painter(), &theme, bar, gap);
+    gap
+}
+
+// rail line beside closed sub tabs at open tab
+fn seam(painter: &mut Painter, theme: &Theme, closed: Rect, gap: Rect) {
+    let (closed, gap): (Rect, Rect) = (painter.snap(closed), painter.snap(gap));
+    let (top, foot): (f32, f32) = (closed.y.max(gap.y), closed.bottom().min(gap.bottom()));
+    if closed.w <= 0.0 || foot <= top {
+        return;
+    }
+
+    let line: f32 = grid::snapSize(theme.sizes.border, painter.scale());
+    if let Some(edge) = theme.style.side.edge {
+        painter.rect(Rect::new(closed.x - line, top, line, foot - top), edge.color(&theme.palette));
+    }
+
+    // stop above strip foot lines
+    let deep: f32 = foot.min(closed.bottom() - line * 2.0) - top;
+    if let Some(shade) = theme.style.side.shade.filter(|_| deep > 0.0) {
+        painter.rect(Rect::new(closed.x, top, line.min(closed.w), deep), shade.color(&theme.palette));
+    }
 }
 
 // a strip with an opening where its tab joins the page
