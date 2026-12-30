@@ -58,6 +58,13 @@ impl Layout {
 fn cut(text: &str, start: usize, width: f32, measure: &mut impl FnMut(Range<usize>) -> f32) -> (Line, usize, bool) {
     let broken: Option<usize> = text[start..].find('\n').map(|offset| start + offset);
     let end: usize = broken.unwrap_or(text.len());
+    let whole: (Line, usize, bool) =
+        (Line { m_start: start, m_end: end }, broken.map_or(end, |at| at + 1), broken.is_some());
+    // unlimited width wraps nothing
+    if width == f32::INFINITY {
+        return whole;
+    }
+
     let mut from: usize = start;
     for word in text[start..end].split_inclusive(' ') {
         let next: usize = from + word.len();
@@ -78,7 +85,7 @@ fn cut(text: &str, start: usize, width: f32, measure: &mut impl FnMut(Range<usiz
         }
         from = next;
     }
-    (Line { m_start: start, m_end: end }, broken.map_or(end, |at| at + 1), broken.is_some())
+    whole
 }
 
 // end of the characters of one word that fit, one at least
@@ -120,6 +127,13 @@ mod tests {
         let layout: Layout = layout(text, 9);
         assert_eq!(shown(text, &layout), vec!["ab", "", "cd", ""]);
         assert_eq!((layout.row(2), layout.row(3), layout.row(text.len())), (0, 1, 3));
+    }
+
+    #[test]
+    fn unlimitedWidthBreaksOnlyAtHardBreaksAndMeasuresNothing() {
+        let text: &str = "one two\nthree four\n";
+        let layout: Layout = Layout::new(text, f32::INFINITY, |_| unreachable!("no width to compare with"));
+        assert_eq!(shown(text, &layout), vec!["one two", "three four", ""]);
     }
 
     #[test]
@@ -187,7 +201,7 @@ mod tests {
     fn aLongLineIsMeasuredOncePerWord() {
         let text: String = "word ".repeat(200);
         let mut calls: usize = 0;
-        Layout::new(&text, f32::INFINITY, |_| {
+        Layout::new(&text, f32::MAX, |_| {
             calls += 1;
             0.0
         });
