@@ -135,6 +135,12 @@ fn theBandMovesTheWindowAndTheEdgesResizeIt() {
     let moved: Rect = still(&["drag:400,60>500,90"]).0.m_menu.rect();
     assert_eq!(moved, Rect::new(150.0, 80.0, 850.0, 750.0));
 
+    let high: Rect = still(&["drag:400,54>500,84"]).0.m_menu.rect();
+    assert_eq!(high, moved);
+
+    let tall: Rect = still(&["drag:400,51>400,31"]).0.m_menu.rect();
+    assert_eq!(tall, Rect::new(50.0, 30.0, 850.0, 770.0));
+
     let wide: Rect = still(&["drag:898,400>1100,500"]).0.m_menu.rect();
     assert_eq!(wide, Rect::new(50.0, 50.0, 1052.0, 750.0));
 

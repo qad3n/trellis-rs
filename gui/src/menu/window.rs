@@ -16,6 +16,9 @@ use crate::widgets::within;
 use trellis_core::Vec2;
 use trellis_core::math::Rect;
 
+// top strip of header that resizes
+const LIP: f32 = 3.0;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Grab {
     // pointer place in window
@@ -106,7 +109,7 @@ impl Frame {
         let resized: bool = self.resizing();
         let reach: Rect = self.m_rect.inset(-skin.menu.reach);
         let over: Option<Vec2> = ui.events().pointer().filter(|point| ui.reaches(reach, *point));
-        let edges: Edges = over.map_or(Edges::default(), |point| Edges::at(self.m_rect, point, skin.menu.reach));
+        let mut edges: Edges = over.map_or(Edges::default(), |point| Edges::at(self.m_rect, point, skin.menu.reach));
         let title: Rect = self.band(ui);
         let foot: f32 = title.y + skin.menu.band.max(skin.menu.handle);
         let band: Rect = Rect::new(
@@ -117,7 +120,12 @@ impl Frame {
         );
         let held: bool = self.m_grab.is_some();
         let free = |point: Vec2| band.contains(point) && !self.m_strip.is_some_and(|strip| strip.closed(point));
-        if held || edges.any() || over.is_some_and(free) {
+        let grabbed: bool = over.is_some_and(free);
+        if grabbed && over.is_some_and(|point| point.y >= self.m_rect.y + LIP) {
+            edges.m_top = false;
+        }
+
+        if held || edges.any() || grabbed {
             let state: ItemState = ui.interact(id, reach, Sense::drag());
             self.hold(ui, &state, edges);
         }
