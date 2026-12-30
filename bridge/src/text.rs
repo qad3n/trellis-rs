@@ -34,6 +34,22 @@ impl Text {
     }
 }
 
+// byte offset of a utf 16 one
+pub(crate) fn bytes(text: &str, units: i32) -> usize {
+    let mut left: usize = usize::try_from(units).unwrap_or(0);
+    text.char_indices()
+        .find(|(_, character)| {
+            let fits: bool = left >= character.len_utf16();
+            left = left.saturating_sub(character.len_utf16());
+            !fits
+        })
+        .map_or(text.len(), |(index, _)| index)
+}
+
+pub(crate) fn units(text: &str, bytes: usize) -> i32 {
+    text.get(..bytes).map_or(0, |start| start.encode_utf16().count() as i32)
+}
+
 pub(crate) fn borrowed(list: &[String]) -> Vec<&str> { list.iter().map(String::as_str).collect() }
 
 thread_local! {
@@ -66,6 +82,17 @@ mod tests {
         assert!(none.list().is_empty());
 
         assert_eq!(none.maybe(), None);
+    }
+
+    #[test]
+    fn offsetsMoveBetweenUnitsAndBytes() {
+        let text: &str = "aé😀b";
+        for (unit, byte) in [(0, 0), (1, 1), (2, 3), (4, 7), (5, 8)] {
+            assert_eq!((bytes(text, unit), units(text, byte)), (byte, unit));
+        }
+
+        // inside a pair and past both ends
+        assert_eq!((bytes(text, 3), bytes(text, -1), bytes(text, 9)), (3, 0, 8));
     }
 
     #[test]

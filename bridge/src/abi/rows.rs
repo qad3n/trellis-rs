@@ -4,7 +4,7 @@ use crate::keys::{self, CHORD};
 use crate::live;
 use crate::text::{Text, answer, borrowed};
 use trellis_core::math::Color;
-use trellis_gui::{Action, Align, KeyChord, Response, Rolled, Size, TextStyle, Tone, Ui, Unit};
+use trellis_gui::{Action, Align, ItemState, KeyChord, Response, Rolled, Size, TextStyle, Tone, Ui, Unit};
 
 // what a row reports back
 pub(crate) const CHANGED: i32 = 1;
@@ -88,11 +88,14 @@ impl Read {
 fn row(name: &str, run: impl FnOnce(&mut Ui<'_>) -> i32) -> i32 { guard(name, || live::with(run)) }
 
 pub(crate) fn tipped(response: Response<'_, '_>, tip: Text) -> i32 {
-    let state = response.state();
+    let flags: i32 = flagged(&response.state());
     if let Some(tip) = tip.maybe() {
         response.tip(&tip);
     }
+    flags
+}
 
+pub(super) fn flagged(state: &ItemState) -> i32 {
     [
         (state.m_changed, CHANGED),
         (state.m_clicked, CLICKED),

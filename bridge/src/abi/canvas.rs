@@ -1,16 +1,16 @@
 use super::menu::slot;
-use super::rows::{CHANGED, CLICKED, FOCUSED, HOVERED, STYLES, entry, limited, read, tipped};
+use super::rows::{CHANGED, CLICKED, FOCUSED, HOVERED, STYLES, entry, flagged, limited, read, tipped};
 use crate::guard::guard;
 use crate::keys;
 use crate::live::{self, Scope};
-use crate::text::{Text, answer, borrowed};
+use crate::text::{Text, answer, borrowed, bytes, units};
 use std::cell::RefCell;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 use trellis_gui::host::{Modifiers, PointerButton};
 use trellis_gui::{
-    Backing, Button, Id, ItemState, Layer, Markup, OpenLayer, OpenPlace, Picked, Response, Scrolled, SelectItem,
-    SelectStyle, Sense, Snug, Sprite, TextStyle, Tone, Ui,
+    Backing, Button, CodeCaret, CodeFocus, Id, ItemState, Layer, Markup, OpenLayer, OpenPlace, Picked, Response,
+    Scrolled, SelectItem, SelectStyle, Sense, Snug, Sprite, TextStyle, Tone, Ui,
 };
 use trellis_render::TextureId;
 
@@ -431,6 +431,47 @@ pub extern "C" fn ui_field_at(
 // the next field drawn with the key takes the keyboard
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_field_focus(key: Text) { guard("ui_field_focus", || WANTED.set(Some(key.read()))); }
+
+// utf 16 offsets, focus is two to take the keyboard, one to keep it as it was and zero to let it go
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Caret {
+    pub m_caret: i32,
+    pub m_anchor: i32,
+    pub m_focus: i32,
+}
+
+// one line of code whose caret the host keeps, the new text waits in ui_answer after a change
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_code_at(key: Text, rect: *const [f32; 4], value: Text, limit: i32, caret: *mut Caret) -> i32 {
+    guard("ui_code_at", || {
+        live::with(|ui| {
+            // SAFETY: host pins the struct for the call
+            let Some(caret) = (unsafe { caret.as_mut() }) else {
+                return 0;
+            };
+
+            let mut text: String = value.read();
+            let mut held: CodeCaret = CodeCaret {
+                m_caret: bytes(&text, caret.m_caret),
+                m_anchor: bytes(&text, caret.m_anchor),
+                m_focus: pick(&[CodeFocus::Free, CodeFocus::Held, CodeFocus::Take], caret.m_focus),
+            };
+            let limit: Option<usize> = usize::try_from(limit).ok().filter(|limit| *limit > 0);
+            let state: ItemState = ui.codeAt(key.read(), area(rect), &mut text, limit, &mut held);
+            if state.m_changed {
+                answer(&text);
+            }
+
+            *caret = Caret {
+                m_caret: units(&text, held.m_caret),
+                m_anchor: units(&text, held.m_anchor),
+                m_focus: i32::from(held.m_focus == CodeFocus::Held),
+            };
+            flagged(&state)
+        })
+    })
+}
 
 // a control that fills a rect
 fn placed(name: &str, key: Text, rect: *const [f32; 4], add: impl FnOnce(&mut Ui<'_>) -> i32) -> i32 {
