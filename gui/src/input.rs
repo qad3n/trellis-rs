@@ -138,6 +138,9 @@ impl Shortcut {
 
     pub const fn command(key: Key) -> Self { Self::new(key, Modifiers::COMMAND) }
 
+    // none for a key without a name here
+    pub fn of(key: &KeyInput, mods: Modifiers) -> Option<Self> { Some(Self::new(known(&key.m_key)?, mods)) }
+
     pub fn matches(&self, press: &KeyPress) -> bool { press.m_key == self.m_key && press.m_mods == self.m_mods }
 }
 

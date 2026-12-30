@@ -23,6 +23,7 @@ struct Seen {
     m_tagged: [f32; 2],
     m_popup: [f32; 4],
     m_inner: i32,
+    m_copies: i32,
     m_zoomed: [f32; 4],
     m_large: i32,
     m_after: [f32; 4],
@@ -124,6 +125,8 @@ extern "C" fn page(_: i32, _: i32) {
                 ui_end();
             }
         });
+
+        seen.m_copies += ui_take_key('c' as i32, 2);
 
         let view: [f32; 4] = [x, y + 340.0, width, 80.0];
         let reel: &mut Reel = seen.m_reel.get_or_insert_default();
@@ -283,6 +286,15 @@ fn aHostPlacesAndReadsItsOwnPage() {
     stage.click(x + 400.0, y + 600.0);
 
     SEEN.with_borrow(|seen| assert_eq!((seen.m_inner, seen.m_popup[2]), (1, 0.0)));
+
+    ui_key(session, 306, 1, 0);
+    ui_key(session, 'c' as i32, 1, 0);
+
+    stage.frames(3);
+
+    ui_key(session, 306, 0, 0);
+
+    SEEN.with_borrow(|seen| assert_eq!(seen.m_copies, 1));
 
     // twice the size puts the button at twice its place
     stage.click(1850.0, 1020.0);

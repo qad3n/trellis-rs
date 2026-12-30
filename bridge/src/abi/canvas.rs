@@ -1,11 +1,12 @@
 use super::menu::slot;
 use super::rows::{CHANGED, CLICKED, FOCUSED, HOVERED, STYLES, entry, limited, read, tipped};
 use crate::guard::guard;
+use crate::keys;
 use crate::live::{self, Scope};
 use crate::text::{Text, answer, borrowed};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
-use trellis_gui::host::PointerButton;
+use trellis_gui::host::{Modifiers, PointerButton};
 use trellis_gui::{
     Backing, Button, ItemState, Layer, OpenLayer, OpenPlace, Picked, Response, Scrolled, SelectItem, SelectStyle,
     Sense, Snug, Sprite, TextStyle, Tone, Ui,
@@ -442,6 +443,16 @@ pub extern "C" fn ui_begin_popup(
             live::open(Scope::Popup(open));
             1
         })
+    })
+}
+
+// one when the key went down with these modifiers and nobody else took it, bits as in Pointer
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_take_key(code: i32, mods: i32) -> i32 {
+    guard("ui_take_key", || {
+        let held: Modifiers =
+            Modifiers { m_shift: mods & 1 != 0, m_ctrl: mods & 2 != 0, m_alt: mods & 4 != 0, m_logo: false };
+        live::with(|ui| i32::from(ui.takeKey(&keys::input(code, true, false), held)))
     })
 }
 

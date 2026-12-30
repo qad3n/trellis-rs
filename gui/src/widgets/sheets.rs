@@ -1,6 +1,6 @@
 use super::popup::{self, Side};
 use crate::context::{Exit, Hold, Id, OpenLayer, OpenSheet, Ui};
-use crate::host::PointerButton;
+use crate::host::{KeyInput, Modifiers, PointerButton};
 use crate::input::{Key, Shortcut};
 use crate::motion::Part;
 use crate::paint::{Layer, Tape};
@@ -126,5 +126,10 @@ impl<'f> Ui<'f> {
 
             self.repaint();
         }
+    }
+
+    // a key press nobody else took, none while text is typed
+    pub fn takeKey(&mut self, key: &KeyInput, mods: Modifiers) -> bool {
+        !self.typing() && Shortcut::of(key, mods).is_some_and(|shortcut| self.eventsMut().take(shortcut))
     }
 }
