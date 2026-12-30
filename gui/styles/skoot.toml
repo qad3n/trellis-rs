@@ -67,7 +67,7 @@ track_fill = { edge = "#00000000", normal = { top = "accent", bottom = "accent -
 
 [style.texture]
 rows = ["0101", "1101", "0101", "0111"]
-colors = ["#0c0c0c", "#141414"]
+colors = ["window -5", "window +3"]
 
 [style.field]
 rule = 0.0
@@ -154,9 +154,9 @@ open = "small_strong"
 inset = 0.0
 
 [style.float]
-fill = "#171717"
-edge = "#0c0c0c"
-line = "#3c3c3c"
+fill = "container"
+edge = "border"
+line = "popup_border"
 
 [style.modal]
 button_height = 25.0
@@ -215,7 +215,7 @@ plate = "#1a1a1a"
 
 [style.list]
 fill = "#232323"
-edge = "#0c0c0c"
+edge = "widget_border"
 
 [style.table]
 head = "#222222"
@@ -225,7 +225,7 @@ rule = 1.0
 [style.popup]
 gap = 1.0
 fill = "#232323"
-edge = "#0c0c0c"
+edge = "widget_border"
 
 [style.rows]
 name = "compact"
@@ -338,8 +338,8 @@ check = 8.0
 mark = "box"
 mark_fill = "#ffffff78"
 fill = "#282828"
-edge = "#0c0c0c"
-line = "#3c3c3c"
+edge = "border"
+line = "popup_border"
 
 [style.toast]
 pad_y = 8.0
