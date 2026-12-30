@@ -230,6 +230,21 @@ impl Default for Fonts {
     fn default() -> Self { Self { body: 15.0, compact: 14.0, small: 13.0, popup: 16.0, heading: 17.0, mono: 13.0 } }
 }
 
+impl Fonts {
+    // every size by the share that brings body to this one
+    pub(crate) fn sized(self, body: f32) -> Self {
+        let by: f32 = body / self.body;
+        Self {
+            body,
+            compact: self.compact * by,
+            small: self.small * by,
+            popup: self.popup * by,
+            heading: self.heading * by,
+            mono: self.mono * by,
+        }
+    }
+}
+
 // every colour, gap, size and timing a widget reads
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default = "Theme::flat", deny_unknown_fields)]
@@ -385,6 +400,9 @@ mod tests {
     fn aPartialFileKeepsDefaultsForWhatItLeavesOut() {
         let theme: Theme = Theme::parse("[fonts]\nbody = 15.0\n[palette]\naccent = \"#ff8800\"\n").unwrap();
         assert_eq!(theme.fonts.body, 15.0);
+
+        let small: Fonts = theme.fonts.sized(5.0);
+        assert_eq!((small.body, small.mono * 3.0), (5.0, theme.fonts.mono));
         assert_eq!((theme.sizes, theme.style), (Theme::default().sizes, Theme::default().style));
         assert_eq!(theme.palette.get(Slot::Accent), CUSTOM_ACCENT);
         assert_eq!(theme.palette.get(Slot::AccentHover), shade(CUSTOM_ACCENT, Shade::Hover));

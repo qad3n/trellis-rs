@@ -1,5 +1,6 @@
 use super::{Gui, Id, Ui};
 use crate::layout::{Align, Axis, Memory, Region};
+use crate::theme::Fonts;
 use trellis_core::math::Rect;
 
 const KEY: &str = "zoom";
@@ -9,6 +10,7 @@ const KEY: &str = "zoom";
 #[must_use]
 pub struct OpenZoom {
     m_factor: f32,
+    m_fonts: Fonts,
 }
 
 pub(crate) fn sized(rect: Rect, by: f32) -> Rect { Rect::new(rect.x * by, rect.y * by, rect.w * by, rect.h * by) }
@@ -42,7 +44,8 @@ impl Gui {
 
 impl Ui<'_> {
     // text, widgets and pointer are this many times larger, laid out over the whole screen
-    pub fn beginZoom(&mut self, factor: f32) -> OpenZoom {
+    // type is sized to this body until endZoom, none keeps the theme
+    pub fn beginZoom(&mut self, factor: f32, body: Option<f32>) -> OpenZoom {
         self.flushItem();
 
         let factor: f32 = if factor.is_finite() && factor > 0.0 {
@@ -56,12 +59,18 @@ impl Ui<'_> {
         let memory: Memory = self.memory(id);
         let (screen, gap): (Rect, f32) = (self.screen(), self.theme().spacing.snug);
         self.m_regions.push(Region::new(id, screen, Axis::Vertical, gap, Align::Stretch, None, memory));
-        OpenZoom { m_factor: factor }
+
+        let fonts: Fonts = self.theme().fonts;
+        if let Some(body) = body {
+            self.m_gui.m_theme.fonts = fonts.sized(body);
+        }
+        OpenZoom { m_factor: factor, m_fonts: fonts }
     }
 
     pub fn endZoom(&mut self, open: OpenZoom) {
         self.closeRegion();
 
+        self.m_gui.m_theme.fonts = open.m_fonts;
         self.m_gui.rescale(1.0 / open.m_factor);
     }
 }

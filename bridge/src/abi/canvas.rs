@@ -18,6 +18,9 @@ use trellis_render::TextureId;
 // textures of the host carry this bit in their number
 const HOST_TEXTURE: u32 = 1 << 31;
 
+// body type of overlays in every style
+const OVERLAY_BODY: f32 = 10.0;
+
 // bit of a style whose text shows its tags
 const PLAIN: i32 = 1 << 8;
 
@@ -416,7 +419,7 @@ pub extern "C" fn ui_begin_clip(rect: *const [f32; 4]) {
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_begin_zoom(factor: f32) {
     draw("ui_begin_zoom", |ui| {
-        let open = ui.beginZoom(factor);
+        let open = ui.beginZoom(factor, Some(OVERLAY_BODY));
         live::open(Scope::Zoom(open));
     });
 }
