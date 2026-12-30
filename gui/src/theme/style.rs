@@ -431,7 +431,6 @@ sections! {
         dim: f32 = 0.72,
         title_pad: f32 = 10.0,
         title_left: f32 = 12.0,
-        title_top: f32 = 5.0,
         meta: f32 = 22.0,
         edge: f32 = 2.0,
         edge_taper: f32 = 44.0,

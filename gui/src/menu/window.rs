@@ -8,7 +8,7 @@ use crate::layout::Align;
 use crate::motion::{Clock, Fade, Motion};
 use crate::paint::Painter;
 use crate::response::{ItemState, Sense};
-use crate::text::{Face, TextStyle};
+use crate::text::TextStyle;
 use crate::theme::style::MenuStyle;
 use crate::theme::{Slot, Style, Theme};
 use crate::widgets::edges::{Edges, drawEdges};
@@ -203,23 +203,23 @@ impl Frame {
     pub(crate) fn caption(&self, ui: &mut Ui<'_>, runs: &[(String, Slot)], meta: &str) {
         let skin: Style = ui.theme().style;
         let theme: Theme = *ui.theme();
-        let (face, size): (Face, f32) = (TextStyle::Heading.face(), theme.fonts.heading);
+        let style: TextStyle = TextStyle::Heading;
         let band: Rect = self.band(ui);
         if band.h <= 0.0 {
             return;
         }
 
-        let mut at: Vec2 = band.pos() + Vec2::new(skin.menu.title_left, skin.menu.title_top);
+        let line: Rect = band.splitTop(band.h - theme.sizes.bar).0;
+        let mut rest: Rect = line.splitLeft(skin.menu.title_left).1;
         for (run, slot) in runs {
-            let width: f32 = ui.fonts().measure(face, size, run).x;
+            let width: f32 = ui.fonts().measure(style.face(), style.size(&theme.fonts), run).x;
 
-            ui.painter().text(at, face, size, run, theme.palette.get(*slot));
+            ui.caption(rest, run, style, Align::Start, theme.palette.get(*slot));
 
-            at.x += width;
+            rest = rest.splitLeft(width).1;
         }
 
-        let room: Rect =
-            Rect::new(band.x + skin.menu.title_pad, band.y, band.w - skin.menu.meta, band.h - theme.sizes.bar);
+        let room: Rect = Rect::new(line.x + skin.menu.title_pad, line.y, line.w - skin.menu.meta, line.h);
         ui.caption(room, meta, TextStyle::Body, Align::End, theme.palette.get(Slot::Text));
     }
 }
