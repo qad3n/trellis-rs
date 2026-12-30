@@ -7,6 +7,7 @@ use crate::host::{Clipboard, Commands, Cursor, Modifiers, PointerButton, WindowK
 use crate::input::{Button, Input, Key, Shortcut};
 use crate::layout::{Align, Axis, Memory, Region, Size, Stack};
 use crate::motion::{Flow, Part};
+use crate::paint::grid::snapSize;
 use crate::paint::{Layer, Mark, Painter, Plane};
 use crate::pictures::Picture;
 use crate::response::{ItemState, Response, Sense};
@@ -310,6 +311,9 @@ impl<'f> Ui<'f> {
         let region: &mut Region = self.region();
         region.peek(region.m_next)
     }
+
+    // row height in whole device pixels
+    pub fn pitch(&self, height: f32) -> f32 { snapSize(height, self.m_gui.m_painter.scale()) }
 
     pub(crate) fn pushRegion(&mut self, region: Region) {
         let scale: f32 = self.m_gui.m_painter.scale();

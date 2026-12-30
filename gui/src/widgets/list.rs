@@ -301,7 +301,7 @@ impl<'f> Ui<'f> {
             self.size(size);
         }
 
-        let row: f32 = theme.sizes.row;
+        let row: f32 = self.pitch(theme.sizes.row);
         let reveal: Option<usize> = list.m_reveal.take();
         let mods: Modifiers = self.events().mods();
         let secondary: bool = self.events().button(PointerButton::Secondary).m_pressed;

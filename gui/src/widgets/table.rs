@@ -188,7 +188,7 @@ impl<'f> Ui<'f> {
             table.m_editing = None;
         }
 
-        let height: f32 = theme.sizes.row;
+        let height: f32 = self.pitch(theme.sizes.row);
         let mods: Modifiers = self.events().mods();
         let pointer: Option<Vec2> = self.events().pointer();
         let columns: &[Column] = &table.m_columns;

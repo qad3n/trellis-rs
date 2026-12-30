@@ -93,7 +93,7 @@ impl Ui<'_> {
         }
 
         let theme: Theme = *self.theme();
-        let pitch: f32 = style.height(&skin) + skin.select.gap;
+        let pitch: f32 = self.pitch(style.height(&skin) + skin.select.gap);
         let tall: f32 = pitch * count.min(style.most()) as f32;
         let width: f32 = self.available().w;
         let outer: Rect = self.place(Vec2::new(width, tall + skin.select.inset));

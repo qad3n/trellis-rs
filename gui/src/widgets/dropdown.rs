@@ -105,7 +105,7 @@ impl<'f> Ui<'f> {
                 picked = rows.get(query.m_row).copied();
             }
 
-            let row: f32 = super::menu::rowHeight(ui.theme());
+            let row: f32 = ui.pitch(super::menu::rowHeight(ui.theme()));
             let height: f32 = (rows.len() as f32 * row).min(ui.theme().sizes.popup);
             let show: Option<usize> = reveal.then_some(query.m_row);
             ui.size(Size::Fixed(height)).rows(rows.len(), row, show, Id::new, |ui, index| {
