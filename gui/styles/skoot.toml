@@ -368,8 +368,11 @@ pad_y = 5.0
 
 [style.scroll]
 band = 20.0
+rows = 0.0
+rows_band = 0.0
 track = "#282828"
 thumb = "#414141"
 inset = 1.0
 arrow = "#cdcdcd"
+arrow_shade = "#000000"
 

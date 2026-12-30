@@ -30,6 +30,7 @@ mod arrow {
     // from right side then from the near end
     pub const SIDE: f32 = 17.0;
     pub const END: f32 = 9.0;
+    pub const SHADE: f32 = 1.0;
 }
 
 // which axes a scroll area moves along
@@ -45,6 +46,24 @@ impl Scroll {
     fn vertical(self) -> bool { self != Self::Horizontal }
 
     fn horizontal(self) -> bool { self != Self::Vertical }
+}
+
+// content of scroll area
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Fill {
+    Page,
+    // full width list rows
+    Rows,
+}
+
+impl Fill {
+    // gutter and fade band
+    fn ends(self, look: &ScrollStyle) -> [f32; 2] {
+        match self {
+            Self::Page => [look.gutter, look.band],
+            Self::Rows => [look.beside(), look.rows_band.unwrap_or(look.band)],
+        }
+    }
 }
 
 // offset and sizes one scroll area measured last frame
@@ -176,7 +195,7 @@ impl<'f> Ui<'f> {
         line: impl Fn(usize) -> (&'t str, Slot),
     ) -> Response<'_, 'f> {
         let id: Id = self.makeId("log");
-        self.scrolled(Scroll::Vertical, true, None, |ui, region, view| {
+        self.scrolled(Scroll::Vertical, true, None, Fill::Page, |ui, region, view| {
             let mut heights: LogHeights = std::mem::take(ui.kept::<LogHeights>(id));
             ui.measureLog(&mut heights, count, style, region.w, &line);
 
@@ -264,7 +283,7 @@ impl<'f> Ui<'f> {
     ) -> Response<'_, 'f> {
         let arrivals: Id = self.makeId("arrivals");
         let reveal: Option<Range<f32>> = show.map(|index| index as f32 * row..(index + 1) as f32 * row);
-        self.scrolled(Scroll::Vertical, false, reveal, |ui, region, view| {
+        self.scrolled(Scroll::Vertical, false, reveal, Fill::Rows, |ui, region, view| {
             ui.arrivals(arrivals, count);
 
             let shown: Range<usize> = visible(view.y - region.y, view.h, row, count);
@@ -287,7 +306,7 @@ impl<'f> Ui<'f> {
         } else {
             Align::Stretch
         };
-        self.scrolled(axes, follow, None, |ui, region, _| {
+        self.scrolled(axes, follow, None, Fill::Page, |ui, region, _| {
             let stack: Stack = Stack::vertical().withAlign(align);
             ui.stackAt("content", region, stack, add).1
         })
@@ -299,6 +318,7 @@ impl<'f> Ui<'f> {
         axes: Scroll,
         follow: bool,
         show: Option<Range<f32>>,
+        fill: Fill,
         add: impl FnOnce(&mut Self, Rect, Rect) -> Vec2,
     ) -> Response<'_, 'f> {
         let skin: Style = self.theme().style;
@@ -306,30 +326,23 @@ impl<'f> Ui<'f> {
         let theme: Theme = *self.theme();
         let saved: ScrollState = *self.kept::<ScrollState>(id);
         let bar: f32 = theme.sizes.scrollbar;
+        let [gutter, band]: [f32; 2] = fill.ends(&skin.scroll);
         let room: Rect = self.available();
         let tall: f32 = room.h.max(theme.sizes.popup);
         // a view that only scrolls across grows by its bar so the bar never covers the last row
         let across: bool = !axes.vertical() && axes.horizontal() && saved.m_content.x > room.w;
         let (idX, idY): (Id, Id) = (id.with("x"), id.with("y"));
-        let below: f32 = if across {
-            bar + skin.scroll.gutter
-        } else {
-            0.0
-        };
+        let below: f32 = if across { bar + gutter } else { 0.0 };
         let desired: Vec2 = Vec2::new(saved.m_content.x.min(room.w), saved.m_content.y.min(tall) + below);
         let rect: Rect = self.place(desired);
         let overY: bool = axes.vertical() && saved.m_content.y > rect.h;
         let lightY: f32 = self.presence(idY.with("presence"), overY, spring::extent(bar, rect.h));
         let showY: bool = overY || lightY > bar::FAINT;
-        let overX: bool =
-            axes.horizontal() && saved.m_content.x > rect.w - if showY { bar + skin.scroll.gutter } else { 0.0 };
+        let overX: bool = axes.horizontal() && saved.m_content.x > rect.w - if showY { bar + gutter } else { 0.0 };
         let lightX: f32 = self.presence(idX.with("presence"), overX, spring::extent(rect.w, bar));
         let showX: bool = overX || lightX > bar::FAINT;
-        let gutter: Vec2 = Vec2::new(
-            if showY { bar + skin.scroll.gutter } else { 0.0 },
-            if showX { bar + skin.scroll.gutter } else { 0.0 },
-        );
-        let view: Rect = Rect::fromPosSize(rect.pos(), (rect.size() - gutter).max(Vec2::ZERO));
+        let sides: Vec2 = Vec2::new(if showY { bar + gutter } else { 0.0 }, if showX { bar + gutter } else { 0.0 });
+        let view: Rect = Rect::fromPosSize(rect.pos(), (rect.size() - sides).max(Vec2::ZERO));
         let hover: ItemState = self.interact(id, rect, Sense::hover());
 
         let limit: Vec2 = (saved.m_content - view.size()).max(Vec2::ZERO);
@@ -383,7 +396,7 @@ impl<'f> Ui<'f> {
         } else {
             self.m_gui.m_reveal = outer;
         }
-        self.edges(view, shown, (content - view.size()).max(Vec2::ZERO));
+        self.edges(view, shown, (content - view.size()).max(Vec2::ZERO), band);
 
         self.painter().popClip();
 
@@ -426,10 +439,10 @@ impl<'f> Ui<'f> {
     }
 
     // bands at the view's edges fading in while more content lies past them
-    fn edges(&mut self, view: Rect, shown: Vec2, limit: Vec2) {
+    fn edges(&mut self, view: Rect, shown: Vec2, limit: Vec2, band: f32) {
         let skin: Style = self.theme().style;
         let theme: Theme = *self.theme();
-        let band: f32 = skin.scroll.band.min(view.h * 0.5);
+        let band: f32 = band.min(view.h * 0.5);
         let ground: Color = self.m_gui.m_ground.unwrap_or(theme.panelFill());
         let backdrop: Color = ground.over(theme.palette.get(Slot::Window));
         let above: f32 = (shown.y / skin.scroll.band).clamp(0.0, 1.0);
@@ -441,8 +454,9 @@ impl<'f> Ui<'f> {
             }
 
             // slices follow the curve between their edges
+            let slices: usize = if band > 0.0 { fade::SLICES } else { 0 };
             let slice: f32 = band / fade::SLICES as f32;
-            for index in 0..fade::SLICES {
+            for index in 0..slices {
                 let near = |step: usize| backdrop.faded(strength * edgeWeight(step as f32 / fade::SLICES as f32));
                 let (from, to): (Color, Color) = (near(index), near(index + 1));
                 let depth: f32 = slice * index as f32;
@@ -459,9 +473,17 @@ impl<'f> Ui<'f> {
                 painter.gradient(Rect::new(view.x, y, view.w, slice), colors);
             }
 
-            if let Some(tint) = skin.scroll.arrow {
-                glyph::pointer(painter, arrowAt(view, top), top, tint.color(&theme.palette).faded(strength));
+            let Some(tint) = skin.scroll.arrow else {
+                continue;
+            };
+
+            let area: Rect = arrowAt(view, top);
+            if let Some(shade) = skin.scroll.arrow_shade {
+                let step: f32 = if top { arrow::SHADE } else { -arrow::SHADE };
+                let behind: Rect = area.translated(Vec2::new(0.0, step));
+                glyph::pointer(painter, behind, top, shade.color(&theme.palette).faded(strength));
             }
+            glyph::pointer(painter, area, top, tint.color(&theme.palette).faded(strength));
         }
     }
 

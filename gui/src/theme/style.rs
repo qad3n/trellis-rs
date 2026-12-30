@@ -568,6 +568,9 @@ sections! {
         band: f32 = 32.0,
         taper: f32 = 12.0,
         gutter: f32 = 6.0,
+        // same beside list rows
+        rows: Option<f32> = None,
+        rows_band: Option<f32> = None,
         // solid bar in place of the faint one
         track: Option<Tint> = None,
         thumb: Option<Tint> = None,
@@ -575,6 +578,8 @@ sections! {
         inset: f32 = 0.0,
         // arrow at an end with more content past it
         arrow: Option<Tint> = None,
+        // dark line behind arrow
+        arrow_shade: Option<Tint> = None,
     }
     section: SectionStyle {
         header: HeaderShape = HeaderShape::Band,
@@ -761,6 +766,10 @@ impl BlocksStyle {
 
 impl CardStyle {
     pub(crate) fn pad(&self, usual: f32) -> Vec2 { Vec2::new(self.pad_x.unwrap_or(usual), self.pad_y.unwrap_or(usual)) }
+}
+
+impl ScrollStyle {
+    pub(crate) fn beside(&self) -> f32 { self.rows.unwrap_or(self.gutter) }
 }
 
 impl CheckStyle {

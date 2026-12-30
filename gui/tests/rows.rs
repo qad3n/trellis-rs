@@ -2,8 +2,8 @@ use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 use trellis_gui::headless::{Capture, Role, Script, Shot, Widget, runUi};
 use trellis_gui::{
-    Action, Bind, Choices, GuiError, Key, KeyChord, KeyMode, Picked, Preset, Rolled, SelectItem, SelectStyle, Size,
-    Slot, Theme, Ui, Unit,
+    Action, Bind, Choices, GuiError, Key, KeyChord, KeyMode, List, Picked, Preset, Rolled, SelectItem, SelectStyle,
+    Size, Slot, Theme, Ui, Unit,
 };
 
 const PASSWORD: &str = "hunter2";
@@ -314,6 +314,27 @@ fn aDisabledButtonKeepsItsBox() {
     assert_eq!(corner("Off"), corner("On"));
     assert_eq!(corner("Shut"), corner("On"));
     assert_eq!(corner("Send"), corner("On"));
+}
+
+#[test]
+fn aListJoinsItsSearchField() {
+    let theme: Theme = Preset::Skoot.theme().unwrap();
+    let mut list: List = List::new();
+    let mut search: String = String::new();
+    let capture: Capture = drive(&["wait:3"], |ui| {
+        ui.setTheme(theme).unwrap();
+
+        ui.listSearch(&mut list, &mut search, "Find", "");
+        ui.size(Size::Fixed(60.0)).list(&mut list, 12, |index| format!("Row {index}"));
+    })
+    .unwrap();
+
+    let place = |label: &str| find(&capture, label).unwrap().m_rect;
+    assert_eq!(place("Row 0").y, place("Find").bottom() - theme.sizes.border);
+    assert_eq!(place("Row 1").y - place("Row 0").y, theme.style.list.row.unwrap());
+
+    // plate reaches scroll bar
+    assert_eq!(place("Row 0").right(), place("Find").right() - theme.sizes.scrollbar);
 }
 
 #[test]

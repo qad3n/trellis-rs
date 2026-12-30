@@ -98,7 +98,7 @@ impl Ui<'_> {
         let width: f32 = self.available().w;
         let outer: Rect = self.place(Vec2::new(width, tall + skin.select.inset));
         let bar: f32 = if count > style.most() {
-            theme.sizes.scrollbar + skin.scroll.gutter
+            theme.sizes.scrollbar + skin.scroll.beside()
         } else {
             0.0
         };
