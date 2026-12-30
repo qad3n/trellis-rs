@@ -19,7 +19,9 @@ impl Gui {
         let by: f32 = 1.0 / factor;
 
         self.m_painter.rescale(factor);
+
         self.m_fonts.borrow_mut().setScale(self.m_painter.scale());
+
         self.m_input.rescale(by);
 
         self.m_screen = self.m_screen.scaled(by);
@@ -56,7 +58,7 @@ impl Ui<'_> {
         let id: Id = self.makeId(KEY);
         let memory: Memory = self.memory(id);
         let (screen, gap): (Rect, f32) = (self.screen(), self.theme().spacing.snug);
-        self.m_regions.push(Region::new(id, screen, Axis::Vertical, gap, Align::Stretch, None, memory));
+        self.pushRegion(Region::new(id, screen, Axis::Vertical, gap, Align::Stretch, None, memory));
 
         let fonts: Fonts = self.theme().fonts;
         if let Some(body) = body {
@@ -69,6 +71,7 @@ impl Ui<'_> {
         self.closeRegion();
 
         self.m_gui.m_theme.fonts = open.m_fonts;
+
         self.m_gui.rescale(1.0 / open.m_factor);
     }
 }

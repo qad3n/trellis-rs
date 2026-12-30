@@ -86,14 +86,14 @@ impl<'f> Ui<'f> {
         let screen: Rect = gui.m_screen;
         let id: Id = Id::new(ROOT_KEY);
         let memory: Memory = *gui.m_storage.get::<Memory>(id);
-        let gap: f32 = gui.m_theme.spacing.snug;
+        let (gap, scale): (f32, f32) = (gui.m_theme.spacing.snug, gui.m_painter.scale());
         Self {
             m_gui: gui,
             m_commands: commands,
             m_clipboard: clipboard,
             m_gpu: gpu,
             m_window: window,
-            m_root: Region::new(id, screen, Axis::Vertical, gap, Align::Stretch, None, memory),
+            m_root: Region::new(id, screen, Axis::Vertical, gap, Align::Stretch, None, memory).fitted(scale),
             m_regions: Vec::new(),
             m_ids: Vec::new(),
             m_disabled: 0,
@@ -309,6 +309,11 @@ impl<'f> Ui<'f> {
     pub fn available(&mut self) -> Rect {
         let region: &mut Region = self.region();
         region.peek(region.m_next)
+    }
+
+    pub(crate) fn pushRegion(&mut self, region: Region) {
+        let scale: f32 = self.m_gui.m_painter.scale();
+        self.m_regions.push(region.fitted(scale));
     }
 
     // takes room for an item of the desired size in the current stack

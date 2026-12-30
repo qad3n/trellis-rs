@@ -36,7 +36,7 @@ impl Ui<'_> {
         let size: Size = std::mem::take(&mut parent.m_next);
         let outer: Rect = parent.peek(size);
         let region: Region = build(id, outer.insetBy(padding), memory);
-        self.m_regions.push(region);
+        self.pushRegion(region);
         size
     }
 
@@ -153,7 +153,7 @@ impl Ui<'_> {
             let column: Id = id.with(index);
             let memory: Memory = self.memory(column);
             let rect: Rect = Rect::new(x, outer.y, width, outer.h);
-            self.m_regions.push(Region::new(column, rect, Axis::Vertical, gap, Align::Stretch, None, memory));
+            self.pushRegion(Region::new(column, rect, Axis::Vertical, gap, Align::Stretch, None, memory));
 
             // content wider than its column is cut at the edge instead of drawing over the next one
             self.m_gui.m_painter.pushClip(Rect::new(x, sight.y, width, sight.h));

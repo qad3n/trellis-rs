@@ -99,7 +99,7 @@ impl Ui<'_> {
 
         let id: Id = self.makeId(key);
         let memory: Memory = self.memory(id);
-        self.m_regions.push(build(id, memory));
+        self.pushRegion(build(id, memory));
         OpenPlace { m_id: id, m_rect: rect }
     }
 

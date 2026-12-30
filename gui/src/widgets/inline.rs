@@ -164,7 +164,7 @@ impl<'f> Ui<'f> {
             Region::new(area, room, Axis::Horizontal, skin.inline.gap, Align::Center, Some(row.h), memory);
         let closed: Option<Region> = self.faded(light, |ui| {
             ui.id(area, |ui| {
-                ui.m_regions.push(region);
+                ui.pushRegion(region);
 
                 add(ui);
                 ui.closeRegion()

@@ -1,4 +1,5 @@
 use crate::context::Id;
+use crate::paint::grid::roundHalfUp;
 use crate::theme::Space;
 use trellis_core::Vec2;
 use trellis_core::math::Rect;
@@ -135,6 +136,8 @@ pub(crate) struct Region {
     pub(crate) m_single: bool,
     m_axis: Axis,
     m_gap: f32,
+    // device pixels per unit
+    m_scale: f32,
     m_align: Align,
     m_cross: f32,
     // the height a row keeps however short its items are
@@ -190,6 +193,7 @@ impl Region {
             m_single: false,
             m_axis: axis,
             m_gap: gap,
+            m_scale: 0.0,
             m_align: align,
             m_cross: cross,
             m_least: 0.0,
@@ -240,6 +244,22 @@ impl Region {
         self
     }
 
+    // rows start and end on whole device pixels
+    pub(crate) fn fitted(mut self, scale: f32) -> Self {
+        self.m_scale = scale;
+        self.m_gap = self.whole(self.m_gap);
+        self
+    }
+
+    // equal rows get equal pixels
+    fn whole(&self, length: f32) -> f32 {
+        if self.m_scale > 0.0 && self.m_axis == Axis::Vertical {
+            roundHalfUp(length * self.m_scale) / self.m_scale
+        } else {
+            length
+        }
+    }
+
     pub(crate) fn axis(&self) -> Axis { self.m_axis }
 
     // a row whose items asked for more than its width and so broke onto more lines
@@ -277,11 +297,11 @@ impl Region {
     }
 
     fn start(&self) -> f32 {
-        if self.m_count > 0 {
+        self.whole(if self.m_count > 0 {
             self.m_cursor + self.m_gap
         } else {
             self.m_cursor
-        }
+        })
     }
 
     fn available(&self) -> f32 { self.m_axis.main(self.m_rect.size()) }
@@ -331,6 +351,7 @@ impl Region {
         self.want(size, asked);
 
         let main: f32 = self.fitMain(size, asked);
+        let main: f32 = self.whole(main);
         let start: f32 = self.start();
         let wanted: f32 = self.m_axis.cross(desired);
         self.m_line = self.m_line.max(wanted);
@@ -428,14 +449,15 @@ impl Region {
     }
 
     fn placeCell(&mut self, desired: Vec2) -> Rect {
+        let height: f32 = self.whole(desired.y);
         let Some(grid) = &mut self.m_grid else {
-            return Rect::new(self.m_rect.x, self.m_rect.y, desired.x, desired.y);
+            return Rect::new(self.m_rect.x, self.m_rect.y, desired.x, height);
         };
 
         let x: f32 = grid.m_column as f32 * (grid.m_width + self.m_gap);
-        let rect: Rect = Rect::new(self.m_rect.x + x, self.m_rect.y + grid.m_top, grid.m_width, desired.y);
+        let rect: Rect = Rect::new(self.m_rect.x + x, self.m_rect.y + grid.m_top, grid.m_width, height);
 
-        grid.m_height = grid.m_height.max(desired.y);
+        grid.m_height = grid.m_height.max(height);
         grid.m_column += 1;
         if grid.m_column == grid.m_columns {
             grid.m_top += grid.m_height + self.m_gap;
@@ -586,6 +608,21 @@ mod tests {
         assert_eq!(first, Rect::new(0.0, 0.0, WIDTH, 20.0));
         assert_eq!(second, Rect::new(35.0, 28.0, 30.0, 10.0));
         assert_eq!(region.content(), Vec2::new(WIDTH, 38.0));
+    }
+
+    #[test]
+    fn rowsOfAColumnLandOnWholeDevicePixels() {
+        for scale in [1.1, 1.25, 1.5] {
+            let mut region: Region = column(Memory::default()).fitted(scale);
+            let rows: Vec<Rect> =
+                (0..9).map(|_| region.place(Size::Auto, Vec2::new(30.0, 13.3), Align::Stretch)).collect();
+            for row in &rows {
+                let top: f32 = row.y * scale;
+                assert!((top - top.round()).abs() < 0.001, "{scale} {top}");
+
+                assert_eq!(row.h, rows[0].h);
+            }
+        }
     }
 
     #[test]
