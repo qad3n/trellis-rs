@@ -104,7 +104,7 @@ impl<'f> Ui<'f> {
         let wraps: bool = wanted > most || text.contains('\n');
         let written: f32 = wanted.min(most);
         let tall: f32 = if wraps {
-            self.fonts().measureWrapped(skin.inline.text.face(), skin.inline.text.size(&theme.fonts), text, written).y
+            self.linesSize((skin.inline.text.face(), skin.inline.text.size(&theme.fonts)), text, written).y
                 + skin.inline.pad
         } else {
             0.0
@@ -192,7 +192,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, flag: &Flag) {
     let ink: Color = theme.palette.get(if over { Slot::HoverText } else { Slot::Text });
     let left: f32 = square.right() + skin.check.room(theme.spacing.sm);
     let at: Vec2 = Vec2::new(left, rect.y + skin.inline.pad * 0.5 - skin.check.lift);
-    ui.painter().textWrapped(at, face, skin.inline.text.size(&theme.fonts), rect.right() - left, &flag.m_text, ink);
+    ui.linesAt(at, (face, skin.inline.text.size(&theme.fonts)), &flag.m_text, rect.right() - left, ink);
 
     let lit: f32 = super::ring(ui, state);
     let accent: Color = theme.palette.get(Slot::Accent).faded(lit);

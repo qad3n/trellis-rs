@@ -54,7 +54,7 @@ impl<'f> Ui<'f> {
         let wraps: bool = !self.region().yields() && single.x + layout::SLACK > room && room > 0.0;
         let label: Vec2 = if wraps {
             let (face, size): (Face, f32) = (skin.check.text.face(), skin.check.text.size(&theme.fonts));
-            Vec2::new(room, self.fonts().measureWrapped(face, size, text, room).y)
+            Vec2::new(room, self.linesSize((face, size), text, room).y)
         } else {
             Vec2::new(single.x + layout::SLACK, 0.0)
         };
@@ -146,7 +146,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, on: bool, mark: Ch
     let ink: Color = theme.palette.get(if over { Slot::HoverText } else { Slot::Text });
     if wraps {
         let at: Vec2 = Vec2::new(left, rect.y + skin.check.edge - skin.touch.lift - skin.check.lift);
-        ui.painter().textWrapped(at, face, size, room, text, ink);
+        ui.linesAt(at, (face, size), text, room, ink);
     } else {
         ui.caption(Rect::new(left, rect.y - skin.check.lift, room, rect.h), text, skin.check.text, Align::Start, ink);
     }

@@ -42,7 +42,7 @@ impl<'f> Ui<'f> {
         } else {
             let size: f32 = skin.info.value.size(&self.theme().fonts);
             let wrap: f32 = (width - skin.info.indent).max(0.0);
-            let tall: f32 = self.fonts().measureWrapped(skin.info.value.face(), size, value, wrap).y;
+            let tall: f32 = self.linesSize((skin.info.value.face(), size), value, wrap).y;
             let below: f32 = tall.max(skin.info.row);
             let rect: Rect = self.place(Vec2::new(width, skin.info.stacked + below));
 
@@ -52,7 +52,7 @@ impl<'f> Ui<'f> {
 
             self.caption(Rect::new(rect.x, rect.y, rect.w, skin.info.row), label, skin.rows.name, Align::Start, ink);
 
-            self.painter().textWrapped(at, skin.info.value.face(), size, wrap, value, muted);
+            self.linesAt(at, (skin.info.value.face(), size), value, wrap, muted);
             self.interact(id, rect, Sense::hover())
         };
         self.add(state, Look::None).said(Role::Label, label, value)
@@ -101,12 +101,12 @@ impl<'f> Ui<'f> {
         let skin: Style = self.theme().style;
         let id: Id = self.makeId(("note", text));
         let width: f32 = self.available().w;
-        let measured: Vec2 = self.fonts().measureWrapped(Face::Sans, skin.note.size, text, width);
+        let measured: Vec2 = self.linesSize((Face::Sans, skin.note.size), text, width);
         let rect: Rect = self.place(Vec2::new(width, measured.y));
 
         self.trail(skin.note.gap);
 
-        self.painter().textWrapped(rect.pos(), Face::Sans, skin.note.size, rect.w, text, color);
+        self.linesAt(rect.pos(), (Face::Sans, skin.note.size), text, rect.w, color);
 
         let state: ItemState = self.interact(id, rect, Sense::hover());
         self.add(state, Look::None).said(Role::Label, text, "")

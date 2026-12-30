@@ -68,7 +68,7 @@ impl<'f> Ui<'f> {
         let desired: Vec2 = match wrap {
             Some(width) => {
                 let size: f32 = style.size(&self.theme().fonts);
-                self.fonts().measureWrapped(style.face(), size, text, width)
+                self.linesSize((style.face(), size), text, width)
             }
 
             None if cut => Vec2::new(single.x.min(self.available().w), single.y),
@@ -158,7 +158,8 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &Text) {
     }
 
     match text.m_wrap {
-        Some(width) => ui.painter().textWrapped(origin, face, size, width, &text.m_text, color),
+        Some(width) => ui.linesAt(origin, (face, size), &text.m_text, width, color),
+        None if ui.captionTagged(rect, &text.m_text, text.m_style, 0.0, color) => {}
         None => {
             let shown: String = ui.fit(face, size, &text.m_text, rect.w);
             ui.painter().text(origin, face, size, &shown, color);

@@ -26,11 +26,11 @@ impl<'f> Ui<'f> {
         let fonts: Fonts = self.theme().fonts;
         let (body, compact): (f32, f32) = (skin.banner.title.size(&fonts), skin.banner.detail.size(&fonts));
         let (heading, plain): (Face, Face) = (skin.banner.title.face(), skin.banner.detail.face());
-        let top: f32 = self.fonts().measureWrapped(heading, body, title, wrap).y;
+        let top: f32 = self.linesSize((heading, body), title, wrap).y;
         let below: f32 = if detail.is_empty() {
             0.0
         } else {
-            skin.banner.gap + self.fonts().measureWrapped(plain, compact, detail, wrap).y
+            skin.banner.gap + self.linesSize((plain, compact), detail, wrap).y
         };
         let rect: Rect = self.place(Vec2::new(width, skin.banner.y * 2.0 + top + below));
         let muted: Color = self.color(Slot::MutedText);
@@ -39,10 +39,10 @@ impl<'f> Ui<'f> {
             ui.rowAccent(rect, color);
 
             let at: Vec2 = Vec2::new(rect.x + skin.banner.left, rect.y + skin.banner.y);
-            ui.painter().textWrapped(at, heading, body, wrap, title, color);
+            ui.linesAt(at, (heading, body), title, wrap, color);
             if !detail.is_empty() {
                 let under: Vec2 = at + Vec2::new(0.0, top + skin.banner.gap);
-                ui.painter().textWrapped(under, plain, compact, wrap, detail, muted);
+                ui.linesAt(under, (plain, compact), detail, wrap, muted);
             }
         });
 
@@ -60,7 +60,7 @@ impl<'f> Ui<'f> {
         let width: f32 = self.available().w;
         let wrap: f32 = (width - lead).max(0.0);
         let (face, size): (Face, f32) = (skin.loading.text.face(), skin.loading.text.size(&self.theme().fonts));
-        let tall: f32 = self.fonts().measureWrapped(face, size, text, wrap).y;
+        let tall: f32 = self.linesSize((face, size), text, wrap).y;
         let rect: Rect = self.place(Vec2::new(width, tall.max(skin.loading.row)));
         let accent: Color = self.color(Slot::Accent);
         let top: f32 = rect.y + (skin.loading.row - skin.loading.dot_size) * 0.5;
@@ -68,7 +68,7 @@ impl<'f> Ui<'f> {
             let dot: Rect = Rect::new(rect.x + index as f32 * pitch, top, skin.loading.dot_size, skin.loading.dot_size);
             self.painter().rect(dot, accent.withAlpha(skin.loading.dot_alpha));
         }
-        self.painter().textWrapped(Vec2::new(rect.x + lead, rect.y), face, size, wrap, text, accent);
+        self.linesAt(Vec2::new(rect.x + lead, rect.y), (face, size), text, wrap, accent);
 
         let state: ItemState = self.interact(id, rect, Sense::hover());
         self.add(state, Look::None).said(Role::Label, text, "")
