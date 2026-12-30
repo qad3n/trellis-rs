@@ -124,6 +124,52 @@ impl Ui<'_> {
         base.measure(&mut self.fonts(), &Markup::parse(source), wrap)
     }
 
+    fn tagged(&self, text: &str) -> bool { self.m_gui.m_tags && Markup::marked(text) }
+
+    // size of text in lines of a width
+    pub(crate) fn linesSize(&mut self, (face, size): (Face, f32), text: &str, wrap: f32) -> Vec2 {
+        if !self.tagged(text) {
+            return self.fonts().measureWrapped(face, size, text, wrap);
+        }
+
+        Base { m_face: face, m_size: size }.measure(&mut self.fonts(), &Markup::parse(text), Some(wrap))
+    }
+
+    // text in lines of a width from a top left corner down
+    pub(crate) fn linesAt(&mut self, at: Vec2, (face, size): (Face, f32), text: &str, wrap: f32, color: Color) {
+        if !self.tagged(text) {
+            self.painter().textWrapped(at, face, size, wrap, text, color);
+            return;
+        }
+
+        let markup: Markup = Markup::parse(text);
+        Base { m_face: face, m_size: size }.draw(self, &markup, at, (wrap, 0.0), Some(wrap), (color, None));
+    }
+
+    // size of one line without a tag counted
+    pub(crate) fn lineSize(&mut self, style: TextStyle, text: &str) -> Vec2 {
+        if self.tagged(text) {
+            return self.richSize(text, style, None);
+        }
+
+        let size: f32 = style.size(&self.theme().fonts);
+        self.fonts().measure(style.face(), size, text)
+    }
+
+    // a caption whose tags colour it, false when it has none
+    pub(crate) fn captionTagged(&mut self, rect: Rect, text: &str, style: TextStyle, align: f32, color: Color) -> bool {
+        if !self.tagged(text) {
+            return false;
+        }
+
+        let lift: f32 = self.theme().style.touch.lift;
+        let raised: Rect = Rect::new(rect.x, rect.y - lift, rect.w, rect.h);
+        if self.richAt(raised, text, style, Vec2::new(align, 0.5), Snug::Shrink, (color, None)) {
+            self.m_cut = Some(text.to_string());
+        }
+        true
+    }
+
     // text with tags in a rect of the caller, align runs from zero to one on both axes, true when some was cut
     pub fn richAt(
         &mut self,

@@ -89,7 +89,9 @@ impl Session {
 
         let mut store: Store = Store::new();
         let fonts: FontSet = FontSet::loadWith(&faces(sans, bold), &mut store)?;
-        let gui: Gui = Gui::withFonts(Rc::new(RefCell::new(fonts)), Preset::default().theme()?)?;
+        let mut gui: Gui = Gui::withFonts(Rc::new(RefCell::new(fonts)), Preset::default().theme()?)?;
+        gui.setTags(true);
+
         let mut commands: Commands = Commands::default();
         let window: WindowKey = commands.reserve();
         let core: Core = Core {

@@ -19,6 +19,8 @@ struct Seen {
     m_tab: i32,
     m_under: i32,
     m_reaches: i32,
+    m_tag: [f32; 2],
+    m_tagged: [f32; 2],
     m_zoomed: [f32; 4],
     m_large: i32,
     m_after: [f32; 4],
@@ -98,6 +100,8 @@ extern "C" fn page(_: i32, _: i32) {
             });
         });
         text("Tag", |label| ui_tag_at(&line(6.0), label, &INK));
+        text("Tag", |label| ui_tag_size(label, &mut seen.m_tag));
+        text("<color=#ff0000>Tag</color>", |label| ui_tag_size(label, &mut seen.m_tagged));
         text("Nothing", |title| {
             text("Here", |message| ui_empty_at(&[x, y + 210.0, width, 120.0], title, message, NONE))
         });
@@ -204,6 +208,7 @@ fn aHostPlacesAndReadsItsOwnPage() {
     assert!(width > 300.0 && height > 300.0);
 
     SEEN.with_borrow(|seen| {
+        assert_eq!(seen.m_tag, seen.m_tagged);
         assert!(seen.m_width > 60.0 && seen.m_wrapped > 30.0 && seen.m_cut == 1);
     });
 

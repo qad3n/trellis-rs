@@ -88,6 +88,8 @@ pub struct Gui {
     pub(crate) m_reveal: Option<Rect>,
     // fill behind the content being drawn, panel fill while unset
     pub(crate) m_ground: Option<Color>,
+    // captions and notes read their tags
+    pub(crate) m_tags: bool,
     // outlines every region so layout faults show on screen
     pub(crate) m_debug: bool,
     pub(crate) m_toasts: Toasts,
@@ -153,6 +155,7 @@ impl Gui {
             m_carried: None,
             m_reveal: None,
             m_ground: None,
+            m_tags: false,
             m_debug: false,
             m_toasts: Toasts::default(),
             m_popupRects: Vec::new(),
@@ -196,6 +199,9 @@ impl Gui {
 
     // animation on, reduced motion and speed for every window sharing this one from their next frame
     pub fn setPrefs(&mut self, prefs: Prefs) { self.m_common.borrow_mut().m_prefs = prefs.clamped(); }
+
+    // b, size and color tags in the text of any widget but fields
+    pub fn setTags(&mut self, tags: bool) { self.m_tags = tags; }
 
     pub fn zoom(&self) -> f32 { self.m_common.borrow().m_zoom }
 

@@ -79,6 +79,9 @@ impl Markup {
     // text from outside that must not open tags
     pub fn escape(text: &str) -> String { text.replace(OPEN, &format!("{OPEN}{GUARD}")) }
 
+    // true when the text may hold a tag
+    pub(crate) fn marked(text: &str) -> bool { text.contains(OPEN) }
+
     pub(crate) fn parse(source: &str) -> Self {
         let mut markup: Self = Self::default();
         let mut open: Vec<Tag> = Vec::new();

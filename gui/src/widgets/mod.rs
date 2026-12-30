@@ -302,6 +302,10 @@ impl Ui<'_> {
             return;
         }
 
+        if self.captionTagged(rect, text, style, aligned(align, 1.0, 0.0), color) {
+            return;
+        }
+
         let (face, size): (Face, f32) = (style.face(), style.size(&self.theme().fonts));
         let fitted: Fitted = self.fonts().fitted(face, size, text, rect.size());
         if fitted.m_text.len() != text.len() {

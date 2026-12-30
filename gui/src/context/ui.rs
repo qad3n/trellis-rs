@@ -222,10 +222,7 @@ impl<'f> Ui<'f> {
         self.m_gui.m_fonts.borrow_mut().file(&full, self.m_gpu)
     }
 
-    pub fn measure(&mut self, style: TextStyle, text: &str) -> Vec2 {
-        let size: f32 = style.size(&self.m_gui.m_theme.fonts);
-        self.m_gui.m_fonts.borrow_mut().measure(style.face(), size, text)
-    }
+    pub fn measure(&mut self, style: TextStyle, text: &str) -> Vec2 { self.lineSize(style, text) }
 
     pub fn lastRect(&self, id: Id) -> Option<Rect> { self.m_gui.m_lastRects.get(&id).copied() }
 
@@ -693,7 +690,7 @@ impl<'f> Ui<'f> {
         let style: TextStyle = TextStyle::Small;
         let size: f32 = style.size(&theme.fonts);
         let wrap: f32 = theme.sizes.tip_width;
-        let measured: Vec2 = self.m_gui.m_fonts.borrow_mut().measureWrapped(style.face(), size, &text, wrap);
+        let measured: Vec2 = self.linesSize((style.face(), size), &text, wrap);
         let content: Vec2 = Vec2::new((measured.x + skin.tip.slack).min(wrap), measured.y + skin.tip.slack);
         let bounds: Vec2 = content + pad * 2.0;
         let rect: Rect =
@@ -707,7 +704,7 @@ impl<'f> Ui<'f> {
                 widgets::tipBox(painter, &theme, rect);
 
                 let origin: Vec2 = rect.pos() + pad - Vec2::new(0.0, skin.touch.lift);
-                painter.textWrapped(origin, style.face(), size, wrap, &text, theme.palette.get(Slot::Text));
+                ui.linesAt(origin, (style.face(), size), &text, wrap, theme.palette.get(Slot::Text));
             });
         });
         self.m_gui.m_painter.setLayer(previous);
