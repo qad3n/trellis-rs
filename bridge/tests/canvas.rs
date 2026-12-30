@@ -21,6 +21,8 @@ struct Seen {
     m_reaches: i32,
     m_tag: [f32; 2],
     m_tagged: [f32; 2],
+    m_popup: [f32; 4],
+    m_inner: i32,
     m_zoomed: [f32; 4],
     m_large: i32,
     m_after: [f32; 4],
@@ -104,6 +106,23 @@ extern "C" fn page(_: i32, _: i32) {
         text("<color=#ff0000>Tag</color>", |label| ui_tag_size(label, &mut seen.m_tagged));
         text("Nothing", |title| {
             text("Here", |message| ui_empty_at(&[x, y + 210.0, width, 120.0], title, message, NONE))
+        });
+
+        text("pop", |key| {
+            let anchor: [f32; 4] = [x, y + 430.0, 120.0, 20.0];
+            text("More", |label| ui_popup_box(key, &anchor, label, NONE, 1));
+
+            seen.m_popup = [0.0; 4];
+            if ui_begin_popup(key, &anchor, 200.0, 60.0, &mut seen.m_popup) != 0 {
+                let [left, top, _, _]: [f32; 4] = seen.m_popup;
+                text("Inner", |label| {
+                    if ui_button_at(&[left + 5.0, top + 5.0, 80.0, 20.0], label, NONE, 0, 1) & 2 != 0 {
+                        seen.m_inner += 1;
+                    }
+                });
+
+                ui_end();
+            }
         });
 
         let view: [f32; 4] = [x, y + 340.0, width, 80.0];
@@ -250,6 +269,20 @@ fn aHostPlacesAndReadsItsOwnPage() {
     stage.frames(30);
 
     SEEN.with_borrow(|seen| assert_eq!(seen.m_reel.unwrap().m_offset, 0.0));
+
+    stage.click(x + 20.0, y + 440.0);
+
+    let [left, top, wide, _]: [f32; 4] = SEEN.with_borrow(|seen| seen.m_popup);
+    assert!(wide == 200.0 && top > y + 440.0);
+
+    stage.frames(30);
+    stage.click(left + 20.0, top + 15.0);
+
+    SEEN.with_borrow(|seen| assert!(seen.m_inner == 1 && seen.m_popup[2] == 200.0));
+
+    stage.click(x + 400.0, y + 600.0);
+
+    SEEN.with_borrow(|seen| assert_eq!((seen.m_inner, seen.m_popup[2]), (1, 0.0)));
 
     // twice the size puts the button at twice its place
     stage.click(1850.0, 1020.0);

@@ -12,6 +12,14 @@ struct Sheet {
     m_shift: f32,
 }
 
+// a sheet still drawing its content
+#[derive(Debug)]
+#[must_use]
+pub(crate) struct OpenSheet {
+    m_alpha: f32,
+    m_covered: bool,
+}
+
 impl Ui<'_> {
     // true when the surface drew last frame, so a fresh one can start its opening from nothing
     fn shownBefore(&self, id: Id) -> bool { self.m_gui.m_lastExits.contains_key(&id) }
@@ -67,6 +75,14 @@ impl Ui<'_> {
         from: Option<bool>,
         add: impl FnOnce(&mut Self) -> R,
     ) -> R {
+        let open: OpenSheet = self.beginSheet(part, id, rect, from);
+        let result: R = add(self);
+
+        self.endSheet(open);
+        result
+    }
+
+    pub(crate) fn beginSheet(&mut self, part: Part, id: Id, rect: Rect, from: Option<bool>) -> OpenSheet {
         let row: f32 = self.theme().sizes.row;
         let sheet: Sheet = self.sheet(part, id, rect, row, from);
 
@@ -77,16 +93,16 @@ impl Ui<'_> {
             self.m_gui.m_painter.pushClip(clip);
             self.m_gui.m_painter.pushOrigin(Vec2::new(0.0, sheet.m_shift));
         }
+        OpenSheet { m_alpha: previous, m_covered: sheet.m_clip.is_some() }
+    }
 
-        let result: R = add(self);
-
+    pub(crate) fn endSheet(&mut self, open: OpenSheet) {
         self.flushItem();
 
-        if sheet.m_clip.is_some() {
+        if open.m_covered {
             self.m_gui.m_painter.popOrigin();
             self.m_gui.m_painter.popClip();
         }
-        self.m_gui.m_painter.setAlpha(previous);
-        result
+        self.m_gui.m_painter.setAlpha(open.m_alpha);
     }
 }

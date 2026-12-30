@@ -53,21 +53,29 @@ impl Ui<'_> {
     // records a surface's shapes under the id so it fades out from its last frame by the exit once it
     // stops drawing
     pub fn surface<R>(&mut self, id: Id, exit: Exit, add: impl FnOnce(&mut Self) -> R) -> R {
+        let tape: Tape = self.beginSurface(id, exit);
+        let result: R = add(self);
+
+        self.endSurface(id, exit, tape);
+        result
+    }
+
+    pub(crate) fn beginSurface(&mut self, id: Id, exit: Exit) -> Tape {
         self.flushItem();
 
         if let Some(fading) = self.m_gui.m_ghosts.remove(&id) {
             self.resume(id, fading.m_light, exit);
         }
 
-        let tape: Tape = self.m_gui.m_painter.startTape();
-        let result: R = add(self);
+        self.m_gui.m_painter.startTape()
+    }
 
+    pub(crate) fn endSurface(&mut self, id: Id, exit: Exit, tape: Tape) {
         self.flushItem();
 
         self.m_gui.m_painter.endTape(id, tape);
 
         self.m_gui.m_exits.insert(id, exit);
-        result
     }
 
     // sheet back mid fade carries on from its light

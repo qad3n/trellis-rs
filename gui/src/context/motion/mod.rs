@@ -11,6 +11,7 @@ use crate::motion::{Clock, Fade, Motion, Part, Prefs, Profile};
 use crate::response::ItemState;
 use crate::theme::Slot;
 pub use reveal::OpenReveal;
+pub(crate) use sheet::OpenSheet;
 pub use surface::Exit;
 pub(crate) use surface::Fading;
 use trellis_core::Vec2;

@@ -85,6 +85,15 @@ fn room(anchor: Rect, height: f32, screen: Rect, side: Side, skin: &Style) -> f3
     screen.h
 }
 
+// true with the pointer on a popup or on what opened it
+pub(crate) fn holds(ui: &Ui<'_>, anchor: Rect) -> bool {
+    let gui: &crate::Gui = &*ui.m_gui;
+    gui.m_input.pointer().is_some_and(|point| {
+        let popups: bool = gui.m_popupRects.iter().chain(&gui.m_lastPopupRects).any(|area| area.contains(point));
+        popups || anchor.contains(point)
+    })
+}
+
 // draws an open popup by its anchor, closing it on escape, a press outside every popup or a menu action
 pub(crate) fn show<'f>(
     ui: &mut Ui<'f>,
@@ -189,13 +198,7 @@ pub(crate) fn show<'f>(
     let escape: bool = back || ui.eventsMut().take(Shortcut::plain(Key::Escape));
     let buttons: [PointerButton; 3] = [PointerButton::Primary, PointerButton::Secondary, PointerButton::Middle];
     let pressed: bool = buttons.into_iter().any(|button| ui.events().button(button).m_pressed);
-    let pointer: Option<Vec2> = ui.events().pointer();
-    let inside: bool = pointer.is_some_and(|point| {
-        let gui: &crate::Gui = &*ui.m_gui;
-        let popups: bool = gui.m_popupRects.iter().chain(&gui.m_lastPopupRects).any(|area| area.contains(point));
-        popups || anchor.contains(point)
-    });
-    let close: bool = escape || (pressed && !inside) || ui.m_popups.m_close;
+    let close: bool = escape || (pressed && !holds(ui, anchor)) || ui.m_popups.m_close;
 
     let grown: Vec2 = Vec2::new(size.x, content.y + pad.y * 2.0);
     let want: f32 = wanted + pad.x * 2.0;

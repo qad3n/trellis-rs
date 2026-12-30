@@ -406,6 +406,45 @@ fn placed(name: &str, key: Text, rect: *const [f32; 4], add: impl FnOnce(&mut Ui
     })
 }
 
+// a dropdown box that opens the popup of its key
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_popup_box(key: Text, rect: *const [f32; 4], text: Text, tip: Text, enabled: i32) -> i32 {
+    placed("ui_popup_box", key, rect, |ui| {
+        tipped(ui.enabled(enabled != 0).fill().popupBox(&key.read(), &text.read()), tip)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_popup_opened(key: Text) -> i32 {
+    guard("ui_popup_opened", || live::with(|ui| i32::from(ui.popupOpened(&key.read()))))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_popup_set(key: Text, open: i32) { draw("ui_popup_set", |ui| ui.setPopup(&key.read(), open != 0)); }
+
+// one while its rows have to be drawn in the rect given back, closed by ui_end only then
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_begin_popup(
+    key: Text,
+    anchor: *const [f32; 4],
+    width: f32,
+    height: f32,
+    out: *mut [f32; 4],
+) -> i32 {
+    guard("ui_begin_popup", || {
+        live::with(|ui| {
+            let Some(open) = ui.beginPopup(&key.read(), area(anchor), Vec2::new(width, height)) else {
+                return 0;
+            };
+
+            give(out, open.rect());
+
+            live::open(Scope::Popup(open));
+            1
+        })
+    })
+}
+
 // the sub tab strip at a rect, returns the tab pressed or minus one
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_strip_at(key: Text, rect: *const [f32; 4], labels: Text, selected: i32) -> i32 {
