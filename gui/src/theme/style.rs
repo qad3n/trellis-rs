@@ -469,6 +469,8 @@ sections! {
         state: f32 = 12.0,
         spare: f32 = 10.0,
         dim: f32 = 0.5,
+        // name chosen options instead of count
+        names: bool = false,
     }
     nav: NavStyle {
         height: f32 = 32.0,

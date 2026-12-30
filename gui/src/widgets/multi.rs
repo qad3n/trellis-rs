@@ -10,6 +10,9 @@ use crate::theme::{Control, Paint, Slot, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 
+const NOTHING: &str = "-";
+const BETWEEN: &str = ", ";
+
 // what one option of a set says beside its name
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Hint<'a> {
@@ -53,6 +56,15 @@ pub(crate) struct Entry {
     m_dim: bool,
     // width of the note at the right end
     m_column: f32,
+}
+
+fn joined<'a>(names: impl Iterator<Item = &'a str>) -> String {
+    let names: Vec<&str> = names.collect();
+    if names.is_empty() {
+        NOTHING.to_string()
+    } else {
+        names.join(BETWEEN)
+    }
 }
 
 fn summary(count: usize, total: usize) -> String {
@@ -136,9 +148,9 @@ impl<'f> Ui<'f> {
             }
         });
 
-        let count: usize = states.iter().filter(|at| **at != 0).count();
+        let text: String = self.chosenText(rect, options, states.iter().map(|at| *at != 0));
         let open: bool = popup::opened(self, id);
-        self.add(state, Look::Dropdown { text: summary(count, states.len()), open })
+        self.add(state, Look::Dropdown { text, open })
     }
 
     // a label and a wide button that shows the value a click moves on from
@@ -201,10 +213,22 @@ impl<'f> Ui<'f> {
             }
         });
 
-        let count: usize = chosen.iter().filter(|on| **on).count();
-        let look: Look =
-            Look::Dropdown { text: summary(count, choices.m_options.len()), open: popup::opened(self, id) };
-        (state, look)
+        let text: String = self.chosenText(rect, choices.m_options, chosen.iter().copied());
+        (state, Look::Dropdown { text, open: popup::opened(self, id) })
+    }
+
+    // button text for chosen set
+    fn chosenText(&mut self, rect: Rect, options: &[&str], chosen: impl Iterator<Item = bool> + Clone) -> String {
+        let skin: Style = self.theme().style;
+        if !skin.multi.names {
+            return summary(chosen.filter(|on| *on).count(), options.len());
+        }
+
+        let names: String = joined(options.iter().zip(chosen).filter(|(_, on)| *on).map(|(name, _)| *name));
+        let text: TextStyle = TextStyle::Compact;
+        let size: f32 = text.size(&self.theme().fonts);
+        let room: f32 = rect.w - skin.dropdown.left - skin.dropdown.right;
+        self.fonts().ellipsize(text.face(), size, &names, room).into_owned()
     }
 
     // the side a list wider than its button lines up with
@@ -316,6 +340,12 @@ mod tests {
         assert_eq!(summary(2, 3), "2 selected");
         assert_eq!(summary(3, 3), "All");
         assert_eq!(summary(0, 0), "None");
+    }
+
+    #[test]
+    fn theNamesOfWhatIsChosenJoin() {
+        assert_eq!(joined([].into_iter()), "-");
+        assert_eq!(joined(["Boxes", "Names"].into_iter()), "Boxes, Names");
     }
 
     #[test]

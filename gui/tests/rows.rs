@@ -124,7 +124,7 @@ fn aMultiSelectStaysOpenWhileItsBoxesFlip() {
     .unwrap();
 
     assert_eq!(chosen, [false, true, true]);
-    assert_eq!(find(&capture, "Shown").unwrap().m_value, "2 selected");
+    assert_eq!(find(&capture, "Shown").unwrap().m_value, "Lines, Names");
 
     assert!(find(&capture, "Lines").unwrap().m_selected);
 }

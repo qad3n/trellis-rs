@@ -314,6 +314,7 @@ button_text = "compact"
 height = 20.0
 pad = 7.0
 tick = 8.0
+names = true
 
 [style.select]
 tall = 34.0
