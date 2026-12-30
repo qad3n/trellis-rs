@@ -1,5 +1,5 @@
 use super::{Id, Ui};
-use crate::layout::{Align, Axis, Memory, Region, Size, Stack};
+use crate::layout::{Align, Axis, Memory, Region, Size, Stack, around};
 use crate::paint::{Layer, Mark};
 use crate::theme::{Slot, Space, Theme};
 use crate::widgets::casing;
@@ -38,6 +38,8 @@ pub struct OpenInset {
 pub(crate) struct OpenSunk {
     m_inset: OpenInset,
     m_mark: Mark,
+    // reach of box past outer rows
+    m_reach: f32,
 }
 
 #[derive(Debug)]
@@ -235,7 +237,35 @@ impl Ui<'_> {
         self.flushItem();
 
         let mark: Mark = self.m_gui.m_painter.reserve();
-        OpenSunk { m_inset: self.pushIn(Space::Hair, Stack::vertical().withPadding(Space::Snug)), m_mark: mark }
+        let indent: f32 = self.theme().style.rows.indent;
+        let room: Rect = self.available();
+        let reach: f32 = self.boxReach(room);
+        let outer: OpenStack = self.beginStack(Stack::horizontal().withGap(Space::None).withAlign(Align::Start));
+
+        self.region().outdent(reach);
+
+        self.space(Space::Hair);
+
+        let snug: f32 = self.theme().spacing.snug;
+        let side: f32 = if reach > 0.0 {
+            reach - self.theme().spacing.get(Space::Hair)
+        } else {
+            snug
+        };
+        let inner: OpenStack = self.fill().beginPadded(Stack::vertical(), Vec2::new(side, snug), None, None);
+
+        self.region().indent(indent);
+
+        OpenSunk { m_inset: OpenInset { m_outer: outer, m_inner: inner }, m_mark: mark, m_reach: reach }
+    }
+
+    // reach of nested box past rows
+    pub(crate) fn boxReach(&mut self, rect: Rect) -> f32 {
+        if self.region().hang(rect) > 0.0 {
+            self.theme().style.section.reach
+        } else {
+            0.0
+        }
     }
 
     pub(crate) fn endSunk(&mut self, open: OpenSunk) {
@@ -243,7 +273,8 @@ impl Ui<'_> {
 
         self.space(Space::Hair);
 
-        let (rect, _): (Rect, Vec2) = self.endStack(open.m_inset.m_outer);
+        let (taken, _): (Rect, Vec2) = self.endStack(open.m_inset.m_outer);
+        let rect: Rect = around(taken, self.region().hang(taken), open.m_reach);
         let theme: Theme = self.m_gui.m_theme;
         self.m_gui.m_painter.fillMark(open.m_mark, |painter| match theme.style.section.box_edge {
             Some(edge) => {
@@ -255,14 +286,6 @@ impl Ui<'_> {
 
             None => painter.roundRect(rect, theme.rounding.panel, theme.insetFill()),
         });
-    }
-
-    fn pushIn(&mut self, by: Space, inner: Stack) -> OpenInset {
-        let outer: OpenStack = self.beginStack(Stack::horizontal().withGap(Space::None).withAlign(Align::Start));
-
-        self.space(by);
-
-        OpenInset { m_outer: outer, m_inner: self.fill().beginStack(inner) }
     }
 
     pub fn beginDisabled(&mut self, condition: bool) -> OpenFade {
@@ -295,7 +318,9 @@ impl Ui<'_> {
 
     pub(crate) fn beginClip(&mut self, limit: Option<f32>, light: f32, stack: Stack) -> OpenClip {
         if let Some(height) = limit {
-            let mut clip: Rect = self.available();
+            let room: Rect = self.available();
+            let reach: f32 = self.boxReach(room);
+            let mut clip: Rect = around(room, self.region().hang(room), reach);
             clip.h = height;
 
             self.painter().pushClip(clip);

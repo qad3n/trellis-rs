@@ -95,7 +95,8 @@ impl<'f> Ui<'f> {
 
         let id: Id = self.makeId("header");
         let width: f32 = self.available().w;
-        let rect: Rect = self.place(Vec2::new(width, skin.section.height));
+        let placed: Rect = self.place(Vec2::new(width, skin.section.height));
+        let rect: Rect = self.outdented(placed);
         let mut state: ItemState = self.interact(id, rect, Sense::click().focusable());
         if state.m_clicked {
             *shown = !*shown;
@@ -263,7 +264,8 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, [title, trailing]: [&str; 2], 
 
     glyph::caret(painter, caret, open, ink, &skin);
 
-    let left: f32 = caret.right() + theme.spacing.snug;
+    // level with labels of check boxes
+    let left: f32 = (caret.right() + theme.spacing.snug).max(rect.x + skin.rows.indent);
     let past: f32 = noteRoom(ui, rect, trailing);
     let room: Rect = Rect::new(left, rect.y, (rect.right() - past - left).max(0.0), rect.h);
     ui.caption(room, title, TextStyle::Strong, Align::Start, ink);

@@ -2,7 +2,7 @@ use super::open::{OpenBox, OpenFade, OpenInset, OpenPlace, OpenStack};
 use super::{Id, Ui};
 use crate::headless::Role;
 use crate::host::Cursor;
-use crate::layout::{Align, Axis, Memory, Region, Size, Stack, split};
+use crate::layout::{Align, Axis, Memory, Region, Size, Stack, around, split};
 use crate::paint::{Layer, Painter};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::TextStyle;
@@ -141,8 +141,10 @@ impl Ui<'_> {
         let hang: f32 = parent.hang(outer);
         // keep row pitch of box
         let pitch: f32 = if hang > 0.0 { parent.gap() } else { space };
+        // leave room for nested boxes
+        let reach: f32 = self.boxReach(outer);
         let gap: f32 = if hang > 0.0 {
-            hang + self.theme().spacing.xs
+            hang + reach * 2.0 + self.theme().spacing.xs
         } else {
             space
         };
@@ -171,7 +173,7 @@ impl Ui<'_> {
             self.pushRegion(region.hung(hang));
 
             // content wider than its column is cut at the edge instead of drawing over the next one
-            self.m_gui.m_painter.pushClip(Rect::new(x - hang, sight.y, width + hang, sight.h));
+            self.m_gui.m_painter.pushClip(around(Rect::new(x, sight.y, width, sight.h), hang, reach));
 
             add(self, index);
 

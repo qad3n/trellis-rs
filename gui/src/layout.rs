@@ -160,6 +160,11 @@ pub(crate) struct Region {
     m_items: u32,
 }
 
+// rect grown by hang and side reach
+pub(crate) fn around(rect: Rect, hang: f32, reach: f32) -> Rect {
+    Rect::new(rect.x - hang - reach, rect.y, rect.w + hang + reach * 2.0, rect.h)
+}
+
 impl Region {
     // the widest across any item asked for
     pub(crate) fn asked(&self) -> f32 { self.m_line }
@@ -270,6 +275,12 @@ impl Region {
             grid.m_width = split(self.m_rect.w, &sizes, self.m_gap + hang).first().copied().unwrap_or(self.m_rect.w);
         }
         self
+    }
+
+    // take back room left of rows
+    pub(crate) fn outdent(&mut self, reach: f32) {
+        self.m_rect = around(self.m_rect, self.m_hang, reach);
+        self.m_hang = 0.0;
     }
 
     // room left of first item on line

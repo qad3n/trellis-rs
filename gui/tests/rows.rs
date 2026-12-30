@@ -2,8 +2,8 @@ use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 use trellis_gui::headless::{Capture, Role, Script, Shot, Widget, runUi};
 use trellis_gui::{
-    Action, Bind, Choices, GuiError, Key, KeyChord, KeyMode, Picked, Preset, Rolled, SelectItem, SelectStyle, Slot,
-    Theme, Ui, Unit,
+    Action, Bind, Choices, GuiError, Key, KeyChord, KeyMode, Picked, Preset, Rolled, SelectItem, SelectStyle, Size,
+    Slot, Theme, Ui, Unit,
 };
 
 const PASSWORD: &str = "hunter2";
@@ -160,6 +160,81 @@ fn inlineControlsLeaveWithTheirToggle() {
 
     let capture: Capture = drive(&["click:Tint", "wait:120"], &mut draw).unwrap();
     assert!(role(&capture, Role::Swatch).is_none());
+}
+
+#[test]
+fn rowsOfABlockShareTheirEdges() {
+    let theme: Theme = Preset::Skoot.theme().unwrap();
+    let mut on: bool = true;
+    let mut text: String = String::new();
+    let mut chord: KeyChord = KeyChord::default();
+    let mut chosen: [bool; 3] = [false; 3];
+    let mut value: f32 = 1.0;
+    let mut room: Rect = Rect::default();
+    let capture: Capture = drive(&["wait:3"], |ui| {
+        ui.setTheme(theme).unwrap();
+
+        ui.card("Box", |ui| {
+            room = ui.available();
+
+            ui.button("Save");
+            ui.toggle(&mut on, "Enabled");
+            ui.field("Email", |ui| ui.input(&mut text, "").changed());
+            ui.multiSelect("Shown", &mut chosen, &Choices::new(&OPTIONS));
+            ui.sliderRow("Scale", &mut value, 0.0..=4.0, Unit::Factor);
+            ui.keybind("Menu", &mut chord);
+            ui.labelWith("Tint", |ui| ui.swatch(Color::WHITE, false).clicked());
+            ui.infoRow("Region", "Europe");
+            ui.section("More", true, |ui| {
+                ui.toggle(&mut on, "Inner");
+                ui.button("Load");
+            });
+        });
+    })
+    .unwrap();
+
+    let whole: Rect = find(&capture, "Save").unwrap().m_rect;
+    assert_eq!((whole.x, whole.right()), (room.x, room.right()));
+
+    let wide = |rect: Rect| (rect.x, rect.right()) == (whole.x, whole.right());
+    for label in ["Shown", "Scale", "Tint", "Region", "Load"] {
+        assert!(wide(find(&capture, label).unwrap().m_rect), "{label}");
+    }
+    assert!(wide(role(&capture, Role::Field).unwrap().m_rect));
+
+    assert_eq!(role(&capture, Role::Swatch).unwrap().m_rect.right(), whole.right());
+    assert_eq!(find(&capture, "Menu").unwrap().m_rect.right(), whole.right());
+
+    // boxes hang into indent
+    for label in ["Enabled", "Inner"] {
+        assert_eq!(find(&capture, label).unwrap().m_rect.x, whole.x - theme.style.rows.indent, "{label}");
+    }
+}
+
+#[test]
+fn checkBoxesHangInEveryColumn() {
+    let mut on: [bool; 2] = [true; 2];
+    let capture: Capture = drive(&["wait:3"], |ui| {
+        ui.setTheme(Preset::Skoot.theme().unwrap()).unwrap();
+
+        ui.card("Box", |ui| {
+            ui.columns(&[Size::Fill, Size::Fill], |ui, index| {
+                ui.button(["Left", "Right"][index]);
+                ui.toggle(&mut on[index], ["One", "Two"][index]);
+            });
+        });
+    })
+    .unwrap();
+
+    let place = |label: &str| find(&capture, label).unwrap().m_rect;
+    let hang: f32 = place("Left").x - place("One").x;
+    assert!(hang > 0.0);
+
+    assert_eq!(place("Right").x - place("Two").x, hang);
+
+    assert_eq!(place("Left").w, place("Right").w);
+
+    assert!(place("Two").x > place("Left").right());
 }
 
 #[test]

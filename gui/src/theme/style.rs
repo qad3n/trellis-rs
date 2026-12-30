@@ -557,6 +557,8 @@ sections! {
     }
     section: SectionStyle {
         header: HeaderShape = HeaderShape::Band,
+        // reach of open box past outer rows
+        reach: f32 = 6.0,
         ink: Option<Tint> = Some(Tint::Slot(Slot::Text, u8::MAX)),
         height: f32 = 20.0,
         caret: f32 = 10.0,
