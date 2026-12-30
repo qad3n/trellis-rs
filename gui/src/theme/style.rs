@@ -162,6 +162,7 @@ sections! {
         primary: f32 = 12.0,
         gap: f32 = 8.0,
         text: TextStyle = TextStyle::Body,
+        relief: Relief = Relief::None,
         // only text dims while disabled
         solid: bool = false,
     }
@@ -299,6 +300,8 @@ sections! {
         blink: f32 = 0.53,
         // line under focused field in place of the usual one
         rule: Option<f32> = None,
+        // third line inside edge
+        well: Option<Tint> = None,
     }
     // line boxes around parts of a form
     fieldset: FieldsetStyle {
@@ -616,6 +619,8 @@ sections! {
     }
     segments: SegmentsStyle {
         gap: f32 = 12.0,
+        // accent line at chosen part
+        mark: TabMark = TabMark::Under,
         ink: Option<Tint> = None,
     }
     shade: ShadeStyle {

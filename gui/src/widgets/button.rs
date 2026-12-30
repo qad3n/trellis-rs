@@ -108,7 +108,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, icon: Option<&Spri
             let slack: f32 = (label.w - ui.measure(style, text).x) * 0.5;
             let side: f32 = theme.spacing.sm.min(slack.max(theme.sizes.border));
             let room: Rect = Rect::new(label.x + side, label.y, label.w - side * 2.0, label.h);
-            ui.caption(room, text, style, Align::Center, ink);
+            ui.captionEdged(room, text, style, Align::Center, ink, skin.button.relief);
         }
     }
 
@@ -140,5 +140,5 @@ fn paintIcon(ui: &mut Ui<'_>, rect: Rect, text: &str, sprite: &Sprite, style: Te
 
     let start: f32 = left + side + gap;
     let room: Rect = Rect::new(start, rect.y, (rect.right() - start).max(0.0), rect.h);
-    ui.caption(room, text, style, Align::Start, ink);
+    ui.captionEdged(room, text, style, Align::Start, ink, theme.style.button.relief);
 }

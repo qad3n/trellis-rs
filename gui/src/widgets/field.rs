@@ -3,7 +3,7 @@ use crate::context::{Id, Ui};
 use crate::host::{Cursor, PointerButton};
 use crate::input::{Button, Key, Shortcut};
 use crate::motion::Part;
-use crate::paint::{BoxMetrics, Painter};
+use crate::paint::{BoxMetrics, Painter, grid};
 use crate::response::{ItemState, Sense};
 use crate::text::{CharFilter, EditResult, Face, FontSet, Layout, Move, TextEdit, TextStyle, mask};
 use crate::theme::{Control, Paint, Slot, Style, Theme};
@@ -316,9 +316,19 @@ pub(super) fn follow(scroll: f32, at: f32, extent: f32, view: f32, content: f32)
 
 // box of a field without its text
 pub(super) fn casing(painter: &mut Painter, theme: &Theme, rect: Rect, typing: bool) {
-    super::body(painter, theme, rect, &theme.chrome(Control::Field).paint(0.0, typing));
+    plate(painter, theme, rect, &theme.chrome(Control::Field).paint(0.0, typing));
 
     footRule(painter, theme, rect, f32::from(u8::from(typing)));
+}
+
+fn plate(painter: &mut Painter, theme: &Theme, rect: Rect, body: &Paint) {
+    super::body(painter, theme, rect, body);
+
+    if let Some(well) = theme.style.field.well {
+        let line: f32 = grid::snapSize(theme.sizes.border, painter.scale());
+        let radius: f32 = (theme.rounding.widget - line).max(0.0);
+        super::innerLine(painter, theme, rect.inset(line), radius, well.color(&theme.palette));
+    }
 }
 
 // the accent rule opens from the middle
@@ -388,7 +398,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, field: &Field) {
         }
     };
 
-    super::body(painter, &theme, rect, &body);
+    plate(painter, &theme, rect, &body);
 
     // text at rest stops at the padding
     let clip: Rect = if focused || spec.multiline() {
@@ -415,7 +425,8 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, field: &Field) {
     }
 
     if shown.is_empty() {
-        painter.text(start, shape.m_face, shape.m_size, &field.m_hint, ink.faded(theme.hintAlpha()));
+        let quiet: Color = theme.chrome(Control::Field).m_normal.ink(theme.palette.get(Slot::Text));
+        painter.text(start, shape.m_face, shape.m_size, &field.m_hint, quiet.faded(theme.hintAlpha()));
     }
 
     let first: usize = (scroll.y / line).floor().max(0.0) as usize;

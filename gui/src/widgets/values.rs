@@ -197,8 +197,8 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, segments: &Segments) {
         super::pressTint(ui, *part, state.m_id.with(i), held);
     }
 
-    if let Some(chosen) = parts.get(segments.m_chosen) {
-        let bar: Rect = Rect::new(chosen.x, chosen.bottom() - theme.sizes.bar, chosen.w, theme.sizes.bar);
+    let chosen: Option<Rect> = parts.get(segments.m_chosen).copied();
+    if let Some(bar) = chosen.and_then(|part| skin.segments.mark.bar(part, theme.sizes.bar)) {
         ui.accent(state.m_id.with(lights::ON), rect.pos(), bar, true);
     }
     super::focusRing(ui, state);
