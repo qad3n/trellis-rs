@@ -1,7 +1,7 @@
 use crate::batch::{BlendMode, DrawCommand, DrawList, Primitive, Vertex};
 use crate::canvas::PixelCanvas;
 use crate::error::RenderError;
-use crate::gpu::{BYTES_PER_PIXEL, Gpu, Pipelines};
+use crate::gpu::{BYTES_PER_PIXEL, Gpu, Pipelines, colorPass, planeTexture};
 use crate::post::{PostChain, PostPass};
 use crate::renderer::SurfaceSettings;
 use crate::shape::ShapeVertex;
@@ -318,19 +318,7 @@ impl Surface {
         load: wgpu::LoadOp<wgpu::Color>,
     ) {
         let (width, height): (u32, u32) = self.size();
-        let mut pass: wgpu::RenderPass<'_> = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("sprite pass"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view,
-                depth_slice: None,
-                resolve_target: None,
-                ops: wgpu::Operations { load, store: wgpu::StoreOp::Store },
-            })],
-            depth_stencil_attachment: None,
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
+        let mut pass: wgpu::RenderPass<'_> = colorPass(encoder, "sprite pass", view, load);
         if list.indices().is_empty() && list.shapeIndices().is_empty() {
             return;
         }
@@ -415,16 +403,8 @@ fn scissorRect(clip: Rect, width: u32, height: u32) -> Option<[u32; 4]> {
 }
 
 fn createOffscreenTexture(device: &wgpu::Device, width: u32, height: u32) -> wgpu::Texture {
-    device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("offscreen target"),
-        size: wgpu::Extent3d { width: width.max(1), height: height.max(1), depth_or_array_layers: 1 },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: OFFSCREEN_FORMAT,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-        view_formats: &[],
-    })
+    let usage: wgpu::TextureUsages = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC;
+    planeTexture(device, "offscreen target", (width.max(1), height.max(1)), OFFSCREEN_FORMAT, usage)
 }
 
 fn readTexture(

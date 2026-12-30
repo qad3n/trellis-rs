@@ -347,11 +347,7 @@ impl Font {
     }
 
     pub fn flush<T: Textures + ?Sized>(&mut self, gpu: &mut T) -> Result<(), RenderError> {
-        let Some(area) = self.m_dirty.take() else {
-            return Ok(());
-        };
-
-        gpu.patch(self.m_texture, &self.m_canvas, area)
+        self.m_dirty.flush(gpu, self.m_texture, &self.m_canvas)
     }
 }
 

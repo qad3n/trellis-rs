@@ -25,8 +25,22 @@ impl DirtyArea {
         });
     }
 
-    // the area as x y width height and the box starts empty again
-    pub(crate) fn take(&mut self) -> Option<[u32; 4]> {
+    // sends the area and the box starts empty again
+    pub(crate) fn flush<T: Textures + ?Sized>(
+        &mut self,
+        gpu: &mut T,
+        texture: TextureId,
+        canvas: &PixelCanvas,
+    ) -> Result<(), RenderError> {
+        let Some(area) = self.take() else {
+            return Ok(());
+        };
+
+        gpu.patch(texture, canvas, area)
+    }
+
+    // the area as x y width height
+    fn take(&mut self) -> Option<[u32; 4]> {
         self.m_box.take().map(|[left, top, right, bottom]| [left, top, right - left, bottom - top])
     }
 }
@@ -75,11 +89,7 @@ impl LiveTexture {
     }
 
     pub fn flush<T: Textures + ?Sized>(&mut self, gpu: &mut T) -> Result<(), RenderError> {
-        let Some(area) = self.m_dirty.take() else {
-            return Ok(());
-        };
-
-        gpu.patch(self.m_texture, &self.m_canvas, area)
+        self.m_dirty.flush(gpu, self.m_texture, &self.m_canvas)
     }
 }
 

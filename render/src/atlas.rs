@@ -110,11 +110,7 @@ impl AtlasBuilder {
 
     // a shelf filled while the game runs sends only what was packed since the last flush
     pub fn flush<T: Textures + ?Sized>(&mut self, gpu: &mut T) -> Result<(), RenderError> {
-        let Some(area) = self.m_dirty.take() else {
-            return Ok(());
-        };
-
-        gpu.patch(self.m_texture, &self.m_image, area)
+        self.m_dirty.flush(gpu, self.m_texture, &self.m_image)
     }
 
     fn place(&mut self, canvas: &PixelCanvas, hash: u64) -> Result<(u32, u32), RenderError> {

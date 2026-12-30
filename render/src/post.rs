@@ -1,5 +1,5 @@
 use crate::error::RenderError;
-use crate::gpu::{textureEntry, uniformEntry};
+use crate::gpu::{colorPass, planeTexture, samplerEntry, textureEntry, uniformEntry};
 use bytemuck::{Pod, Zeroable};
 use trellis_core::POST_PARAM_LIMIT;
 
@@ -41,16 +41,8 @@ struct ChainTexture {
 
 impl ChainTexture {
     fn new(device: &wgpu::Device, label: &str, format: wgpu::TextureFormat, width: u32, height: u32) -> Self {
-        let texture: wgpu::Texture = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some(label),
-            size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
-            view_formats: &[],
-        });
+        let usage: wgpu::TextureUsages = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING;
+        let texture: wgpu::Texture = planeTexture(device, label, (width, height), format, usage);
         Self { m_view: texture.create_view(&wgpu::TextureViewDescriptor::default()), m_width: width, m_height: height }
     }
 
@@ -100,17 +92,7 @@ fn packedParams(label: &str, values: &[f32]) -> Result<[[f32; PARAMS_PER_ROW]; P
 fn createLayout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("post layout"),
-        entries: &[
-            uniformEntry(0, wgpu::ShaderStages::FRAGMENT),
-            textureEntry(1),
-            textureEntry(2),
-            wgpu::BindGroupLayoutEntry {
-                binding: 3,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                count: None,
-            },
-        ],
+        entries: &[uniformEntry(0, wgpu::ShaderStages::FRAGMENT), textureEntry(1), textureEntry(2), samplerEntry(3)],
     })
 }
 
@@ -275,22 +257,8 @@ impl PostChain {
             queue.write_buffer(&step.m_uniform, 0, bytemuck::bytes_of(&uniform));
 
             let view: &wgpu::TextureView = bindings.m_target.as_ref().map_or(output, |target| &target.m_view);
-            let mut pass: wgpu::RenderPass<'_> = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some(&step.m_label),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                depth_stencil_attachment: None,
-                timestamp_writes: None,
-                occlusion_query_set: None,
-                multiview_mask: None,
-            });
+            let clear: wgpu::LoadOp<wgpu::Color> = wgpu::LoadOp::Clear(wgpu::Color::BLACK);
+            let mut pass: wgpu::RenderPass<'_> = colorPass(encoder, &step.m_label, view, clear);
             pass.set_pipeline(&step.m_pipeline);
             pass.set_bind_group(0, &bindings.m_bindGroup, &[]);
             pass.draw(0..TRIANGLE_VERTICES, 0..1);

@@ -242,9 +242,8 @@ impl DrawList {
             Vertex { position: point.to_array(), uv, color }
         }));
         self.m_indices.extend(mesh.m_indices.iter().map(|index| base + index));
-        if let Some(command) = self.m_commands.last_mut() {
-            command.m_indexCount += mesh.m_indices.len() as u32;
-        }
+
+        self.grow(mesh.m_indices.len());
     }
 
     // rects of quads from the first counted by quadCount on that no clip region holds
@@ -314,9 +313,7 @@ impl DrawList {
         }));
         self.m_indices.extend(QUAD_INDICES.iter().map(|index| base + index));
 
-        if let Some(command) = self.m_commands.last_mut() {
-            command.m_indexCount += QUAD_INDICES.len() as u32;
-        }
+        self.grow(QUAD_INDICES.len());
     }
 
     fn shape(&mut self, shape: Shape, color: Color) {
@@ -336,8 +333,13 @@ impl DrawList {
 
         self.m_shapeIndices.extend(QUAD_INDICES.iter().map(|index| base + index));
 
+        self.grow(QUAD_INDICES.len());
+    }
+
+    // indices just added belong to last command
+    fn grow(&mut self, indices: usize) {
         if let Some(command) = self.m_commands.last_mut() {
-            command.m_indexCount += QUAD_INDICES.len() as u32;
+            command.m_indexCount += indices as u32;
         }
     }
 

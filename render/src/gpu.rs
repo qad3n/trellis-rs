@@ -53,6 +53,57 @@ pub(crate) fn textureEntry(binding: u32) -> wgpu::BindGroupLayoutEntry {
     }
 }
 
+pub(crate) fn samplerEntry(binding: u32) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::FRAGMENT,
+        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+        count: None,
+    }
+}
+
+// one flat image without mips
+pub(crate) fn planeTexture(
+    device: &wgpu::Device,
+    label: &str,
+    (width, height): (u32, u32),
+    format: wgpu::TextureFormat,
+    usage: wgpu::TextureUsages,
+) -> wgpu::Texture {
+    device.create_texture(&wgpu::TextureDescriptor {
+        label: Some(label),
+        size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage,
+        view_formats: &[],
+    })
+}
+
+// draws into one view with no depth
+pub(crate) fn colorPass<'e>(
+    encoder: &'e mut wgpu::CommandEncoder,
+    label: &str,
+    view: &wgpu::TextureView,
+    load: wgpu::LoadOp<wgpu::Color>,
+) -> wgpu::RenderPass<'e> {
+    encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some(label),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view,
+            depth_slice: None,
+            resolve_target: None,
+            ops: wgpu::Operations { load, store: wgpu::StoreOp::Store },
+        })],
+        depth_stencil_attachment: None,
+        timestamp_writes: None,
+        occlusion_query_set: None,
+        multiview_mask: None,
+    })
+}
+
 struct GpuTexture {
     m_texture: wgpu::Texture,
     m_bindGroup: wgpu::BindGroup,
@@ -130,15 +181,7 @@ impl Gpu {
         });
         let textureLayout: wgpu::BindGroupLayout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("texture layout"),
-            entries: &[
-                textureEntry(0),
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
-            ],
+            entries: &[textureEntry(0), samplerEntry(1)],
         });
         let spriteLayout: wgpu::PipelineLayout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("sprite pipeline layout"),
@@ -297,16 +340,13 @@ impl Gpu {
     }
 
     fn upload(&self, canvas: &PixelCanvas) -> GpuTexture {
-        let texture: wgpu::Texture = self.m_device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("sprite texture"),
-            size: wgpu::Extent3d { width: canvas.width(), height: canvas.height(), depth_or_array_layers: 1 },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: SPRITE_FORMAT,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-        });
+        let texture: wgpu::Texture = planeTexture(
+            &self.m_device,
+            "sprite texture",
+            (canvas.width(), canvas.height()),
+            SPRITE_FORMAT,
+            wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        );
         self.writePixels(&texture, canvas, [0, 0, canvas.width(), canvas.height()]);
 
         let view: wgpu::TextureView = texture.create_view(&wgpu::TextureViewDescriptor::default());
