@@ -106,11 +106,7 @@ impl<'u, 'f> Response<'u, 'f> {
 
     pub fn clicked(&self) -> bool { self.m_state.m_clicked }
 
-    pub fn doubleClicked(&self) -> bool { self.m_state.m_doubleClicked }
-
     pub fn dragged(&self) -> bool { self.m_state.m_dragged }
-
-    pub fn dragStarted(&self) -> bool { self.m_state.m_dragStarted }
 
     pub fn released(&self) -> bool { self.m_state.m_released }
 

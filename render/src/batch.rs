@@ -104,8 +104,6 @@ impl DrawList {
         }
     }
 
-    pub fn setSolid(&mut self, solid: Sprite) { self.m_solid = solid; }
-
     pub fn clear(&mut self) {
         self.m_vertices.clear();
 
@@ -132,8 +130,6 @@ impl DrawList {
 
     pub fn quadCount(&self) -> usize { self.m_quads }
 
-    pub fn commandCount(&self) -> usize { self.m_commands.len() }
-
     pub(crate) fn vertices(&self) -> &[Vertex] { &self.m_vertices }
 
     pub(crate) fn indices(&self) -> &[u32] { &self.m_indices }
@@ -151,10 +147,6 @@ impl DrawList {
 
     pub fn sprite(&mut self, sprite: &Sprite, dest: Rect, tint: Color) {
         self.quad(sprite.m_texture, dest, sprite.m_uv, [tint; 4], false);
-    }
-
-    pub fn spriteFlipped(&mut self, sprite: &Sprite, dest: Rect, tint: Color, flipX: bool) {
-        self.quad(sprite.m_texture, dest, sprite.m_uv, [tint; 4], flipX);
     }
 
     pub fn spriteTurned(&mut self, sprite: &Sprite, dest: Rect, tint: Color, flipX: bool, radians: f32) {
@@ -183,13 +175,6 @@ impl DrawList {
     pub fn gradient(&mut self, dest: Rect, colors: [Color; 4]) {
         let solid: Sprite = self.m_solid;
         self.quad(solid.m_texture, dest, solid.m_uv, colors, false);
-    }
-
-    pub fn rectOutline(&mut self, dest: Rect, thickness: f32, color: Color) {
-        self.rect(Rect::new(dest.x, dest.y, dest.w, thickness), color);
-        self.rect(Rect::new(dest.x, dest.bottom() - thickness, dest.w, thickness), color);
-        self.rect(Rect::new(dest.x, dest.y + thickness, thickness, dest.h - thickness * 2.0), color);
-        self.rect(Rect::new(dest.right() - thickness, dest.y + thickness, thickness, dest.h - thickness * 2.0), color);
     }
 
     // a filled rect with round corners and soft edges

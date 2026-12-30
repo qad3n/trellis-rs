@@ -35,8 +35,6 @@ impl Renderer {
         Ok(Self { m_gpu: gpu, m_surface: surface })
     }
 
-    pub fn gpuSummary(&self) -> &str { self.m_gpu.summary() }
-
     pub fn textureCount(&self) -> usize { self.m_gpu.textureCount() }
 
     pub fn size(&self) -> (u32, u32) { self.m_surface.size() }

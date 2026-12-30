@@ -93,13 +93,6 @@ impl<'f> Ui<'f> {
         });
     }
 
-    // the height a card of this width needs, for sizing the area it goes in
-    pub fn emptyHeight(&mut self, wide: f32, message: &str, actions: f32) -> f32 {
-        let skin: Style = self.theme().style;
-        let lines: usize = self.broken(message, wide - skin.empty.pad * 2.0).len();
-        self.cardHeight(lines, actions)
-    }
-
     fn cardHeight(&mut self, lines: usize, actions: f32) -> f32 {
         let skin: Style = self.theme().style;
         let written: f32 = if lines == 0 {

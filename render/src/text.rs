@@ -13,13 +13,6 @@ const WHITE_CHANNEL: u8 = 255;
 // sideways lean of slanted text per pixel of height
 const SLANT: f32 = 0.2;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TextAlign {
-    Left,
-    Center,
-    Right,
-}
-
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 struct GlyphKey {
     m_character: char,
@@ -224,27 +217,6 @@ impl Font {
             penX += glyph.m_advance;
             previous = Some(character);
         }
-    }
-
-    pub fn drawAligned(
-        &mut self,
-        list: &mut DrawList,
-        text: &str,
-        bounds: Rect,
-        size: u32,
-        color: Color,
-        align: TextAlign,
-    ) {
-        let measured: Vec2 = self.extent(text, size);
-        let x: f32 = match align {
-            TextAlign::Left => bounds.x,
-            TextAlign::Center => (bounds.x + (bounds.w - measured.x) * 0.5).round(),
-            TextAlign::Right => bounds.right() - measured.x,
-        };
-        // line boxes carry descent and leading below the baseline so centre the ink instead
-        let ink: f32 = measured.y - self.lineHeight(size) + self.ascent(size);
-        let y: f32 = bounds.y + (bounds.h - ink) * 0.5;
-        self.draw(list, text, Vec2::new(x, y), size, color);
     }
 
     fn wrapSpans(&mut self, text: &str, size: u32, maxWidth: f32, spans: &mut Vec<(usize, usize)>) {

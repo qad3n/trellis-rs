@@ -61,12 +61,6 @@ impl Rect {
         Self::new(left, top, self.right().max(other.right()) - left, self.bottom().max(other.bottom()) - top)
     }
 
-    pub fn overlapArea(&self, other: &Self) -> f32 {
-        let width: f32 = self.right().min(other.right()) - self.x.max(other.x);
-        let height: f32 = self.bottom().min(other.bottom()) - self.y.max(other.y);
-        width.max(0.0) * height.max(0.0)
-    }
-
     pub fn keptInside(&self, bounds: &Self) -> Self {
         Self::new(
             self.x.min(bounds.right() - self.w).max(bounds.x),
@@ -112,11 +106,6 @@ impl Rect {
 
 pub fn lerp(a: f32, b: f32, t: f32) -> f32 { a + (b - a) * t }
 
-pub fn shortestTurns(from: f32, to: f32) -> f32 { (to - from + 0.5).rem_euclid(1.0) - 0.5 }
-
-// places a value inside the window that starts at start and repeats every span
-pub fn wrapFrom(value: f32, start: f32, span: f32) -> f32 { start + (value - start).rem_euclid(span) }
-
 // rises from 0 to 1 and back once per period of seconds
 pub fn timeWave(seconds: f64, period: f64) -> f32 {
     if period <= 0.0 {
@@ -133,25 +122,6 @@ pub fn inverseLerp(a: f32, b: f32, value: f32) -> f32 {
     }
 
     ((value - a) / (b - a)).clamp(0.0, 1.0)
-}
-
-pub fn approach(current: f32, target: f32, maxDelta: f32) -> f32 {
-    if current < target {
-        (current + maxDelta).min(target)
-    } else {
-        (current - maxDelta).max(target)
-    }
-}
-
-// steps a vector straight toward its target by at most the given length
-pub fn approachVec(current: Vec2, target: Vec2, maxDelta: f32) -> Vec2 {
-    let gap: Vec2 = target - current;
-    let length: f32 = gap.length();
-    if length <= maxDelta || length <= f32::EPSILON {
-        target
-    } else {
-        current + gap / length * maxDelta
-    }
 }
 
 const MAX_ARC_SEGMENTS: usize = 512;

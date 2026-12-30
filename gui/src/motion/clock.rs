@@ -110,16 +110,6 @@ impl Clock {
         self.lit(omega, spring::ventAcceleration(1.0, seconds))
     }
 
-    // seconds a release over the given size takes, 0 when nothing animates
-    pub fn releaseSeconds(&self, extent: f32) -> f32 {
-        if !self.animates() {
-            return 0.0;
-        }
-
-        let speed: f32 = self.m_prefs.m_speed;
-        spring::ventSeconds(extent.max(self.m_tokens.light.extent), self.m_lightVent * speed * speed)
-    }
-
     fn cable(&self, omega: f32, unit: f32, endStop: bool) -> Profile { self.moving(omega, self.m_cable, unit, endStop) }
 
     fn moving(&self, omega: f32, damping: f32, unit: f32, endStop: bool) -> Profile {

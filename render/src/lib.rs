@@ -31,6 +31,6 @@ pub use post::PostPass;
 pub use renderer::{Renderer, SurfaceSettings};
 #[cfg(feature = "gpu")]
 pub use surface::Surface;
-pub use text::{Font, TextAlign};
+pub use text::Font;
 pub use textures::Textures;
 pub use trellis_core::POST_PARAM_LIMIT;

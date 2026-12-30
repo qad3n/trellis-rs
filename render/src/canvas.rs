@@ -114,45 +114,6 @@ impl PixelCanvas {
         self.m_pixels.fill(rgba);
     }
 
-    pub fn fillRect(&mut self, x: i32, y: i32, width: i32, height: i32, color: Color) {
-        for row in y..y + height {
-            for column in x..x + width {
-                self.blend(column, row, color);
-            }
-        }
-    }
-
-    pub fn strokeRect(&mut self, x: i32, y: i32, width: i32, height: i32, color: Color) {
-        self.fillRect(x, y, width, 1, color);
-        self.fillRect(x, y + height - 1, width, 1, color);
-        self.fillRect(x, y + 1, 1, height - 2, color);
-        self.fillRect(x + width - 1, y + 1, 1, height - 2, color);
-    }
-
-    pub fn fillEllipse(&mut self, centerX: f32, centerY: f32, radiusX: f32, radiusY: f32, color: Color) {
-        if radiusX <= 0.0 || radiusY <= 0.0 {
-            return;
-        }
-
-        let minX: i32 = (centerX - radiusX).floor() as i32;
-        let maxX: i32 = (centerX + radiusX).ceil() as i32;
-        let minY: i32 = (centerY - radiusY).floor() as i32;
-        let maxY: i32 = (centerY + radiusY).ceil() as i32;
-        for y in minY..=maxY {
-            for x in minX..=maxX {
-                let dx: f32 = (x as f32 + 0.5 - centerX) / radiusX;
-                let dy: f32 = (y as f32 + 0.5 - centerY) / radiusY;
-                if dx * dx + dy * dy <= 1.0 {
-                    self.blend(x, y, color);
-                }
-            }
-        }
-    }
-
-    pub fn fillCircle(&mut self, centerX: f32, centerY: f32, radius: f32, color: Color) {
-        self.fillEllipse(centerX, centerY, radius, radius, color);
-    }
-
     pub fn line(&mut self, from: (i32, i32), to: (i32, i32), color: Color) {
         let (mut x, mut y): (i32, i32) = from;
         let dx: i32 = (to.0 - x).abs();

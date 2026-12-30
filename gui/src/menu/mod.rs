@@ -120,22 +120,6 @@ impl Menu {
         self
     }
 
-    pub fn withRect(mut self, rect: Rect) -> Self {
-        self.m_frame.ask(rect);
-        self
-    }
-
-    pub fn withMotion(mut self, opening: MenuMotion, closing: MenuMotion) -> Self {
-        self.m_opening = opening;
-        self.m_closing = closing;
-        self
-    }
-
-    pub fn withBackdrop(mut self, backdrop: Backdrop) -> Self {
-        self.m_backdrop = Some(backdrop);
-        self
-    }
-
     pub fn setTitle(&mut self, runs: &[(&str, Slot)]) {
         self.m_title = runs.iter().map(|(text, slot)| ((*text).to_string(), *slot)).collect();
     }
