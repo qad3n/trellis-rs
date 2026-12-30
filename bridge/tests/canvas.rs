@@ -307,7 +307,14 @@ fn aHostPlacesAndReadsItsOwnPage() {
 
     SEEN.with_borrow(|seen| assert_eq!(seen.m_copies, 0));
 
-    stage.click(x + 20.0, y + 500.0);
+    ui_pointer(session, x + 20.0, y + 500.0, 1);
+
+    stage.frames(1);
+
+    ui_mouse(session, 0, 1);
+    ui_mouse(session, 0, 0);
+
+    stage.frames(2);
 
     ui_key(session, 306, 1, 0);
     ui_key(session, 'c' as i32, 1, 0);

@@ -135,7 +135,7 @@ pub extern "C" fn ui_touch(key: Text, rect: *const [f32; 4]) -> i32 {
             let id = ui.makeId(key.read());
             let state: ItemState = ui.interact(id, area(rect), Sense::drag());
             // a press outside a text field ends its typing
-            if state.m_pressed && ui.events().button(PointerButton::Primary).m_pressed {
+            if ui.active() == Some(id) && ui.events().button(PointerButton::Primary).m_pressed {
                 ui.setFocus(None);
             }
 
