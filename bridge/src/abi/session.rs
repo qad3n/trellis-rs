@@ -1,4 +1,5 @@
 use super::at;
+use crate::array;
 use crate::error::BridgeError;
 use crate::guard::guard;
 use crate::host::Host;
@@ -9,16 +10,6 @@ use trellis_gui::Theme;
 
 // raised with every change to the interface so a stale library is noticed
 const VERSION: i32 = 12;
-
-fn bytes<'a>(data: *const u8, length: i32) -> &'a [u8] {
-    let length: usize = usize::try_from(length).unwrap_or(0);
-    if data.is_null() || length == 0 {
-        return &[];
-    }
-
-    // SAFETY: host pins the array for the call
-    unsafe { std::slice::from_raw_parts(data, length) }
-}
 
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_version() -> i32 { VERSION }
@@ -37,7 +28,7 @@ pub extern "C" fn ui_open(
         // SAFETY: host passes a filled table
         let host: Host = *unsafe { host.as_ref() }?;
         let made: Result<Session, BridgeError> =
-            Session::new(host, &title.read(), bytes(sans, sansLength), bytes(bold, boldLength));
+            Session::new(host, &title.read(), array::view(sans, sansLength), array::view(bold, boldLength));
         made.map(Box::new).inspect_err(|error| tracing::error!(%error, "session did not open")).ok()
     });
     opened.map_or(std::ptr::null_mut(), Box::into_raw)

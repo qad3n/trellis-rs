@@ -1,8 +1,8 @@
 use super::at;
 use crate::guard::guard;
-use crate::live;
 use crate::session::{Session, Shown, TabSpec};
 use crate::text::Text;
+use crate::{array, live};
 use trellis_core::math::Rect;
 use trellis_gui::Slot;
 
@@ -18,9 +18,7 @@ const SLOTS: [Slot; 9] = [
     Slot::Border,
 ];
 
-pub(crate) fn slot(index: i32) -> Slot {
-    usize::try_from(index).ok().and_then(|index| SLOTS.get(index).copied()).unwrap_or(Slot::Text)
-}
+pub(crate) fn slot(index: i32) -> Slot { array::row(&SLOTS, index).unwrap_or(Slot::Text) }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_menu_clear(session: *const Session) {
@@ -140,13 +138,11 @@ pub extern "C" fn ui_page(count: i32) {
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_columns(counts: *const i32, length: i32) {
     guard("ui_columns", || {
-        let length: usize = usize::try_from(length).unwrap_or(0);
-        if counts.is_null() || length == 0 {
+        let counts: &[i32] = array::view(counts, length);
+        if counts.is_empty() {
             return;
         }
 
-        // SAFETY: host pins that many numbers for the call
-        let counts: &[i32] = unsafe { std::slice::from_raw_parts(counts, length) };
         let keys: Vec<i32> = (0..counts.iter().sum()).collect();
         let mut rest: &[i32] = &keys;
         let columns: Vec<&[i32]> = counts

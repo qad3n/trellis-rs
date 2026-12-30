@@ -1,8 +1,8 @@
 use super::menu::slot;
 use crate::guard::guard;
 use crate::keys::{self, CHORD};
-use crate::live;
 use crate::text::{Text, answer, borrowed};
+use crate::{array, live};
 use trellis_core::math::Color;
 use trellis_gui::{Action, Align, ItemState, KeyChord, KeyMode, Response, Rolled, Size, TextStyle, Tone, Ui, Unit};
 
@@ -56,6 +56,8 @@ pub struct Press {
     pub m_enabled: i32,
 }
 
+pub(super) fn tone(index: i32) -> Tone { array::row(&TONES, index).unwrap_or_default() }
+
 // a press with its text read
 struct Read {
     m_label: String,
@@ -66,12 +68,10 @@ struct Read {
 
 impl Read {
     fn new(press: &Press) -> Self {
-        let tone: Tone =
-            usize::try_from(press.m_tone).ok().and_then(|tone| TONES.get(tone).copied()).unwrap_or_default();
         Self {
             m_label: press.m_label.read(),
             m_tip: press.m_tip.maybe(),
-            m_tone: tone,
+            m_tone: tone(press.m_tone),
             m_enabled: press.m_enabled != 0,
         }
     }
@@ -95,17 +95,19 @@ pub(crate) fn tipped(response: Response<'_, '_>, tip: Text) -> i32 {
     flags
 }
 
+// flags that are on in one number
+pub(super) fn joined<const COUNT: usize>(flags: [(bool, i32); COUNT]) -> i32 {
+    flags.into_iter().filter(|(on, _)| *on).fold(0, |joined, (_, flag)| joined | flag)
+}
+
 pub(super) fn flagged(state: &ItemState) -> i32 {
-    [
+    joined([
         (state.m_changed, CHANGED),
         (state.m_clicked, CLICKED),
         (state.m_hovered, HOVERED),
         (state.m_submitted, SUBMITTED),
         (state.m_focused, FOCUSED),
-    ]
-    .into_iter()
-    .filter(|(on, _)| *on)
-    .fold(0, |flags, (_, flag)| flags | flag)
+    ])
 }
 
 #[unsafe(no_mangle)]
@@ -176,19 +178,25 @@ pub extern "C" fn ui_dropdown(
             return 0;
         };
 
-        let options: Vec<String> = options.list();
-        let mut chosen: usize = usize::try_from(*index).unwrap_or(usize::MAX);
-        let enabled: bool = enabled != 0;
-        let mut pick = |ui: &mut Ui<'_>| tipped(ui.enabled(enabled).dropdown(&mut chosen, &borrowed(&options)), tip);
-        let flags: i32 = ui.field(&label.read(), |ui| match end.maybe() {
-            Some(end) => beside(ui, &end, endTip, pick),
-            None => pick(ui),
-        });
-        if flags & CHANGED != 0 {
-            *index = chosen as i32;
-        }
-        flags
+        picked(index, options, |chosen, options| {
+            let mut pick = |ui: &mut Ui<'_>| tipped(ui.enabled(enabled != 0).dropdown(chosen, options), tip);
+            ui.field(&label.read(), |ui| match end.maybe() {
+                Some(end) => beside(ui, &end, endTip, pick),
+                None => pick(ui),
+            })
+        })
     })
+}
+
+// runs a list and writes its new choice back
+pub(super) fn picked(index: &mut i32, options: Text, run: impl FnOnce(&mut usize, &[&str]) -> i32) -> i32 {
+    let options: Vec<String> = options.list();
+    let mut chosen: usize = usize::try_from(*index).unwrap_or(usize::MAX);
+    let flags: i32 = run(&mut chosen, &borrowed(&options));
+    if flags & CHANGED != 0 {
+        *index = chosen as i32;
+    }
+    flags
 }
 
 // a control that leaves room for a square button after it
@@ -210,13 +218,11 @@ fn beside(ui: &mut Ui<'_>, end: &str, tip: Text, mut control: impl FnMut(&mut Ui
 pub extern "C" fn ui_buttons(presses: *const Press, count: i32) -> i32 {
     // one is added so a failure reads as none
     row("ui_buttons", |ui| {
-        let count: usize = usize::try_from(count).unwrap_or(0);
-        if presses.is_null() || count == 0 {
+        let presses: &[Press] = array::view(presses, count);
+        if presses.is_empty() {
             return 0;
         }
 
-        // SAFETY: host keeps that many presses on its stack for the call
-        let presses: &[Press] = unsafe { std::slice::from_raw_parts(presses, count) };
         let read: Vec<Read> = presses.iter().map(Read::new).collect();
         let actions: Vec<Action<'_>> = read.iter().map(Read::action).collect();
         ui.buttonRow(&actions).map_or(0, |index| index as i32 + 1)
@@ -273,6 +279,7 @@ pub extern "C" fn ui_keybind(
             Some(mode) => {
                 let mut picked: KeyMode = keys::mode(*mode);
                 let flags: i32 = tipped(ui.keybindMode(&label, &mut held, &mut picked, |_| warning.clone()), hint);
+
                 *mode = picked.index() as i32;
                 flags
             }
@@ -460,8 +467,7 @@ pub extern "C" fn ui_banner(title: Text, detail: Text, color: *const [f32; 4]) {
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_text(text: Text, style: i32, tint: i32) -> i32 {
     row("ui_text", |ui| {
-        let style: TextStyle =
-            usize::try_from(style).ok().and_then(|style| STYLES.get(style).copied()).unwrap_or_default();
+        let style: TextStyle = array::row(&STYLES, style).unwrap_or_default();
         tipped(ui.text(&text.read(), style, slot(tint)), Text { m_data: std::ptr::null(), m_length: 0 })
     })
 }

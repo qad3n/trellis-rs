@@ -1,17 +1,19 @@
 use super::dress;
 use super::menu::slot;
-use super::rows::{CHANGED, CLICKED, FOCUSED, HOVERED, STYLES, entry, flagged, limited, read, tipped};
+use super::rows::{
+    CHANGED, CLICKED, FOCUSED, HOVERED, STYLES, entry, flagged, joined, limited, picked, read, tipped, tone,
+};
 use crate::guard::guard;
-use crate::keys;
 use crate::live::{self, Scope};
 use crate::text::{Text, answer, borrowed, bytes, units};
+use crate::{array, keys};
 use std::cell::RefCell;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 use trellis_gui::host::{Modifiers, PointerButton};
 use trellis_gui::{
     Backdrop, Backing, Button, CodeCaret, CodeFocus, CodeLook, Id, ItemState, Layer, Markup, OpenLayer, OpenPlace,
-    OpenWindow, Picked, Response, Scrolled, SelectItem, SelectStyle, Sense, Snug, Sprite, TextStyle, Tone, Ui,
+    OpenWindow, Picked, Response, Scrolled, SelectItem, SelectStyle, Sense, Snug, Sprite, TextStyle, Ui,
 };
 use trellis_render::TextureId;
 
@@ -65,9 +67,7 @@ pub struct Pointer {
     pub m_reaches: i32,
 }
 
-fn pick<T: Copy>(rows: &[T], index: i32) -> T {
-    usize::try_from(index).ok().and_then(|index| rows.get(index).copied()).unwrap_or(rows[0])
-}
+fn pick<T: Copy>(rows: &[T], index: i32) -> T { array::row(rows, index).unwrap_or(rows[0]) }
 
 fn area(rect: *const [f32; 4]) -> Rect {
     // SAFETY: host passes four floats it pins for the call
@@ -169,15 +169,12 @@ pub extern "C" fn ui_touch(key: Text, rect: *const [f32; 4]) -> i32 {
                 ui.setFocus(None);
             }
 
-            [
+            joined([
                 (state.m_clicked, CLICKED),
                 (state.m_hovered, HOVERED),
                 (state.m_pressed, FOCUSED),
                 (state.m_doubleClicked, CHANGED),
-            ]
-            .into_iter()
-            .filter(|(on, _)| *on)
-            .fold(0, |flags, (_, flag)| flags | flag)
+            ])
         })
     })
 }
@@ -460,8 +457,6 @@ pub extern "C" fn ui_begin_layer(layer: i32, rect: *const [f32; 4]) {
     });
 }
 
-fn tone(index: i32) -> Tone { pick(&[Tone::Normal, Tone::Primary, Tone::Danger], index) }
-
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_button_at(rect: *const [f32; 4], label: Text, tip: Text, kind: i32, enabled: i32) -> i32 {
     guard("ui_button_at", || {
@@ -518,13 +513,7 @@ pub extern "C" fn ui_dropdown_at(
             return 0;
         };
 
-        let options: Vec<String> = options.list();
-        let mut chosen: usize = usize::try_from(*index).unwrap_or(usize::MAX);
-        let flags: i32 = tipped(ui.enabled(enabled != 0).fill().dropdown(&mut chosen, &borrowed(&options)), tip);
-        if flags & CHANGED != 0 {
-            *index = chosen as i32;
-        }
-        flags
+        picked(index, options, |chosen, options| tipped(ui.enabled(enabled != 0).fill().dropdown(chosen, options), tip))
     })
 }
 
@@ -780,14 +769,11 @@ pub extern "C" fn ui_select_list(
 ) -> i32 {
     guard("ui_select_list", || {
         live::with(|ui| {
-            let count: usize = usize::try_from(count).unwrap_or(0);
-            if count == 0 || enabled.is_null() || chips.is_null() {
+            let (enabled, chips): (&[u8], &[u32]) = (array::view(enabled, count), array::view(chips, count));
+            if enabled.is_empty() || chips.is_empty() {
                 return 0;
             }
 
-            // SAFETY: host pins one value per row for the call
-            let (enabled, chips): (&[u8], &[u32]) =
-                unsafe { (std::slice::from_raw_parts(enabled, count), std::slice::from_raw_parts(chips, count)) };
             let (titles, details, names): (Vec<String>, Vec<String>, Vec<String>) =
                 (titles.list(), details.list(), names.list());
             let at = |list: &[String], index: usize| list.get(index).cloned().unwrap_or_default();
@@ -797,10 +783,10 @@ pub extern "C" fn ui_select_list(
                 m_enabled: enabled[index] != 0,
                 m_chips: chips[index],
             };
-            let names: Vec<&str> = names.iter().map(String::as_str).collect();
+            let names: Vec<&str> = borrowed(&names);
             let style: SelectStyle<'_> =
                 SelectStyle { m_chips: &names, m_compact: compact != 0, m_reveal: usize::try_from(reveal).ok() };
-            match ui.selectList(count, usize::try_from(selected).ok(), &style, item) {
+            match ui.selectList(enabled.len(), usize::try_from(selected).ok(), &style, item) {
                 Some(Picked::Select(row)) => row as i32 + 1,
 
                 Some(Picked::Toggle(row)) => {

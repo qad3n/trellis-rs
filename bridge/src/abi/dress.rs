@@ -1,4 +1,6 @@
 use super::at;
+use super::rows::read;
+use crate::array;
 use crate::session::{Core, Session};
 use crate::text::Text;
 use std::cell::RefCell;
@@ -89,9 +91,7 @@ fn style(preset: Preset) -> Theme {
     })
 }
 
-fn row<T: Copy + Default>(rows: &[T], index: i32) -> T {
-    usize::try_from(index).ok().and_then(|index| rows.get(index).copied()).unwrap_or_default()
-}
+fn row<T: Copy + Default>(rows: &[T], index: i32) -> T { array::row(rows, index).unwrap_or_default() }
 
 fn chosen([r, g, b, a]: [f32; 4]) -> Option<Color> { (a > 0.0).then(|| Color::rgba(r, g, b, a)) }
 
@@ -200,8 +200,7 @@ pub extern "C" fn ui_motion(session: *const Session, input: *const MotionInput) 
 pub extern "C" fn ui_backdrop(session: *const Session, path: Text, fit: i32, dim: f32, tint: *const [f32; 4]) {
     at("ui_backdrop", session, |session| {
         let path: String = path.read();
-        // SAFETY: host passes four floats or null
-        let tint: Color = unsafe { tint.as_ref() }.map_or(Color::WHITE, |[r, g, b, a]| Color::rgba(*r, *g, *b, *a));
+        let tint: Color = read(tint).unwrap_or(Color::WHITE);
         let backdrop: Option<Backdrop> =
             (!path.is_empty()).then(|| Backdrop::new(path).withFit(row(&FITS, fit)).withDim(dim).withTint(tint));
         session.ask(move |core: &mut Core| {

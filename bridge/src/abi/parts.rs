@@ -1,8 +1,8 @@
-use super::rows::{CHANGED, tipped};
+use super::rows::{CHANGED, picked, tipped};
 use crate::guard::guard;
 use crate::keys::{self, CHORD};
-use crate::live;
 use crate::text::{Text, borrowed};
+use crate::{array, live};
 use trellis_core::math::Color;
 use trellis_gui::{Choices, Hint, KeyChord, KeyMode, Rainbow, Response, Size, Ui};
 
@@ -93,28 +93,22 @@ impl Part {
     }
 
     fn dropdown(&mut self, ui: &mut Ui<'_>) -> bool {
-        let options: Vec<String> = self.m_options.list();
-        let mut index: usize = usize::try_from(self.m_index).unwrap_or(usize::MAX);
-        let changed: bool = tipped(ui.dropdownFit(&mut index, &borrowed(&options)), self.m_tip) & CHANGED != 0;
-        if changed {
-            self.m_index = index as i32;
-        }
-        changed
+        let (options, tip): (Text, Text) = (self.m_options, self.m_tip);
+        let run = |chosen: &mut usize, options: &[&str]| tipped(ui.dropdownFit(chosen, options), tip);
+        picked(&mut self.m_index, options, run) & CHANGED != 0
     }
 
     // with a label it is a row of its own
     fn multi(&mut self, ui: &mut Ui<'_>, label: Option<&str>) -> bool {
-        let count: usize = usize::try_from(self.m_count).unwrap_or(0);
-        if self.m_chosen.is_null() || count == 0 {
+        let chosen: &mut [u8] = array::edit(self.m_chosen, self.m_count);
+        if chosen.is_empty() {
             return false;
         }
 
-        // SAFETY: host pins that many bytes for the call
-        let chosen: &mut [u8] = unsafe { std::slice::from_raw_parts_mut(self.m_chosen, count) };
         let mut flags: Vec<bool> = chosen.iter().map(|on| *on != 0).collect();
         let options: Vec<String> = self.m_options.list();
         let (notes, tips): (Vec<String>, Vec<String>) = (self.m_names.list(), self.m_hints.list());
-        let hints: Vec<Hint<'_>> = (0..count)
+        let hints: Vec<Hint<'_>> = (0..chosen.len())
             .map(|index| Hint {
                 m_inactive: index < u32::BITS as usize && self.m_inactive & (1 << index) != 0,
                 m_note: notes.get(index).map_or("", String::as_str),
@@ -141,13 +135,11 @@ impl Part {
     }
 
     fn cycle(&mut self, ui: &mut Ui<'_>) -> bool {
-        let count: usize = usize::try_from(self.m_count).unwrap_or(0);
-        if self.m_states.is_null() || count == 0 {
+        let held: &mut [i32] = array::edit(self.m_states, self.m_count);
+        if held.is_empty() {
             return false;
         }
 
-        // SAFETY: host pins that many numbers for the call
-        let held: &mut [i32] = unsafe { std::slice::from_raw_parts_mut(self.m_states, count) };
         let mut states: Vec<usize> = held.iter().map(|state| usize::try_from(*state).unwrap_or(0)).collect();
         let (options, names): (Vec<String>, Vec<String>) = (self.m_options.list(), self.m_names.list());
         let response: Response<'_, '_> = ui.cycleButton(&mut states, &borrowed(&options), &borrowed(&names));
@@ -177,16 +169,6 @@ impl Part {
     }
 }
 
-fn parts<'a>(parts: *mut Part, count: i32) -> &'a mut [Part] {
-    let count: usize = usize::try_from(count).unwrap_or(0);
-    if parts.is_null() || count == 0 {
-        return &mut [];
-    }
-
-    // SAFETY: host keeps that many parts on its stack for the call
-    unsafe { std::slice::from_raw_parts_mut(parts, count) }
-}
-
 // a toggle with controls that show while it is on, a key shows either way
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_toggle_parts(
@@ -204,7 +186,7 @@ pub extern "C" fn ui_toggle_parts(
                 return 0;
             };
 
-            let parts: &mut [Part] = parts(list, count);
+            let parts: &mut [Part] = array::edit(list, count);
             let label: String = label.read();
             let mut on: bool = *value != 0;
 
@@ -234,10 +216,9 @@ pub extern "C" fn ui_toggle_parts(
     })
 }
 
-// a label with a list of boxes
-#[unsafe(no_mangle)]
-pub extern "C" fn ui_multi(part: *mut Part, label: Text, enabled: i32) -> i32 {
-    guard("ui_multi", || {
+// one part on a row of its own
+fn alone(name: &str, part: *mut Part, enabled: i32, run: impl FnOnce(&mut Ui<'_>, &mut Part) -> bool) -> i32 {
+    guard(name, || {
         live::with(|ui| {
             // SAFETY: host keeps the part on its stack for the call
             let Some(part) = (unsafe { part.as_mut() }) else {
@@ -245,25 +226,21 @@ pub extern "C" fn ui_multi(part: *mut Part, label: Text, enabled: i32) -> i32 {
             };
 
             ui.enabled(enabled != 0);
-            i32::from(part.multi(ui, Some(&label.read())))
+            i32::from(run(ui, part))
         })
     })
+}
+
+// a label with a list of boxes
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_multi(part: *mut Part, label: Text, enabled: i32) -> i32 {
+    alone("ui_multi", part, enabled, |ui, part| part.multi(ui, Some(&label.read())))
 }
 
 // a label with a swatch at the end of its row
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_color(part: *mut Part, label: Text, enabled: i32) -> i32 {
-    guard("ui_color", || {
-        live::with(|ui| {
-            // SAFETY: host keeps the part on its stack for the call
-            let Some(part) = (unsafe { part.as_mut() }) else {
-                return 0;
-            };
-
-            ui.enabled(enabled != 0);
-
-            let changed: bool = ui.field(&label.read(), |ui| ui.size(Size::Auto).horizontal(|ui| part.color(ui)));
-            i32::from(changed)
-        })
+    alone("ui_color", part, enabled, |ui, part| {
+        ui.field(&label.read(), |ui| ui.size(Size::Auto).horizontal(|ui| part.color(ui)))
     })
 }

@@ -1,3 +1,4 @@
+use crate::array;
 use std::cell::RefCell;
 
 // parts of a packed list
@@ -12,16 +13,7 @@ pub struct Text {
 }
 
 impl Text {
-    pub(crate) fn read(self) -> String {
-        let length: usize = usize::try_from(self.m_length).unwrap_or(0);
-        if self.m_data.is_null() || length == 0 {
-            return String::new();
-        }
-
-        // SAFETY: host pins that many units for the call
-        let units: &[u16] = unsafe { std::slice::from_raw_parts(self.m_data, length) };
-        String::from_utf16_lossy(units)
-    }
+    pub(crate) fn read(self) -> String { String::from_utf16_lossy(array::view(self.m_data, self.m_length)) }
 
     // none when empty
     pub(crate) fn maybe(self) -> Option<String> { Some(self.read()).filter(|text| !text.is_empty()) }
@@ -40,6 +32,7 @@ pub(crate) fn bytes(text: &str, units: i32) -> usize {
     text.char_indices()
         .find(|(_, character)| {
             let fits: bool = left >= character.len_utf16();
+
             left = left.saturating_sub(character.len_utf16());
             !fits
         })
