@@ -49,14 +49,16 @@ impl Tag {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Run {
     pub(crate) m_range: Range<usize>,
+    // where it starts in the text with its tags
+    m_source: usize,
     pub(crate) m_bold: bool,
     pub(crate) m_size: Option<f32>,
     pub(crate) m_color: Option<Color>,
 }
 
 impl Run {
-    fn new(range: Range<usize>, open: &[Tag]) -> Self {
-        let mut run: Self = Self { m_range: range, ..Self::default() };
+    fn new(range: Range<usize>, source: usize, open: &[Tag]) -> Self {
+        let mut run: Self = Self { m_range: range, m_source: source, ..Self::default() };
         for tag in open {
             match *tag {
                 Tag::Bold => run.m_bold = true,
@@ -82,17 +84,25 @@ impl Markup {
     // true when the text may hold a tag
     pub(crate) fn marked(text: &str) -> bool { text.contains(OPEN) }
 
-    pub(crate) fn parse(source: &str) -> Self {
+    // text that shows its tags
+    pub fn plain(text: &str) -> Self {
+        let mut markup: Self = Self::default();
+        markup.push(text, 0, &[]);
+        markup
+    }
+
+    pub fn parse(source: &str) -> Self {
         let mut markup: Self = Self::default();
         let mut open: Vec<Tag> = Vec::new();
         let mut rest: &str = source;
         while let Some(at) = rest.find(OPEN) {
-            markup.push(&rest[..at], &open);
+            let start: usize = source.len() - rest.len();
+            markup.push(&rest[..at], start, &open);
 
             rest = &rest[at + OPEN.len_utf8()..];
 
             let Some((body, after)) = tag(rest) else {
-                markup.push("<", &open);
+                markup.push("<", start + at, &open);
 
                 rest = rest.strip_prefix(GUARD).unwrap_or(rest);
                 continue;
@@ -109,7 +119,7 @@ impl Markup {
                 open.extend(Tag::parse(body));
             }
         }
-        markup.push(rest, &open);
+        markup.push(rest, source.len() - rest.len(), &open);
         markup
     }
 
@@ -119,18 +129,33 @@ impl Markup {
     pub(crate) fn runs(&self, range: Range<usize>) -> impl Iterator<Item = Run> + '_ {
         self.m_runs.iter().filter_map(move |run| {
             let part: Range<usize> = run.m_range.start.max(range.start)..run.m_range.end.min(range.end);
-            (!part.is_empty()).then(|| Run { m_range: part, ..run.clone() })
+            let source: usize = run.m_source + part.start - run.m_range.start;
+            (!part.is_empty()).then(|| Run { m_range: part, m_source: source, ..run.clone() })
         })
     }
 
     // the text up to a byte index with a plain ellipsis after it
     pub(crate) fn cut(&self, end: usize) -> Self {
         let mut markup: Self = Self { m_text: self.m_text[..end].to_string(), m_runs: self.runs(0..end).collect() };
-        markup.push(ELLIPSIS, &[]);
+        markup.push(ELLIPSIS, end, &[]);
         markup
     }
 
-    fn push(&mut self, text: &str, open: &[Tag]) {
+    // the visible byte at or after one of the source
+    pub(crate) fn shown(&self, source: usize) -> usize {
+        self.m_runs
+            .iter()
+            .find(|run| source < run.m_source + run.m_range.len())
+            .map_or(self.m_text.len(), |run| run.m_range.start + source.saturating_sub(run.m_source))
+    }
+
+    // the source byte of a visible one
+    pub(crate) fn source(&self, shown: usize) -> Option<usize> {
+        let run: &Run = self.m_runs.iter().find(|run| run.m_range.contains(&shown))?;
+        Some(run.m_source + shown - run.m_range.start)
+    }
+
+    fn push(&mut self, text: &str, source: usize, open: &[Tag]) {
         if text.is_empty() {
             return;
         }
@@ -139,7 +164,7 @@ impl Markup {
 
         self.m_text.push_str(text);
 
-        self.m_runs.push(Run::new(start..self.m_text.len(), open));
+        self.m_runs.push(Run::new(start..self.m_text.len(), source, open));
     }
 }
 
@@ -196,6 +221,22 @@ mod tests {
     fn escapedTextShowsItsTags() {
         let name: &str = "<b>é</b>";
         assert_eq!(Markup::parse(&Markup::escape(name)).text(), name);
+    }
+
+    #[test]
+    fn offsetsSkipTheTags() {
+        let markup: Markup = Markup::parse("a<b>é</b>< c");
+        assert_eq!(markup.text(), "aé< c");
+
+        for (source, shown) in [(0, 0), (4, 1), (10, 3), (11, 4), (12, 5)] {
+            assert_eq!((markup.shown(source), markup.source(shown)), (shown, Some(source)));
+        }
+
+        // inside a tag and past the end
+        assert_eq!((markup.shown(2), markup.shown(7), markup.shown(99)), (1, 3, 6));
+        assert_eq!(markup.source(6), None);
+
+        assert_eq!(Markup::plain("<b>a").shown(3), 3);
     }
 
     #[test]

@@ -69,6 +69,46 @@ impl Base {
         size.ceil()
     }
 
+    // top left corner of the character at a visible byte
+    fn spot(self, fonts: &mut FontSet, markup: &Markup, wrap: Option<f32>, at: usize) -> Vec2 {
+        let (mut spot, mut top): (Vec2, f32) = (Vec2::ZERO, 0.0);
+        for range in self.lines(fonts, markup, wrap) {
+            if range.start > at {
+                break;
+            }
+
+            spot = Vec2::new(self.width(fonts, markup, range.start..at.min(range.end)), top);
+
+            top += self.line(fonts, markup, range).0;
+        }
+        spot
+    }
+
+    // the visible byte of the character under a point
+    fn under(self, fonts: &mut FontSet, markup: &Markup, wrap: Option<f32>, point: Vec2) -> Option<usize> {
+        let mut top: f32 = 0.0;
+        for range in self.lines(fonts, markup, wrap) {
+            let height: f32 = self.line(fonts, markup, range.clone()).0;
+            if point.y >= top && point.y < top + height {
+                return self.along(fonts, markup, range, point.x);
+            }
+            top += height;
+        }
+        None
+    }
+
+    // the same on one line
+    fn along(self, fonts: &mut FontSet, markup: &Markup, line: Range<usize>, x: f32) -> Option<usize> {
+        if x < 0.0 || x >= self.width(fonts, markup, line.clone()) {
+            return None;
+        }
+
+        let from: usize = line.start;
+        let starts: Vec<usize> = markup.text()[line].char_indices().map(|(index, _)| from + index).collect();
+        let after: usize = starts.partition_point(|start| self.width(fonts, markup, from..*start) <= x);
+        starts.get(after.checked_sub(1)?).copied()
+    }
+
     // the byte end of the text that leaves room for an ellipsis
     fn cut(self, fonts: &mut FontSet, markup: &Markup, room: f32) -> usize {
         let text: &str = markup.text();
@@ -87,7 +127,7 @@ impl<'f> Ui<'f> {
     pub fn rich(&mut self, source: &str, style: TextStyle, slot: Slot) -> Response<'_, 'f> {
         let id: Id = self.makeId(("rich", source));
         let markup: Markup = Markup::parse(source);
-        let base: Base = Base { m_face: style.face(), m_size: style.size(&self.theme().fonts) };
+        let base: Base = self.base(style);
         let single: Vec2 = base.measure(&mut self.fonts(), &markup, None);
         let wrap: Option<f32> = self.breakAt(single.x);
         let desired: Vec2 = match wrap {
@@ -120,9 +160,22 @@ pub enum Snug {
 impl Ui<'_> {
     // size of text with tags, in lines of a width when one is given
     pub fn richSize(&mut self, source: &str, style: TextStyle, wrap: Option<f32>) -> Vec2 {
-        let base: Base = Base { m_face: style.face(), m_size: style.size(&self.theme().fonts) };
+        let base: Base = self.base(style);
         base.measure(&mut self.fonts(), &Markup::parse(source), wrap)
     }
+
+    // top left corner of the character at a byte of the source, from the corner of the text
+    pub fn richSpot(&mut self, markup: &Markup, style: TextStyle, wrap: Option<f32>, index: usize) -> Vec2 {
+        self.base(style).spot(&mut self.fonts(), markup, wrap, markup.shown(index))
+    }
+
+    // byte in the source of the character under a point, from the corner of the text
+    pub fn richIndex(&mut self, markup: &Markup, style: TextStyle, wrap: Option<f32>, at: Vec2) -> Option<usize> {
+        let shown: Option<usize> = self.base(style).under(&mut self.fonts(), markup, wrap, at);
+        shown.and_then(|shown| markup.source(shown))
+    }
+
+    fn base(&self, style: TextStyle) -> Base { Base { m_face: style.face(), m_size: style.size(&self.theme().fonts) } }
 
     fn tagged(&self, text: &str) -> bool { self.m_gui.m_tags && Markup::marked(text) }
 
@@ -186,7 +239,7 @@ impl Ui<'_> {
 
         self.flushItem();
 
-        let mut base: Base = Base { m_face: style.face(), m_size: style.size(&self.theme().fonts) };
+        let mut base: Base = self.base(style);
         let mut markup: Markup = Markup::parse(source);
         let wrap: Option<f32> = (snug == Snug::Wrap).then_some(rect.w);
         let mut size: Vec2 = base.measure(&mut self.fonts(), &markup, wrap);
