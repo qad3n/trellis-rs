@@ -4,6 +4,21 @@ Immediate mode GUI framework for Rust desktop apps, drawn with wgpu. It has widg
 
 Runs on Linux (Wayland and X11). It builds for Windows but has not been tested there.
 
+![Settings menu with sub tabs and blocks packed into columns](docs/images/settings.png)
+
+## Layouts
+
+| | |
+| --- | --- |
+| ![List beside a details column](docs/images/library.png) | ![Charts, a table and progress rows](docs/images/stats.png) |
+| List and details in pinned columns | Charts above a table |
+| ![Question over a dimmed menu](docs/images/dialog.png) | ![Docked panels around a widget page](docs/images/gallery.png) |
+| Question over the menu | Docked panels that move, tab and split |
+
+![Small sign in window with its own title band](docs/images/panel.png)
+
+A small window that draws its own title band. The first four come from the `showcase` example, the others from `gallery` and `panel`.
+
 ## Setup
 
 ```toml
@@ -60,12 +75,13 @@ fn main() -> Result<(), GuiError> { host::run(Hello::default()) }
 The examples show the rest:
 
 ```sh
-cargo run --example gallery   # every widget in docked panels
-cargo run --example menu      # tabbed settings menu
-cargo run --example panel     # small window with its own title band
+cargo run --example gallery    # every widget in docked panels
+cargo run --example showcase   # the menu layouts above
+cargo run --example menu       # smallest tabbed menu
+cargo run --example panel      # small window with its own title band
 ```
 
-`menu` and `panel` take `--out picture.png` to draw to a file without a window.
+`showcase`, `menu` and `panel` take `--out picture.png` to draw to a file without a window. Steps before it click through the interface, as in `click:STATS --scale 2 --out stats.png` for `showcase`.
 
 ## Style
 
