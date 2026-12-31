@@ -30,6 +30,7 @@ pub(crate) struct TabSpec {
     pub(crate) m_label: String,
     pub(crate) m_subs: Vec<String>,
     pub(crate) m_ownScroll: i32,
+    pub(crate) m_icon: String,
 }
 
 // what the menu held after its last frame
@@ -192,7 +193,11 @@ impl Core {
             .zip(&subs)
             .enumerate()
             .map(|(index, (tab, subs))| {
-                let row: MenuTab<'_> = MenuTab::new(&tab.m_label).withSubs(subs);
+                let mut row: MenuTab<'_> = MenuTab::new(&tab.m_label).withSubs(subs);
+                if !tab.m_icon.is_empty() {
+                    row = row.withArt(&tab.m_icon);
+                }
+
                 if tab.m_ownScroll >> self.m_menu.sub(index) & 1 != 0 {
                     row.withOwnScroll()
                 } else {

@@ -22,6 +22,7 @@ use notice::Notice;
 pub use page::MenuView;
 use page::Pages;
 pub use presets::MenuMotion;
+use press::Mark;
 pub use scroll::Scrolled;
 use std::hash::Hash;
 pub use sticky::Sticky;
@@ -37,7 +38,7 @@ pub struct MenuTab<'a> {
     m_label: &'a str,
     m_subs: &'a [&'a str],
     m_ownsScroll: bool,
-    m_icon: Option<Sprite>,
+    m_icon: Option<Mark<'a>>,
 }
 
 impl<'a> MenuTab<'a> {
@@ -50,7 +51,13 @@ impl<'a> MenuTab<'a> {
 
     // white icons take the tab colour
     pub const fn withIcon(mut self, icon: Sprite) -> Self {
-        self.m_icon = Some(icon);
+        self.m_icon = Some(Mark::Sprite(icon));
+        self
+    }
+
+    // icon font character in tab colour
+    pub const fn withArt(mut self, icon: &'a str) -> Self {
+        self.m_icon = Some(Mark::Art(icon));
         self
     }
 

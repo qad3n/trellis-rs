@@ -5,7 +5,7 @@ use crate::layout::Align;
 use crate::motion::Part;
 use crate::paint::Painter;
 use crate::response::{ItemState, Response, Sense};
-use crate::text::TextStyle;
+use crate::text::{Face as Font, TextStyle};
 use crate::theme::shape::{RailLabel, RailText};
 use crate::theme::style::SideStyle;
 use crate::theme::{Control, Paint, Slot, Style, Theme};
@@ -96,9 +96,16 @@ const JOINED: [PressRow; 2] = [
 ];
 
 #[derive(Clone, Copy, Debug)]
+pub(crate) enum Mark<'a> {
+    Sprite(Sprite),
+    // icon font character
+    Art(&'a str),
+}
+
+#[derive(Clone, Copy, Debug)]
 pub(crate) struct Face<'a> {
     pub(crate) m_label: &'a str,
-    pub(crate) m_icon: Option<Sprite>,
+    pub(crate) m_icon: Option<Mark<'a>>,
 }
 
 impl<'a> Face<'a> {
@@ -106,10 +113,14 @@ impl<'a> Face<'a> {
 }
 
 // draws a rail icon and returns the room left for its label
-fn icon(ui: &mut Ui<'_>, sprite: Sprite, rect: Rect, ink: Color) -> Rect {
+fn icon(ui: &mut Ui<'_>, mark: Mark<'_>, rect: Rect, ink: Color) -> Rect {
     let theme: Theme = *ui.theme();
     let look: SideStyle = theme.style.side;
-    let side: Vec2 = Vec2::splat(look.icon.min(rect.h));
+    let size: f32 = match mark {
+        Mark::Sprite(_) => look.icon,
+        Mark::Art(_) => ui.painter().art(look.icon),
+    };
+    let side: Vec2 = Vec2::splat(size.min(rect.h));
     let (slot, rest): (Rect, Rect) = match look.label {
         RailLabel::Hidden => (Rect::centered(rect.center(), side), rect.splitLeft(0.0).0),
 
@@ -119,13 +130,30 @@ fn icon(ui: &mut Ui<'_>, sprite: Sprite, rect: Rect, ink: Color) -> Rect {
         }
     };
     let shade: Color = theme.style.relief.color.color(&theme.palette);
-    let painter: &mut Painter = ui.painter();
-    for offset in look.relief.offsets() {
-        painter.sprite(sprite, slot.translated(Vec2::from_array(*offset)), shade);
-    }
+    let pixel: f32 = ui.painter().whole(1.0);
+    let spots: Vec<Rect> =
+        look.relief.offsets().iter().map(|offset| slot.translated(Vec2::from_array(*offset) * pixel)).collect();
+    match mark {
+        Mark::Sprite(sprite) => {
+            for spot in spots {
+                ui.painter().sprite(sprite, spot, shade);
+            }
+            ui.painter().sprite(sprite, slot, ink);
+        }
 
-    painter.sprite(sprite, slot, ink);
+        Mark::Art(text) => {
+            for spot in spots {
+                stamp(ui, text, spot, shade);
+            }
+            stamp(ui, text, slot, ink);
+        }
+    }
     rest
+}
+
+fn stamp(ui: &mut Ui<'_>, text: &str, slot: Rect, color: Color) {
+    let extent: Vec2 = ui.fonts().extent(Font::Sans, slot.w, text);
+    ui.painter().text(slot.center() - extent * 0.5, Font::Sans, slot.w, text, color);
 }
 
 pub(crate) fn press(ui: &mut Ui<'_>, id: Id, rect: Rect, face: Face<'_>, control: Control) -> bool {
@@ -159,13 +187,13 @@ fn act(ui: &mut Ui<'_>, id: Id, rect: Rect, face: Face<'_>, row: &PressRow) -> b
     let shift: f32 = widgets::sink(held, &theme.style);
     let [before, after]: [f32; 2] = (row.m_pads)(&theme.style);
     let mut room: Rect = Rect::new(rect.x + before, rect.y + shift, (rect.w - before - after).max(0.0), rect.h);
-    if let Some(sprite) = face.m_icon {
+    if let Some(mark) = face.m_icon {
         let area: Rect = if theme.style.side.label == RailLabel::Hidden {
             Rect::new(rect.x, room.y, rect.w, room.h)
         } else {
             room
         };
-        room = icon(ui, sprite, area, body.ink(Color::WHITE));
+        room = icon(ui, mark, area, body.ink(Color::WHITE));
     }
     let align: Align = match (row.m_align, theme.style.side.align) {
         (Align::Start, RailText::Center) => Align::Center,

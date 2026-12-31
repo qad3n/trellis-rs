@@ -248,6 +248,9 @@ impl Painter {
         grid::snapRect(rect, self.m_scale, self.origin())
     }
 
+    // side of art drawn on own pixel grid
+    pub(crate) fn art(&self, size: f32) -> f32 { grid::snapArt(size, self.m_scale) }
+
     // thickness in whole device pixels
     pub fn whole(&self, size: f32) -> f32 {
         if self.snapping() {

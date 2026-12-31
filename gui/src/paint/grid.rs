@@ -27,6 +27,15 @@ pub fn snapSize(size: f32, scale: f32) -> f32 {
     roundHalfUp(size * scale).max(1.0) / scale
 }
 
+// size of art drawn on own pixel grid as whole multiple of that grid
+pub fn snapArt(size: f32, scale: f32) -> f32 {
+    if scale <= 0.0 {
+        return size;
+    }
+
+    size * roundHalfUp(scale).max(1.0) / scale
+}
+
 // start of a band of the snapped size centred where the requested band was
 pub fn snapBand(start: f32, size: f32, snapped: f32, scale: f32, phase: f32) -> f32 {
     if scale <= 0.0 {
@@ -142,6 +151,14 @@ mod tests {
         assert_eq!(roundHalfUp(1.5), 2.0);
         assert_eq!(roundHalfUp(2.5), 3.0);
         assert_eq!(roundHalfUp(-0.5), 0.0);
+    }
+
+    #[test]
+    fn artKeepsWholeMultiplesOfItsGrid() {
+        const ART: f32 = 40.0;
+        for (scale, pixels) in [(0.75, 40.0), (1.0, 40.0), (1.25, 40.0), (1.5, 80.0), (2.0, 80.0)] {
+            assert!((snapArt(ART, scale) * scale - pixels).abs() < 0.001);
+        }
     }
 
     #[test]

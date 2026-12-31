@@ -29,8 +29,22 @@ pub extern "C" fn ui_menu_clear(session: *const Session) {
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_menu_add(session: *const Session, label: Text, subs: Text, ownScroll: i32) {
     at("ui_menu_add", session, |session| {
-        let tab: TabSpec = TabSpec { m_label: label.read(), m_subs: subs.list(), m_ownScroll: ownScroll };
+        let tab: TabSpec =
+            TabSpec { m_label: label.read(), m_subs: subs.list(), m_ownScroll: ownScroll, m_icon: String::new() };
         session.ask(move |core| core.m_tabs.push(tab));
+    });
+}
+
+// icon font character for the tab added last
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_menu_icon(session: *const Session, icon: Text) {
+    at("ui_menu_icon", session, |session| {
+        let icon: String = icon.read();
+        session.ask(move |core| {
+            if let Some(tab) = core.m_tabs.last_mut() {
+                tab.m_icon = icon;
+            }
+        });
     });
 }
 
