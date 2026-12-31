@@ -157,9 +157,8 @@ impl<'f> Ui<'f> {
 
     // a label and a wide button that shows the value a click moves on from
     pub fn cycleRow(&mut self, label: &str, shown: &str) -> Response<'_, 'f> {
-        let skin: Style = self.theme().style;
         let row: ItemState = self.openRow("cycle row", label);
-        let (name, rect): (Rect, Rect) = skin.rows.split(row.m_rect);
+        let (name, rect): (Rect, Rect) = self.rowParts(row.m_rect);
         self.rowLabel(&row, name, label);
 
         self.enabled(row.m_enabled);
@@ -267,7 +266,7 @@ impl<'f> Ui<'f> {
 
     fn placeFit(&mut self, options: &[&str]) -> Rect {
         let size: Vec2 = Vec2::new(self.fitWidth(options), self.theme().sizes.entry);
-        self.place(size)
+        self.short(|ui| ui.place(size))
     }
 
     // the width of a button beside a toggle

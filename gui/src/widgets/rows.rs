@@ -5,7 +5,6 @@ use crate::layout::{Align, Axis};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::{Face, TextStyle};
 use crate::theme::shape::LabelPlace;
-use crate::theme::style::RowsStyle;
 use crate::theme::{Slot, Style, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
@@ -165,11 +164,16 @@ impl<'f> Ui<'f> {
         self.interact(id, rect, Sense::hover())
     }
 
-    // label and a control of the given width at the end of a row
-    pub(crate) fn endParts(&self, row: Rect, width: f32, gap: f32) -> (Rect, Rect) {
-        let rows: RowsStyle = self.theme().style.rows;
-        if rows.place == LabelPlace::Above {
-            return rows.split(row);
+    // label and control of a row
+    pub(crate) fn rowParts(&mut self, row: Rect) -> (Rect, Rect) {
+        let (label, control): (Rect, Rect) = self.theme().style.rows.split(row);
+        (label, self.trimmed(control))
+    }
+
+    // the same with a control of the given width at the end of a row
+    pub(crate) fn endParts(&mut self, row: Rect, width: f32, gap: f32) -> (Rect, Rect) {
+        if self.theme().style.rows.place == LabelPlace::Above {
+            return self.rowParts(row);
         }
 
         let rect: Rect = Rect::new(row.right() - width, row.y, width, row.h);

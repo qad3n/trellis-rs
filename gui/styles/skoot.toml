@@ -255,6 +255,9 @@ lift = 2.0
 below = 1.0
 bare = 12.0
 indent = 20.0
+right = 41.0
+least = 40.0
+most = 200.0
 
 [style.slider]
 thumb = "none"

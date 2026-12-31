@@ -43,7 +43,7 @@ impl<'f> Ui<'f> {
     pub fn popupBox(&mut self, key: &str, text: &str) -> Response<'_, 'f> {
         let theme: Theme = *self.theme();
         let id: Id = self.makeId("popup box");
-        let rect: Rect = self.place(Vec2::new(theme.sizes.field, theme.sizes.entry));
+        let rect: Rect = self.short(|ui| ui.place(Vec2::new(theme.sizes.field, theme.sizes.entry)));
         let state: ItemState = self.interact(id, rect, Sense::click().focusable());
         let open: bool = self.popupOpened(key) != state.m_clicked;
         self.setPopup(key, open);

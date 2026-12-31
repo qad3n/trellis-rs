@@ -334,6 +334,33 @@ impl<'f> Ui<'f> {
         region.place(size, desired, align)
     }
 
+    // items inside leave room at row end in menu blocks
+    pub(crate) fn short<R>(&mut self, add: impl FnOnce(&mut Self) -> R) -> R {
+        self.flushItem();
+
+        let width: f32 = self.region().cross();
+        let span: f32 = if self.region().m_trim && self.region().axis() == Axis::Vertical {
+            self.theme().style.rows.span(width)
+        } else {
+            width
+        };
+        self.region().setCross(span);
+
+        let result: R = add(self);
+
+        self.region().setCross(width);
+        result
+    }
+
+    // part of a row before room at its end
+    pub(crate) fn trimmed(&mut self, row: Rect) -> Rect {
+        if !self.region().m_trim {
+            return row;
+        }
+
+        Rect::new(row.x, row.y, self.theme().style.rows.span(row.w), row.h)
+    }
+
     // rect plus room check boxes hang into
     pub(crate) fn outdented(&mut self, rect: Rect) -> Rect {
         let hang: f32 = self.region().hang(rect);

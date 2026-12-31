@@ -31,7 +31,7 @@ impl<'f> Ui<'f> {
     fn textField(&mut self, id: Id, text: &mut String, hint: &str, spec: Spec) -> Response<'_, 'f> {
         let width: f32 = self.theme().sizes.field;
         let height: f32 = field::height(self, spec);
-        let rect: Rect = self.place(Vec2::new(width, height));
+        let rect: Rect = self.short(|ui| ui.place(Vec2::new(width, height)));
         let (state, _): (ItemState, EditResult) = field::edit(self, id, rect, text, spec);
         self.add(state, Look::Field(Field::new(text, hint, spec)))
     }

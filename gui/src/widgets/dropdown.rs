@@ -42,7 +42,7 @@ impl<'f> Ui<'f> {
     pub fn dropdown(&mut self, selected: &mut usize, options: &[&str]) -> Response<'_, 'f> {
         let id: Id = self.makeId("dropdown");
         let theme: Theme = *self.theme();
-        let rect: Rect = self.place(Vec2::new(theme.sizes.field, theme.sizes.entry));
+        let rect: Rect = self.short(|ui| ui.place(Vec2::new(theme.sizes.field, theme.sizes.entry)));
         let mut state: ItemState = self.interact(id, rect, Sense::click().focusable());
         let mut open: bool = popup::opened(self, id);
         if state.m_clicked {

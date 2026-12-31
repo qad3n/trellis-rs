@@ -147,7 +147,7 @@ impl<'f> Ui<'f> {
     pub fn number<T: Number>(&mut self, value: &mut T, range: RangeInclusive<T>, step: T) -> Response<'_, 'f> {
         let id: Id = self.makeId("number");
         let theme: Theme = *self.theme();
-        let rect: Rect = self.place(Vec2::new(theme.sizes.field, theme.sizes.entry));
+        let rect: Rect = self.short(|ui| ui.place(Vec2::new(theme.sizes.field, theme.sizes.entry)));
         let bounds: Bounds = Bounds::new(&range, step);
         let mut current: f64 = value.toF64();
         if self.state::<Scrub>(id).m_editing {

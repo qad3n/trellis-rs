@@ -46,7 +46,11 @@ impl<'f> Ui<'f> {
     pub fn buttonRow(&mut self, actions: &[Action<'_>]) -> Option<usize> {
         let skin: Style = self.theme().style;
         let size: Vec2 = Vec2::new(self.available().w, self.theme().sizes.control);
-        let row: Rect = self.place(size);
+        let row: Rect = if actions.len() > 1 {
+            self.place(size)
+        } else {
+            self.short(|ui| ui.place(size))
+        };
 
         self.trail(skin.button.gap);
 

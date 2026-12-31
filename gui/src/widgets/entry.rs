@@ -42,7 +42,7 @@ impl<'f> Ui<'f> {
         let row: ItemState = self.openRow("password", label);
         self.rowLabel(&row, skin.rows.split(row.m_rect).0, label);
 
-        let (field, [button]): (Rect, [Rect; 1]) = parts(row.m_rect, [skin.entry.reveal], &skin);
+        let (field, [button]): (Rect, [Rect; 1]) = parts(self.trimmed(row.m_rect), [skin.entry.reveal], &skin);
         let shown: bool = self.state::<Reveal>(row.m_id).0;
 
         // the text can be read while the field is off
@@ -76,7 +76,7 @@ impl<'f> Ui<'f> {
     pub fn actionRow(&mut self, label: &str, text: &mut String, action: &str) -> Response<'_, 'f> {
         let skin: Style = self.theme().style;
         let row: ItemState = self.openRow("action", label);
-        let (field, [button]): (Rect, [Rect; 1]) = parts(row.m_rect, [skin.entry.apply], &skin);
+        let (field, [button]): (Rect, [Rect; 1]) = parts(self.trimmed(row.m_rect), [skin.entry.apply], &skin);
         let edited: ItemState = self.entryAt(&row, field, label, text);
 
         self.enabled(row.m_enabled);
@@ -95,7 +95,8 @@ impl<'f> Ui<'f> {
     pub fn rollRow(&mut self, label: &str, text: &mut String) -> Option<Rolled> {
         let skin: Style = self.theme().style;
         let row: ItemState = self.openRow("roll", label);
-        let (field, buttons): (Rect, [Rect; 2]) = parts(row.m_rect, [skin.entry.roll, skin.entry.apply], &skin);
+        let (field, buttons): (Rect, [Rect; 2]) =
+            parts(self.trimmed(row.m_rect), [skin.entry.roll, skin.entry.apply], &skin);
         self.entryAt(&row, field, label, text);
 
         let mut clicked: Option<Rolled> = None;

@@ -136,6 +136,8 @@ pub(crate) struct Region {
     pub(crate) m_single: bool,
     // room check boxes hang into
     pub(crate) m_hang: f32,
+    // controls leave room at row end
+    pub(crate) m_trim: bool,
     m_indent: f32,
     m_axis: Axis,
     m_gap: f32,
@@ -200,6 +202,7 @@ impl Region {
             m_lead: 0.0,
             m_single: false,
             m_hang: 0.0,
+            m_trim: false,
             m_indent: 0.0,
             m_axis: axis,
             m_gap: gap,
@@ -276,6 +279,16 @@ impl Region {
         }
         self
     }
+
+    // item of full width keeps room at row end
+    pub(crate) fn trims(&self, item: Rect) -> bool {
+        self.m_trim && self.m_grid.is_none() && (item.w - self.m_rect.w).abs() < SLACK
+    }
+
+    pub(crate) fn cross(&self) -> f32 { self.m_cross }
+
+    // returns the extent before
+    pub(crate) fn setCross(&mut self, cross: f32) -> f32 { std::mem::replace(&mut self.m_cross, cross) }
 
     // take back room left of rows
     pub(crate) fn outdent(&mut self, reach: f32) {

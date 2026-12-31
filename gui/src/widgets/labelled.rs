@@ -78,18 +78,19 @@ impl<'f> Ui<'f> {
         let placed: Rect = self.place(Vec2::new(width, head + skin.labelled.gap + skin.labelled.track));
         let whole: Rect = skin.rows.body(placed);
         let mut host: ItemState = self.interact(id.with("row"), whole, Sense::hover());
-        let track: Rect = Rect::new(whole.x, whole.bottom() - skin.labelled.track, whole.w, skin.labelled.track);
+        let body: Rect = self.trimmed(whole);
+        let track: Rect = Rect::new(body.x, body.bottom() - skin.labelled.track, body.w, skin.labelled.track);
 
         self.enabled(host.m_enabled);
 
         let state: ItemState = self.interact(id, track, Sense::drag().focusable());
         let mut next: f64 = self.gaugeDrag(&state, gauge, current);
-        let cut: f32 = if outside {
-            skin.labelled.reset_width + skin.labelled.reset_gap
+        let written: f32 = if outside {
+            body.w - skin.labelled.reset_width - skin.labelled.reset_gap
         } else {
-            0.0
+            whole.w
         };
-        let caption: Rect = Rect::new(whole.x, whole.y, whole.w - cut, head);
+        let caption: Rect = Rect::new(whole.x, whole.y, written, head);
 
         host.m_hovered |= state.m_pressed;
 
@@ -102,7 +103,7 @@ impl<'f> Ui<'f> {
 
         if outside {
             let rect: Rect =
-                Rect::new(whole.right() - skin.labelled.reset_width, whole.y, skin.labelled.reset_width, head);
+                Rect::new(body.right() - skin.labelled.reset_width, whole.y, skin.labelled.reset_width, head);
             let safe: f64 = self.kept::<Safe>(id).0.unwrap_or(current);
             if self.pressAt(id.with("reset"), rect, RESET).clicked() {
                 next = gauge.clamp(safe);
@@ -196,7 +197,7 @@ impl<'f> Ui<'f> {
 
         let host: ItemState = self.interact(id.with("row"), whole, Sense::hover());
         let ink: Color = self.color(Slot::Text);
-        let (name, rect): (Rect, Rect) = skin.rows.split(whole);
+        let (name, rect): (Rect, Rect) = self.rowParts(whole);
         self.dimmed(&host, |ui| ui.caption(name, &format!("{label}:"), skin.labelled.name, Align::Start, ink));
 
         self.enabled(host.m_enabled);

@@ -216,6 +216,7 @@ impl Ui<'_> {
 
         let room: Rect = self.available();
         let hang: f32 = self.region().hang(room);
+        let trim: bool = self.region().m_trim;
         let outer: OpenStack = self.beginStack(Stack::horizontal().withGap(Space::None).withAlign(Align::Start));
 
         self.space(Space::Lg);
@@ -223,6 +224,7 @@ impl Ui<'_> {
         let inner: OpenStack = self.fill().beginStack(Stack::vertical());
 
         self.region().m_hang = hang;
+        self.region().m_trim = trim;
         OpenInset { m_outer: outer, m_inner: inner }
     }
 
@@ -239,6 +241,7 @@ impl Ui<'_> {
         let indent: f32 = self.theme().style.rows.indent;
         let room: Rect = self.available();
         let reach: f32 = self.boxReach(room);
+        let trim: bool = self.region().m_trim;
         let outer: OpenStack = self.beginStack(Stack::horizontal().withGap(Space::None).withAlign(Align::Start));
 
         self.region().outdent(reach);
@@ -254,6 +257,8 @@ impl Ui<'_> {
         let inner: OpenStack = self.fill().beginPadded(Stack::vertical(), Vec2::new(side, snug), None, None);
 
         self.region().indent(indent);
+
+        self.region().m_trim = trim;
 
         OpenSunk { m_inset: OpenInset { m_outer: outer, m_inner: inner }, m_mark: mark, m_reach: reach }
     }

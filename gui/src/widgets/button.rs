@@ -25,7 +25,7 @@ impl<'f> Ui<'f> {
         let id: Id = self.makeId(("button", text));
         let theme: Theme = *self.theme();
         let width: f32 = buttonWidth(self, text, icon.is_some());
-        let rect: Rect = self.place(Vec2::new(width, theme.sizes.control));
+        let rect: Rect = self.short(|ui| ui.place(Vec2::new(width, theme.sizes.control)));
         // a button sits a little further from the next row
         if self.region().axis() == Axis::Vertical {
             self.region().advance(theme.spacing.sm - theme.spacing.snug);

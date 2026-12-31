@@ -41,7 +41,10 @@ impl Ui<'_> {
         } else {
             parent.hang(outer)
         };
-        let region: Region = build(id, outer.insetBy(padding), memory).hung(hang);
+        let trim: bool = hang > 0.0 && parent.trims(outer);
+        let mut region: Region = build(id, outer.insetBy(padding), memory).hung(hang);
+        region.m_trim = trim;
+
         self.pushRegion(region);
         size
     }

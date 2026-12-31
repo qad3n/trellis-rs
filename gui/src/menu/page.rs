@@ -329,6 +329,8 @@ fn content(ui: &mut Ui<'_>, id: Id, rect: Rect, add: impl FnOnce(&mut Ui<'_>)) -
         ui.stackAt("block", rect.insetBy(pad), Stack::vertical(), |ui| {
             ui.region().indent(skin.rows.indent);
 
+            ui.region().m_trim = true;
+
             let split: Split = Split::new(ui.m_regions.len(), rect);
             let above: Option<Split> = ui.m_split.replace(split);
             ui.flowRows("rows", true, |ui| {

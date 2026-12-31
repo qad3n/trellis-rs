@@ -174,7 +174,8 @@ impl<'f> Ui<'f> {
         self.trail(skin.keybind.gap);
 
         let width: f32 = self.keyWidth(id, chord, row.w);
-        let press: Rect = Rect::new(row.x, row.y, row.w - width - skin.keybind.split, row.h);
+        let room: f32 = row.w - width - skin.keybind.split;
+        let press: Rect = Rect::new(row.x, row.y, self.trimmed(row).w.min(room), row.h);
         let key: Rect = Rect::new(row.right() - width, row.y, width, row.h);
         self.together(|ui| {
             let clicked: bool = ui.actionAt(press, action);

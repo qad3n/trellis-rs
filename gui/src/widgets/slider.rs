@@ -66,7 +66,7 @@ impl<'f> Ui<'f> {
             .into_iter()
             .fold(theme.style.slider.value, f32::max);
         let size: Vec2 = Vec2::new(theme.sizes.field + widest + theme.spacing.sm, theme.sizes.entry);
-        let rect: Rect = self.place(size);
+        let rect: Rect = self.short(|ui| ui.place(size));
         let mut current: f64 = value.toF64();
         if self.state::<Scrub>(id).m_editing {
             let (state, look): (ItemState, Look) = number::editValue(self, id, rect, &mut current, bounds);

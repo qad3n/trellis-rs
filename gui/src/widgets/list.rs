@@ -323,8 +323,8 @@ impl<'f> Ui<'f> {
         let secondary: bool = self.events().button(PointerButton::Secondary).m_pressed;
         let joined: bool = std::mem::take(&mut list.m_joined);
         let well: OpenWell = self.beginWell().joined(joined);
-        let view: ItemState = self
-            .rows(
+        let view: ItemState = self.short(|ui| {
+            ui.rows(
                 count,
                 row,
                 reveal,
@@ -386,7 +386,8 @@ impl<'f> Ui<'f> {
                     }
                 },
             )
-            .state();
+            .state()
+        });
 
         self.endWell(well, view.m_rect);
 

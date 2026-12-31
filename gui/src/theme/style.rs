@@ -582,6 +582,11 @@ sections! {
         indent: f32 = 0.0,
         // widest size of rows with labels above
         width: Option<f32> = None,
+        // room right of controls in menu blocks
+        right: f32 = 0.0,
+        // narrowest and widest control beside that room
+        least: f32 = 0.0,
+        most: Option<f32> = None,
     }
     scroll: ScrollStyle {
         least: f32 = 20.0,
@@ -829,6 +834,12 @@ impl RowsStyle {
             LabelPlace::Beside => control,
             LabelPlace::Above => control + self.above + self.below,
         }
+    }
+
+    // width of a control that leaves room at row end
+    pub(crate) fn span(&self, width: f32) -> f32 {
+        let room: f32 = (width - self.right).max(self.least);
+        self.most.map_or(room, |most| room.min(most)).min(width)
     }
 }
 
