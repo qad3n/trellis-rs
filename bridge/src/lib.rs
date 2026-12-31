@@ -8,13 +8,19 @@ mod abi;
 mod array;
 mod error;
 mod guard;
+#[cfg(windows)]
+mod heap;
 mod host;
 mod keys;
 mod live;
 mod output;
 mod session;
+#[cfg(windows)]
+mod slots;
 mod store;
 mod text;
+#[cfg(windows)]
+mod unload;
 
 pub use abi::*;
 pub use host::Host;
