@@ -169,6 +169,10 @@ impl Face {
         let glyph: GlyphId = known(&font, character).unwrap_or(GlyphId::NOTDEF);
         draw(&font, glyph, size as f32, hints.as_ref())
     }
+
+    pub(crate) fn plain(&self, character: char, size: u32) -> Option<Drawn> {
+        outlined(&self.font()?, character, size as f32)
+    }
 }
 
 fn known(font: &FontRef<'_>, character: char) -> Option<GlyphId> {

@@ -6,7 +6,7 @@ pub use metrics::BoxMetrics;
 pub(crate) use tape::{Snapshot, Tape, Touch};
 use trellis_core::math::{Color, Rect, arcPoints};
 use trellis_core::{FxHashMap, Vec2};
-use trellis_render::{DrawList, Sprite, Textures};
+use trellis_render::{DrawList, Form, Sprite, Textures};
 
 mod boxes;
 pub mod grid;
@@ -50,7 +50,7 @@ enum Shape {
     Soft { rect: Rect, radius: f32, border: f32, color: Color },
     Line { from: Vec2, to: Vec2, thickness: f32, color: Color },
     Path { points: Vec<Vec2>, thickness: f32, color: Color, closed: bool },
-    Text { text: String, face: Face, size: f32, position: Vec2, color: Color, wrap: Option<f32>, slanted: bool },
+    Text { text: String, face: Face, size: f32, position: Vec2, color: Color, wrap: Option<f32>, form: Form },
     Sprite { sprite: Sprite, rect: Rect, tint: Color },
     // a picture file turned into a sprite at flush where the gpu is at hand
     Picture { picture: Picture, rect: Rect, tint: Color },
@@ -419,11 +419,22 @@ impl Painter {
 
     // text leaning to the right
     pub(crate) fn textSlanted(&mut self, position: Vec2, face: Face, size: f32, text: &str, color: Color) {
+        self.formed(position, face, size, text, color, Form::Slanted);
+    }
+
+    // text over an edge one device pixel wide on every side
+    pub fn textEdged(&mut self, position: Vec2, face: Face, size: f32, text: &str, color: Color, edge: Color) {
+        self.formed(position, face, size, text, edge, Form::Edge);
+
+        self.glyphs(position, face, size, text, color, None);
+    }
+
+    fn formed(&mut self, position: Vec2, face: Face, size: f32, text: &str, color: Color, shape: Form) {
         self.glyphs(position, face, size, text, color, None);
 
         let layer: usize = self.layer() as usize;
-        if let Some(Command { m_shape: Shape::Text { slanted, .. }, .. }) = self.m_commands[layer].last_mut() {
-            *slanted = true;
+        if let Some(Command { m_shape: Shape::Text { form, .. }, .. }) = self.m_commands[layer].last_mut() {
+            *form = shape;
         }
     }
 
@@ -641,7 +652,7 @@ impl Painter {
         let wrap: Option<f32> = wrap.map(|width| width * self.m_scale);
         let color: Color = self.faded(color);
         let size: f32 = size * self.m_zoom;
-        self.push(Shape::Text { text: text.to_string(), face, size, position, color, wrap, slanted: false });
+        self.push(Shape::Text { text: text.to_string(), face, size, position, color, wrap, form: Form::Upright });
     }
 
     fn faded(&self, color: Color) -> Color { color.withAlpha(color.m_a * self.alpha()) }
@@ -685,12 +696,12 @@ fn draw(list: &mut DrawList, fonts: &mut FontSet, shape: &Shape) {
         Shape::Line { from, to, thickness, color } => list.line(*from, *to, *thickness, *color),
         Shape::Path { points, thickness, color, closed } => list.polyline(points, *thickness, *color, *closed),
 
-        Shape::Text { text, face, size, position, color, slanted: true, .. } => {
-            fonts.drawSlanted(list, *face, *size, text, *position, *color);
+        Shape::Text { text, face, size, position, color, wrap, form: Form::Upright } => {
+            fonts.draw(list, *face, *size, text, *position, *color, *wrap);
         }
 
-        Shape::Text { text, face, size, position, color, wrap, .. } => {
-            fonts.draw(list, *face, *size, text, *position, *color, *wrap);
+        Shape::Text { text, face, size, position, color, form, .. } => {
+            fonts.drawForm(list, *face, *size, text, *position, *color, *form);
         }
 
         Shape::Sprite { sprite, rect, tint } => list.sprite(sprite, *rect, *tint),

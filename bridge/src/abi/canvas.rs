@@ -12,8 +12,8 @@ use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 use trellis_gui::host::{Modifiers, PointerButton};
 use trellis_gui::{
-    Backdrop, Backing, Button, CodeCaret, CodeFocus, CodeLook, Id, ItemState, Layer, Markup, OpenLayer, OpenPlace,
-    OpenWindow, Picked, Response, Scrolled, SelectItem, SelectStyle, Sense, Snug, Sprite, TextStyle, Ui,
+    Backdrop, Backing, Button, CodeCaret, CodeFocus, CodeLook, Id, ItemState, LabelLook, Layer, Markup, OpenLayer,
+    OpenPlace, OpenWindow, Picked, Response, Scrolled, SelectItem, SelectStyle, Sense, Snug, Sprite, TextStyle, Ui,
 };
 use trellis_render::TextureId;
 
@@ -318,6 +318,30 @@ pub extern "C" fn ui_write(
         let ink: Color = read(color).unwrap_or_else(|| ui.color(trellis_gui::Slot::Text));
         ui.richAt(area(rect), &words, style, Vec2::new(alignX, alignY), pick(&SNUGS, snug), (ink, read(shadow)))
     })
+}
+
+// one line without tags over an edge when one is given, place is a point and the share of the text that lies on it
+// a size of zero takes the one of the style, out is the rect it took
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_label(
+    place: *const [f32; 4],
+    text: Text,
+    style: i32,
+    size: f32,
+    color: *const [f32; 4],
+    edge: *const [f32; 4],
+    out: *mut [f32; 4],
+) {
+    draw("ui_label", |ui| {
+        let place: Rect = area(place);
+        let look: LabelLook = LabelLook {
+            m_style: pick(&STYLES, style),
+            m_size: (size > 0.0).then_some(size),
+            m_ink: tint(color),
+            m_edge: read(edge),
+        };
+        give(out, ui.labelAt(Vec2::new(place.x, place.y), Vec2::new(place.w, place.h), &text.read(), look));
+    });
 }
 
 // size of text with tags, a width above zero wraps it

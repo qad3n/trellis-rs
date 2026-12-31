@@ -5,10 +5,20 @@ use crate::layout::Align;
 use crate::menu::Backdrop;
 use crate::paint::{BoxMetrics, Painter};
 use crate::response::{ItemState, Response, Sense};
-use crate::text::TextStyle;
+use crate::text::{Face, TextStyle};
 use crate::theme::{Control, Slot, Theme};
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
+
+// one line of text a caller hangs on a point
+#[derive(Clone, Copy, Debug)]
+pub struct LabelLook {
+    pub m_style: TextStyle,
+    // none takes the size of the style
+    pub m_size: Option<f32>,
+    pub m_ink: Color,
+    pub m_edge: Option<Color>,
+}
 
 // boxes of the theme a caller places itself
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -131,6 +141,25 @@ impl<'f> Ui<'f> {
         let ink: Color = self.color(Slot::Text);
         let style: TextStyle = self.theme().style.chip.text;
         self.caption(rect, text, style, Align::Center, ink);
+    }
+
+    // a line of text whose share of its own size lies on a point, moved sideways to stay in the clip
+    pub fn labelAt(&mut self, at: Vec2, share: Vec2, text: &str, look: LabelLook) -> Rect {
+        self.flushItem();
+
+        let face: Face = look.m_style.face();
+        let size: f32 = look.m_size.unwrap_or_else(|| look.m_style.size(&self.theme().fonts));
+        let extent: Vec2 = self.fonts().extent(face, size, text);
+        let mut corner: Vec2 = at - extent * share;
+        if let Some(clip) = self.painter().clip() {
+            corner.x = corner.x.min(clip.right() - extent.x).max(clip.x);
+        }
+
+        match look.m_edge {
+            Some(edge) => self.painter().textEdged(corner, face, size, text, look.m_ink, edge),
+            None => self.painter().text(corner, face, size, text, look.m_ink),
+        }
+        Rect::fromPosSize(corner, extent)
     }
 
     // width and height of a tag

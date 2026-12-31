@@ -13,6 +13,7 @@ struct Seen {
     m_wrapped: f32,
     m_plain: f32,
     m_cut: i32,
+    m_label: [f32; 4],
     m_button: i32,
     m_typed: String,
     m_on: i32,
@@ -66,6 +67,10 @@ extern "C" fn page(_: i32, _: i32) {
         ui_line(&[x, y, x + 50.0, y + 9.0], 1.0, &INK);
 
         ui_picture(&line(0.0), 7, &[0.0, 0.0, 1.0, 1.0], &INK);
+
+        text("<b>Tag</b>", |words| {
+            ui_label(&[x + 100.0, y, 0.5, 0.0], words, 4, 0.0, &INK, &INK, &mut seen.m_label);
+        });
 
         for backing in 0..11 {
             ui_backing(&line(1.0), backing, &INK);
@@ -251,6 +256,10 @@ fn aHostPlacesAndReadsItsOwnPage() {
 
         assert!(seen.m_head[3] > 0.0 && seen.m_body[1] >= seen.m_head[1] + seen.m_head[3]);
         assert!(seen.m_plain > seen.m_width * 2.0);
+
+        // half of the label lies left of its point
+        let [left, _, width, height]: [f32; 4] = seen.m_label;
+        assert!(width > 0.0 && height > 0.0 && (left + width * 0.5 - seen.m_room[0] - 100.0).abs() < 0.01);
         assert!(seen.m_width > 60.0 && seen.m_wrapped > 30.0 && seen.m_cut == 1);
     });
 

@@ -6,10 +6,10 @@ use crate::host::Host;
 use crate::output::FrameOutput;
 use crate::session::{FrameInput, Session};
 use crate::text::{Text, answered};
-use trellis_gui::Theme;
+use trellis_gui::{Icons, Theme};
 
 // raised with every change to the interface so a stale library is noticed
-const VERSION: i32 = 16;
+const VERSION: i32 = 17;
 
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_version() -> i32 { VERSION }
@@ -77,6 +77,22 @@ pub extern "C" fn ui_theme(session: *const Session, source: Text) -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_zoom(session: *const Session, zoom: f32) {
     at("ui_zoom", session, |session| session.ask(move |core| core.m_gui.setZoom(zoom)));
+}
+
+// a font whose private characters draw as icons in any text, one when it was taken
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_icons(session: *const Session, data: *const u8, length: i32) -> i32 {
+    at("ui_icons", session, |session| match Icons::load(array::view(data, length)) {
+        Ok(icons) => {
+            session.ask(move |core| core.m_gui.fonts().setIcons(&icons));
+            1
+        }
+
+        Err(error) => {
+            tracing::error!(%error, "icon font does not load");
+            0
+        }
+    })
 }
 
 // the text a field was left with, valid until another field changes

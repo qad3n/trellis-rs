@@ -36,7 +36,7 @@ pub use multi::{Choices, Hint};
 pub(crate) use nav::Nav;
 pub use number::Number;
 pub use picker::Rainbow;
-pub use place::Backing;
+pub use place::{Backing, LabelLook};
 pub(crate) use rich::Rich;
 pub use rich::Snug;
 pub use scroll::Scroll;
