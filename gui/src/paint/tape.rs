@@ -209,6 +209,14 @@ impl Shape {
                 *rect = touch.rect(*rect);
                 *colors = colors.map(|color| touch.color(color));
             }
+
+            Self::Art { size, position, rect, colors, .. } => {
+                let at: Vec2 = touch.point(*position);
+                *position = Vec2::new(grid::roundHalfUp(at.x), grid::roundHalfUp(at.y));
+                *size *= scale;
+                *rect = touch.rect(*rect);
+                *colors = colors.map(|color| touch.color(color));
+            }
         }
     }
 }

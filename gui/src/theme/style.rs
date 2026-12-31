@@ -73,6 +73,7 @@ mod legend {
 mod capacity {
     pub const RINGS: usize = 6;
     pub const CROWN: usize = 8;
+    pub const TONES: usize = 8;
 }
 
 // one line of a window frame
@@ -85,6 +86,18 @@ pub struct Ring {
 
 impl Checked for Ring {
     fn check(&self, name: &str) -> Result<(), GuiError> { self.width.check(name) }
+}
+
+// colours of one icon layer
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Tone {
+    pub top: Tint,
+    pub bottom: Tint,
+}
+
+impl Checked for Tone {
+    fn check(&self, _name: &str) -> Result<(), GuiError> { Ok(()) }
 }
 
 // one struct per widget with its trellis values
@@ -662,6 +675,8 @@ sections! {
         label: RailLabel = RailLabel::Beside,
         // dark edge behind icons
         relief: Relief = Relief::None,
+        // layers of icon font art, bottom first
+        tones: Few<Tone, { capacity::TONES }> = Few::default(),
     }
     slider: SliderStyle {
         thumb: ThumbShape = ThumbShape::Square,
@@ -938,6 +953,10 @@ mod tests {
         kept("[style.side]\nmark = \"join\"\nlabel = \"hidden\"\nrelief = \"shadow\"\nedge = \"#303030\"\n");
         kept("[style.menu]\nleft = 18.0\nreserve = 16.0\npanel = \"#00000000\"\npanel_edge = \"#00000000\"\n");
 
+        let theme: Theme = kept("[style.side]\ntones = [{ top = \"text\", bottom = \"text -60\" }]\n");
+        assert_eq!(theme.style.side.tones.len(), 1);
+
+        refused("[style.side]\ntones = [{ top = \"shine\", bottom = \"text\" }]\n", "shine");
         refused("[style.side]\nicon = -1.0\n", "style.side.icon");
         refused("[style.menu]\nreserve = -1.0\n", "style.menu.reserve");
     }

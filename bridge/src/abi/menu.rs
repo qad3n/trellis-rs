@@ -35,7 +35,7 @@ pub extern "C" fn ui_menu_add(session: *const Session, label: Text, subs: Text, 
     });
 }
 
-// icon font character for the tab added last
+// icon font characters stacked for the tab added last, bottom layer first
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_menu_icon(session: *const Session, icon: Text) {
     at("ui_menu_icon", session, |session| {

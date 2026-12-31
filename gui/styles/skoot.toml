@@ -54,7 +54,7 @@ popup = 160.0
 button = { edge = "#0c0c0c", line = "#323232", normal = { top = "#222222", bottom = "#1e1e1e" }, hover = { top = "#272727", bottom = "#232323" }, active = { top = "#1e1e1e", bottom = "#141414" } }
 danger = { edge = "#0c0c0c", line = "#ffffff26", normal = { top = "danger", bottom = "danger -60" }, hover = { top = "danger +10", bottom = "danger -50" }, active = { top = "danger -60", bottom = "danger -40" } }
 primary = { edge = "#0c0c0c", line = "#ffffff26", normal = { top = "accent", bottom = "accent -60" }, hover = { top = "accent +10", bottom = "accent -50" }, active = { top = "accent -60", bottom = "accent -40" } }
-tab = { edge = "#00000000", normal = { top = "#00000000", ink = "#6b6b6b" }, hover = { top = "#00000000", ink = "#cbcbcb" }, active = { top = "#00000000", ink = "#cbcbcb" } }
+tab = { edge = "#00000000", normal = { top = "#00000000", ink = "#ffffff64" }, hover = { top = "#00000000", ink = "#ffffffc8" }, active = { top = "#00000000", ink = "#ffffffc8" } }
 active_tab = { edge = "#00000000", ink = "#ffffff", normal = { top = "#00000000" }, hover = { top = "#00000000" }, active = { top = "#00000000" } }
 sub_tab = { edge = "#0c0c0c", line = "#323232", normal = { top = "#222222", bottom = "#1e1e1e" }, hover = { top = "#272727", bottom = "#232323" }, active = { top = "#1e1e1e", bottom = "#141414" } }
 active_sub = { edge = "#0c0c0c", line = "#323232", ink = "accent", normal = { top = "#181818", bottom = "#1a1a1a" }, hover = { top = "#181818", bottom = "#1a1a1a" }, active = { top = "#181818", bottom = "#1a1a1a" } }
@@ -142,16 +142,18 @@ panel_edge = "#00000000"
 [style.side]
 mark = "join"
 open = "compact"
-top = 13.0
+top = 10.0
 height = 64.0
 gap = 0.0
 before = 4.0
 align = "center"
 edge = "#282828"
 shade = "#000000"
-icon = 40.0
+icon = 48.0
 label = "hidden"
-relief = "shadow"
+relief = "outline"
+# body, shade, dark, foot, light
+tones = [{ top = "#d8d8d8", bottom = "#9c9c9c" }, { top = "#868686", bottom = "#5a5a5a" }, { top = "#141414", bottom = "#2a2a2a" }, { top = "#6a6a6a", bottom = "#484848" }, { top = "#ffffff", bottom = "#d2d2d2" }]
 
 [style.subs]
 mark = "join"

@@ -56,6 +56,8 @@ enum Shape {
     // a picture file turned into a sprite at flush where the gpu is at hand
     Picture { picture: Picture, rect: Rect, tint: Color },
     Gradient { rect: Rect, colors: [Color; 4] },
+    // icon characters blended from top to foot of rect
+    Art { text: String, size: f32, position: Vec2, rect: Rect, colors: [Color; 2] },
 }
 
 #[derive(Clone, Debug)]
@@ -421,6 +423,15 @@ impl Painter {
         self.glyphs(position, face, size, text, color, None);
     }
 
+    // layer of icon font art in square slot, colours at top and foot
+    pub(crate) fn stamp(&mut self, position: Vec2, slot: Rect, text: &str, colors: [Color; 2]) {
+        let device: Vec2 = self.device(position);
+        let position: Vec2 = Vec2::new(grid::roundHalfUp(device.x), grid::roundHalfUp(device.y));
+        let rect: Rect = self.deviceRect(slot);
+        let colors: [Color; 2] = colors.map(|color| self.faded(color));
+        self.push(Shape::Art { text: text.to_string(), size: slot.w * self.m_zoom, position, rect, colors });
+    }
+
     // text leaning to the right
     pub(crate) fn textSlanted(&mut self, position: Vec2, face: Face, size: f32, text: &str, color: Color) {
         self.formed(position, face, size, text, color, Form::Slanted);
@@ -710,6 +721,10 @@ fn draw(list: &mut DrawList, fonts: &mut FontSet, shape: &Shape) {
 
         Shape::Sprite { sprite, rect, tint } => list.sprite(sprite, *rect, *tint),
         Shape::Gradient { rect, colors } => list.gradient(*rect, *colors),
+
+        Shape::Art { text, size, position, rect, colors } => list.blended(*rect, *colors, |list| {
+            fonts.draw(list, Face::Sans, *size, text, *position, colors[0], None);
+        }),
     }
 }
 

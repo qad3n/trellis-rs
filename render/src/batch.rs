@@ -177,6 +177,19 @@ impl DrawList {
         self.quad(solid.m_texture, dest, solid.m_uv, colors, false);
     }
 
+    // sprites of draw blended from top to foot of a band
+    pub fn blended(&mut self, band: Rect, colors: [Color; 2], draw: impl FnOnce(&mut Self)) {
+        let first: usize = self.m_vertices.len();
+
+        draw(self);
+
+        let [top, foot]: [Color; 2] = colors;
+        for vertex in &mut self.m_vertices[first..] {
+            let share: f32 = (vertex.position[1] - band.y) / band.h.max(f32::EPSILON);
+            vertex.color = top.lerp(foot, share.clamp(0.0, 1.0)).toRgba8();
+        }
+    }
+
     // a filled rect with round corners and soft edges
     pub fn roundRect(&mut self, dest: Rect, radius: f32, color: Color) {
         self.shape(Shape::rounded(dest, radius, 0.0), color);

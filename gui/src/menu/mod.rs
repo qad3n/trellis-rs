@@ -55,9 +55,9 @@ impl<'a> MenuTab<'a> {
         self
     }
 
-    // icon font character in tab colour
-    pub const fn withArt(mut self, icon: &'a str) -> Self {
-        self.m_icon = Some(Mark::Art(icon));
+    // one icon font character per layer, bottom first
+    pub const fn withArt(mut self, layers: &'a str) -> Self {
+        self.m_icon = Some(Mark::Art(layers));
         self
     }
 

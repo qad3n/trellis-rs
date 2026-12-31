@@ -98,7 +98,7 @@ const JOINED: [PressRow; 2] = [
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Mark<'a> {
     Sprite(Sprite),
-    // icon font character
+    // one character per layer
     Art(&'a str),
 }
 
@@ -147,19 +147,36 @@ fn icon(ui: &mut Ui<'_>, mark: Mark<'_>, rect: Rect, ink: Color) -> Rect {
             ui.painter().sprite(sprite, slot, ink);
         }
 
-        Mark::Art(text) => {
-            for spot in spots {
-                stamp(ui, text, spot, shade);
+        Mark::Art(layers) => {
+            let mut buffer: [u8; 4] = [0; 4];
+            for (layer, character) in layers.chars().enumerate() {
+                let text: &str = character.encode_utf8(&mut buffer);
+                if layer == 0 {
+                    for spot in &spots {
+                        stamp(ui, text, *spot, [shade; 2]);
+                    }
+                }
+
+                stamp(ui, text, slot, tones(&theme, layer, ink));
             }
-            stamp(ui, text, slot, ink);
         }
     }
     rest
 }
 
-fn stamp(ui: &mut Ui<'_>, text: &str, slot: Rect, color: Color) {
+// opaque so lower layers stay hidden
+fn tones(theme: &Theme, layer: usize, ink: Color) -> [Color; 2] {
+    let Some(tone) = theme.style.side.tones.get(layer) else {
+        return [ink; 2];
+    };
+
+    let back: Color = theme.palette.get(Slot::Window);
+    [tone.top, tone.bottom].map(|tint| back.lerp(tint.color(&theme.palette), ink.m_a))
+}
+
+fn stamp(ui: &mut Ui<'_>, text: &str, slot: Rect, colors: [Color; 2]) {
     let extent: Vec2 = ui.fonts().extent(Font::Sans, slot.w, text);
-    ui.painter().text(slot.center() - extent * 0.5, Font::Sans, slot.w, text, color);
+    ui.painter().stamp(slot.center() - extent * 0.5, slot, text, colors);
 }
 
 pub(crate) fn press(ui: &mut Ui<'_>, id: Id, rect: Rect, face: Face<'_>, control: Control) -> bool {
