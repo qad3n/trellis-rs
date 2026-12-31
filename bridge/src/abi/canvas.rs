@@ -196,6 +196,33 @@ pub extern "C" fn ui_outline(rect: *const [f32; 4], thickness: f32, color: *cons
     draw("ui_outline", |ui| ui.painter().border(area(rect), thickness, tint(color)));
 }
 
+// an outline with a line of one pixel along both sides, arms above zero leave only corners of that length
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_outline_edged(
+    rect: *const [f32; 4],
+    thickness: f32,
+    arm: f32,
+    color: *const [f32; 4],
+    edge: *const [f32; 4],
+) {
+    draw("ui_outline_edged", |ui| {
+        let arm: Option<f32> = (arm > 0.0).then_some(arm);
+        ui.painter().borderEdged(area(rect), thickness, arm, tint(color), tint(edge));
+    });
+}
+
+// a bar filled by a share inside its backing, from the bottom up when upright
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_meter(
+    rect: *const [f32; 4],
+    share: f32,
+    upright: i32,
+    color: *const [f32; 4],
+    back: *const [f32; 4],
+) {
+    draw("ui_meter", |ui| ui.painter().meter(area(rect), share, upright != 0, tint(color), tint(back)));
+}
+
 // colours of the corners, top left, top right, bottom right, bottom left
 #[unsafe(no_mangle)]
 pub extern "C" fn ui_gradient(rect: *const [f32; 4], colors: *const [[f32; 4]; 4]) {
@@ -217,6 +244,29 @@ pub extern "C" fn ui_line(ends: *const [f32; 4], thickness: f32, color: *const [
         // SAFETY: host passes four floats it pins for the call
         let [x, y, right, bottom]: [f32; 4] = unsafe { ends.as_ref() }.copied().unwrap_or_default();
         ui.painter().line(Vec2::new(x, y), Vec2::new(right, bottom), thickness, tint(color));
+    });
+}
+
+// solid, corners as x and y pairs
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_triangle(corners: *const [[f32; 2]; 3], color: *const [f32; 4]) {
+    draw("ui_triangle", |ui| {
+        // SAFETY: host passes six floats it pins for the call
+        let Some(corners) = (unsafe { corners.as_ref() }) else {
+            return;
+        };
+
+        ui.painter().triangle(corners.map(Vec2::from_array), tint(color));
+    });
+}
+
+// a circle outline, x and y of its middle and then the radius
+#[unsafe(no_mangle)]
+pub extern "C" fn ui_ring(circle: *const [f32; 3], thickness: f32, color: *const [f32; 4]) {
+    draw("ui_ring", |ui| {
+        // SAFETY: host passes three floats it pins for the call
+        let [x, y, radius]: [f32; 3] = unsafe { circle.as_ref() }.copied().unwrap_or_default();
+        ui.painter().ring(Vec2::new(x, y), radius, thickness, tint(color));
     });
 }
 

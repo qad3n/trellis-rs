@@ -9,6 +9,7 @@ use trellis_core::{FxHashMap, Vec2};
 use trellis_render::{DrawList, Form, Sprite, Textures};
 
 mod boxes;
+mod frames;
 pub mod grid;
 mod metrics;
 mod tape;

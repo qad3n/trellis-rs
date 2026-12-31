@@ -68,6 +68,16 @@ extern "C" fn page(_: i32, _: i32) {
 
         ui_picture(&line(0.0), 7, &[0.0, 0.0, 1.0, 1.0], &INK);
 
+        ui_outline_edged(&line(0.0), 1.0, 0.0, &INK, &INK);
+
+        ui_outline_edged(&line(0.0), 1.0, 6.0, &INK, &INK);
+
+        ui_meter(&line(0.0), 0.5, 1, &INK, &INK);
+
+        ui_triangle(&[[x, y], [x + 9.0, y], [x, y + 9.0]], &INK);
+
+        ui_ring(&[x + 20.0, y + 10.0, 8.0], 1.0, &INK);
+
         text("<b>Tag</b>", |words| {
             ui_label(&[x + 100.0, y, 0.5, 0.0], words, 4, 0.0, &INK, &INK, &mut seen.m_label);
         });
