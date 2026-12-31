@@ -81,6 +81,7 @@ solid = true
 [style.field]
 rule = 0.0
 well = "#101010"
+tail = true
 
 [style.shell]
 panel = "#00000000"

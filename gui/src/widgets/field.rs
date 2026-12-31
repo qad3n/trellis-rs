@@ -14,6 +14,9 @@ use std::time::Duration;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 
+// caret at line end of styles that ask for one
+const TAIL: &str = "_";
+
 // caret, selection and scroll of one field kept by id
 #[derive(Clone, Debug, Default)]
 pub(crate) struct FieldState {
@@ -286,8 +289,9 @@ pub(crate) fn edit(ui: &mut Ui<'_>, id: Id, rect: Rect, text: &mut String, spec:
     field.m_scroll = if spec.multiline() {
         Vec2::new(0.0, follow(field.m_scroll.y, y, line, room.y, layout.len() as f32 * line))
     } else {
-        let wide: f32 = fonts.measure(shape.m_face, shape.m_size, &view).x;
-        Vec2::new(follow(field.m_scroll.x, x, 0.0, room.x, wide), 0.0)
+        let tail: f32 = tail(&theme, &mut fonts, spec);
+        let wide: f32 = fonts.measure(shape.m_face, shape.m_size, &view).x + tail;
+        Vec2::new(follow(field.m_scroll.x, x, tail, room.x, wide), 0.0)
     };
 
     let caret: Rect = Rect::new(start.x + x - field.m_scroll.x, start.y + y - field.m_scroll.y, skin.field.caret, line);
@@ -312,6 +316,15 @@ pub(super) fn follow(scroll: f32, at: f32, extent: f32, view: f32, content: f32)
     let scroll: f32 = scroll.clamp(0.0, (content - view).max(0.0));
     let shown: f32 = scroll.max(at + extent - view);
     shown.min(at)
+}
+
+// room of the underscore after a line of text
+fn tail(theme: &Theme, fonts: &mut FontSet, spec: Spec) -> f32 {
+    if theme.style.field.tail && !spec.multiline() {
+        fonts.measure(spec.m_style.face(), spec.m_style.size(&theme.fonts), TAIL).x
+    } else {
+        0.0
+    }
 }
 
 // box of a field without its text
@@ -423,7 +436,9 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, field: &Field) {
         }
     }
 
-    if shown.is_empty() {
+    let tailed: bool = skin.field.tail && !spec.multiline();
+    // hint alone in empty field at rest
+    if shown.is_empty() && !(tailed && focused) {
         let quiet: Color = theme.chrome(Control::Field).m_normal.ink(theme.palette.get(Slot::Text));
         painter.text(start, shape.m_face, shape.m_size, &field.m_hint, quiet.faded(theme.hintAlpha()));
     }
@@ -435,8 +450,14 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, field: &Field) {
         painter.text(at, shape.m_face, shape.m_size, &shown[content], ink);
     }
 
+    if tailed && (focused || !shown.is_empty() || field.m_hint.is_empty()) {
+        let x: f32 = shape.x(&mut fonts, &shown, 0, shown.len());
+        painter.text(Vec2::new(start.x + x - scroll.x, start.y), shape.m_face, shape.m_size, TAIL, ink);
+    }
+
+    let blinks: bool = focused && !(tailed && caret == shown.len());
     let dark: bool = (now - saved.m_since) / f64::from(skin.field.blink) % 2.0 >= 1.0;
-    if focused && !dark {
+    if blinks && !dark {
         let row: usize = layout.row(caret);
         let x: f32 = shape.x(&mut fonts, &shown, layout.reach(&shown, row).start, caret);
         let (y, tall): (f32, f32) = band(row);
@@ -448,7 +469,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, field: &Field) {
 
     drop(fonts);
 
-    if focused {
+    if blinks {
         ui.repaintAfter(Duration::from_secs_f32(skin.field.blink));
     }
 }

@@ -317,6 +317,8 @@ sections! {
         rule: Option<f32> = None,
         // third line inside edge
         well: Option<Tint> = None,
+        // steady underscore after text in place of end caret
+        tail: bool = false,
     }
     // line boxes around parts of a form
     fieldset: FieldsetStyle {
