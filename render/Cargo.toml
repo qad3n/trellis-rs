@@ -10,12 +10,12 @@ default = ["gpu"]
 gpu = ["dep:pollster", "dep:wgpu"]
 
 [dependencies]
-ab_glyph = { workspace = true }
+ab_glyph_rasterizer = { workspace = true }
 bytemuck = { workspace = true }
 fontdb = { workspace = true }
-fontdue = { workspace = true }
 image = { workspace = true }
 pollster = { workspace = true, optional = true }
+skrifa = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
 trellis_core = { workspace = true }

@@ -2,6 +2,7 @@ mod atlas;
 mod batch;
 mod canvas;
 mod error;
+mod face;
 mod fallback;
 mod flat;
 #[cfg(feature = "gpu")]

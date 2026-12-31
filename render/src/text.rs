@@ -2,7 +2,8 @@ use crate::atlas::ShelfPacker;
 use crate::batch::{DrawList, Sprite, TextureId};
 use crate::canvas::PixelCanvas;
 use crate::error::RenderError;
-use crate::fallback::{self, Drawn};
+use crate::face::{Drawn, Face};
+use crate::fallback;
 use crate::live::DirtyArea;
 use crate::textures::Textures;
 use trellis_core::math::{Color, Rect};
@@ -20,13 +21,6 @@ struct GlyphKey {
     m_slanted: bool,
 }
 
-// the unrounded width of text measured so far and its last character for kerning the next one
-#[derive(Clone, Copy, Default)]
-struct Pen {
-    m_width: f32,
-    m_last: Option<char>,
-}
-
 #[derive(Clone, Copy)]
 struct Glyph {
     m_sprite: Option<Sprite>,
@@ -35,7 +29,7 @@ struct Glyph {
 }
 
 pub struct Font {
-    m_font: fontdue::Font,
+    m_face: Face,
     m_texture: TextureId,
     m_canvas: PixelCanvas,
     m_packer: ShelfPacker,
@@ -46,12 +40,11 @@ pub struct Font {
 
 impl Font {
     pub fn load<T: Textures + ?Sized>(bytes: &[u8], gpu: &mut T) -> Result<Self, RenderError> {
-        let font: fontdue::Font = fontdue::Font::from_bytes(bytes, fontdue::FontSettings::default())
-            .map_err(|error| RenderError::Font(error.to_string()))?;
+        let face: Face = Face::load(bytes)?;
         let canvas: PixelCanvas = PixelCanvas::new(GLYPH_ATLAS_SIZE, GLYPH_ATLAS_SIZE);
         let texture: TextureId = gpu.create(&canvas);
         Ok(Self {
-            m_font: font,
+            m_face: face,
             m_texture: texture,
             m_canvas: canvas,
             m_packer: ShelfPacker::new(GLYPH_ATLAS_SIZE, GLYPH_ATLAS_SIZE),
@@ -62,13 +55,9 @@ impl Font {
     }
 
     // unrounded like every line metric
-    pub fn lineHeight(&self, size: u32) -> f32 {
-        self.m_font.horizontal_line_metrics(size as f32).map_or(size as f32, |metrics| metrics.new_line_size)
-    }
+    pub fn lineHeight(&self, size: u32) -> f32 { self.m_face.line(size).1 }
 
-    pub fn ascent(&self, size: u32) -> f32 {
-        self.m_font.horizontal_line_metrics(size as f32).map_or(size as f32, |metrics| metrics.ascent)
-    }
+    pub fn ascent(&self, size: u32) -> f32 { self.m_face.line(size).0 }
 
     // whole pixel baseline of a line whose box starts at a top
     fn baseline(&self, top: f32, size: u32) -> f32 { (top + self.ascent(size)).round() }
@@ -79,13 +68,13 @@ impl Font {
             return *glyph;
         }
 
-        let known: bool = character.is_control() || self.m_font.lookup_glyph_index(character) != 0;
+        let known: bool = character.is_control() || self.m_face.has(character);
         let borrowed: Option<Drawn> = if known {
             None
         } else {
             fallback::draw(character, size as f32)
         };
-        let upright: Drawn = borrowed.unwrap_or_else(|| self.rasterize(character, size));
+        let upright: Drawn = borrowed.or_else(|| self.m_face.hinted(character, size)).unwrap_or_default();
         let drawn: Drawn = if slanted { lean(&upright) } else { upright };
         let sprite: Option<Sprite> = if drawn.m_width == 0 || drawn.m_height == 0 {
             None
@@ -95,17 +84,6 @@ impl Font {
         let glyph: Glyph = Glyph { m_sprite: sprite, m_offset: drawn.m_offset, m_advance: drawn.m_advance };
         self.m_glyphs.insert(key, glyph);
         glyph
-    }
-
-    fn rasterize(&self, character: char, size: u32) -> Drawn {
-        let (metrics, coverage): (fontdue::Metrics, Vec<u8>) = self.m_font.rasterize(character, size as f32);
-        Drawn {
-            m_width: metrics.width as u32,
-            m_height: metrics.height as u32,
-            m_offset: Vec2::new(metrics.xmin as f32, -(metrics.height as i32 + metrics.ymin) as f32),
-            m_advance: metrics.advance_width,
-            m_coverage: coverage,
-        }
     }
 
     fn packGlyph(&mut self, width: u32, height: u32, coverage: &[u8]) -> Option<Sprite> {
@@ -151,20 +129,8 @@ impl Font {
         })
     }
 
-    fn kern(&self, previous: Option<char>, character: char, size: u32) -> f32 {
-        previous.and_then(|left| self.m_font.horizontal_kern(left, character, size as f32)).unwrap_or(0.0)
-    }
-
-    fn lineWidth(&mut self, line: &str, size: u32) -> f32 { self.advance(line, size, Pen::default()).m_width.ceil() }
-
-    // carries a pen across a run of text, so a line measured in pieces sums exactly as when measured whole
-    fn advance(&mut self, run: &str, size: u32, pen: Pen) -> Pen {
-        let Pen { m_width: mut width, m_last: mut previous } = pen;
-        for character in run.chars() {
-            width += self.kern(previous, character, size) + self.glyph(character, size, false).m_advance;
-            previous = Some(character);
-        }
-        Pen { m_width: width, m_last: previous }
+    fn lineWidth(&mut self, line: &str, size: u32) -> f32 {
+        line.chars().map(|character| self.glyph(character, size, false).m_advance).sum()
     }
 
     // the size in whole pixels
@@ -202,10 +168,7 @@ impl Font {
     // position is the pen on the baseline
     fn drawLine(&mut self, list: &mut DrawList, line: &str, position: Vec2, size: u32, color: Color, slanted: bool) {
         let mut penX: f32 = position.x;
-        let mut previous: Option<char> = None;
         for character in line.chars() {
-            penX += self.kern(previous, character, size);
-
             let glyph: Glyph = self.glyph(character, size, slanted);
             if let Some(sprite) = glyph.m_sprite {
                 let dest: Rect = Rect::fromPosSize(
@@ -215,7 +178,6 @@ impl Font {
                 list.sprite(&sprite, dest, color);
             }
             penX += glyph.m_advance;
-            previous = Some(character);
         }
     }
 
@@ -226,17 +188,17 @@ impl Font {
         let mut paragraphStart: usize = 0;
         for paragraph in text.split('\n') {
             // each word only measures itself and the gap before it, never the whole line again
-            let mut line: Option<(usize, usize, Pen)> = None;
+            let mut line: Option<(usize, usize, f32)> = None;
             for word in paragraph.split_whitespace() {
                 let start: usize = word.as_ptr() as usize - base;
                 let end: usize = start + word.len();
-                let Some((lineStart, lineEnd, pen)) = line else {
+                let Some((lineStart, lineEnd, width)) = line else {
                     line = Some(self.startLine(text, (start, end), size, maxWidth, spans));
                     continue;
                 };
 
-                let wider: Pen = self.advance(&text[lineEnd..end], size, pen);
-                if wider.m_width.ceil() <= maxWidth {
+                let wider: f32 = width + self.lineWidth(&text[lineEnd..end], size);
+                if wider <= maxWidth {
                     line = Some((lineStart, end, wider));
                     continue;
                 }
@@ -259,23 +221,23 @@ impl Font {
         size: u32,
         maxWidth: f32,
         spans: &mut Vec<(usize, usize)>,
-    ) -> (usize, usize, Pen) {
+    ) -> (usize, usize, f32) {
         let (mut start, end): (usize, usize) = word;
-        let mut pen: Pen = Pen::default();
+        let mut width: f32 = 0.0;
         for (offset, character) in text[word.0..end].char_indices() {
             let index: usize = word.0 + offset;
-            let next: Pen = self.advance(&text[index..index + character.len_utf8()], size, pen);
-            if next.m_width.ceil() > maxWidth && index > start {
+            let advance: f32 = self.glyph(character, size, false).m_advance;
+            if width + advance > maxWidth && index > start {
                 spans.push((start, index));
 
                 start = index;
-                pen = self.advance(&text[index..index + character.len_utf8()], size, Pen::default());
+                width = advance;
                 continue;
             }
 
-            pen = next;
+            width += advance;
         }
-        (start, end, pen)
+        (start, end, width)
     }
 
     pub fn measureWrapped(&mut self, text: &str, size: u32, maxWidth: f32) -> Vec2 {

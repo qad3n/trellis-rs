@@ -10,17 +10,17 @@ license = "MIT OR Apache-2.0"
 publish = false
 
 [workspace.dependencies]
-ab_glyph = "0.2.33"
+ab_glyph_rasterizer = "0.1.10"
 arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
 bytemuck = { version = "1", features = ["derive"] }
 directories = "6"
 fontdb = "0.24"
-fontdue = "0.9"
 glam = { version = "0.34", features = ["serde"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 pollster = "1"
 rustc-hash = "2"
 serde = { version = "1", features = ["derive"] }
+skrifa = "0.44"
 thiserror = "2"
 toml = "1"
 tracing = "0.1"

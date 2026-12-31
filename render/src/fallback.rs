@@ -1,21 +1,10 @@
-use ab_glyph::{Font, FontRef, Glyph, OutlinedGlyph, Rect};
+use crate::face::{self, Drawn};
 use fontdb::{Database, FaceInfo, ID, Style, Weight};
+use skrifa::FontRef;
 use std::sync::{LazyLock, Mutex, PoisonError};
-use trellis_core::{FxHashMap, Vec2};
+use trellis_core::FxHashMap;
 
 const FAMILY: &str = "Sans";
-const OPAQUE: f32 = 255.0;
-
-// one glyph ready for atlas
-#[derive(Clone, Debug)]
-pub(crate) struct Drawn {
-    pub(crate) m_width: u32,
-    pub(crate) m_height: u32,
-    // top left from pen on baseline
-    pub(crate) m_offset: Vec2,
-    pub(crate) m_advance: f32,
-    pub(crate) m_coverage: Vec<u8>,
-}
 
 // installed fonts and which one holds each character
 struct Fallback {
@@ -54,7 +43,9 @@ impl Fallback {
     }
 
     fn drawWith(&self, id: ID, character: char, size: f32) -> Option<Drawn> {
-        self.m_fonts.with_face_data(id, |bytes, index| rasterize(bytes, index, character, size))?
+        self.m_fonts.with_face_data(id, |bytes, index| {
+            face::outlined(&FontRef::from_index(bytes, index).ok()?, character, size)
+        })?
     }
 }
 
@@ -62,44 +53,6 @@ impl Fallback {
 fn rank(face: &FaceInfo) -> (bool, bool, bool, u16) {
     let sans: bool = face.families.iter().any(|(family, _)| family.contains(FAMILY));
     (face.style != Style::Normal, !sans, face.monospaced, face.weight.0.abs_diff(Weight::NORMAL.0))
-}
-
-// none when font lacks an outline for it
-fn rasterize(bytes: &[u8], index: u32, character: char, size: f32) -> Option<Drawn> {
-    let font: FontRef<'_> = FontRef::try_from_slice_and_index(bytes, index).ok()?;
-    let glyph: ab_glyph::GlyphId = font.glyph_id(character);
-    if glyph.0 == 0 {
-        return None;
-    }
-
-    let em: f32 = font.units_per_em()?;
-    let advance: f32 = font.h_advance_unscaled(glyph) * size / em;
-    let placed: Glyph = glyph.with_scale(size * font.height_unscaled() / em);
-    let Some(outline) = font.outline_glyph(placed) else {
-        let blank: Drawn =
-            Drawn { m_width: 0, m_height: 0, m_offset: Vec2::ZERO, m_advance: advance, m_coverage: Vec::new() };
-        return character.is_whitespace().then_some(blank);
-    };
-
-    Some(cover(&outline, advance))
-}
-
-fn cover(outline: &OutlinedGlyph, advance: f32) -> Drawn {
-    let bounds: Rect = outline.px_bounds();
-    let (width, height): (u32, u32) = (bounds.width() as u32, bounds.height() as u32);
-    let mut coverage: Vec<u8> = vec![0; (width * height) as usize];
-    outline.draw(|x, y, share| {
-        if let Some(texel) = coverage.get_mut((y * width + x) as usize) {
-            *texel = (share.clamp(0.0, 1.0) * OPAQUE).round() as u8;
-        }
-    });
-    Drawn {
-        m_width: width,
-        m_height: height,
-        m_offset: Vec2::new(bounds.min.x, bounds.min.y),
-        m_advance: advance,
-        m_coverage: coverage,
-    }
 }
 
 pub(crate) fn draw(character: char, size: f32) -> Option<Drawn> {
