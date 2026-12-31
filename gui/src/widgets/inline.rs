@@ -222,14 +222,14 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, flag: &Flag) {
     let rect: Rect = state.m_rect;
     let over: bool = state.m_hovered && state.m_enabled;
     let slot: Vec2 = check::slotSize(&theme);
-    let square: Rect =
-        Rect::new(rect.x, rect.y + (skin.inline.height.unwrap_or(theme.sizes.entry) - slot.y) * 0.5, slot.x, slot.y);
+    let top: f32 = rect.y + (skin.inline.height.unwrap_or(theme.sizes.entry) - slot.y) * 0.5;
+    let square: Rect = ui.painter().fixed(Rect::new(rect.x, top, slot.x, slot.y));
     check::mark(ui, state.m_id, square, flag.m_on, over);
 
     let face: Face = skin.inline.text.face();
     let ink: Color = theme.palette.get(if over { Slot::HoverText } else { Slot::Text });
     let left: f32 = square.right() + skin.check.room(theme.spacing.sm);
-    let at: Vec2 = Vec2::new(left, rect.y + skin.inline.pad * 0.5 - skin.check.lift);
+    let at: Vec2 = Vec2::new(left, ui.level(square, skin.inline.text));
     ui.linesAt(at, (face, skin.inline.text.size(&theme.fonts)), &flag.m_text, rect.right() - left, ink);
 
     let lit: f32 = super::ring(ui, state);

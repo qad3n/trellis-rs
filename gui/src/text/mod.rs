@@ -1,4 +1,5 @@
 use crate::error::GuiError;
+use crate::paint::grid;
 use crate::theme::Fonts;
 pub use edit::{CharFilter, EditResult, Move, TextEdit};
 pub use faces::Faces;
@@ -193,6 +194,14 @@ impl FontSet {
         let (pixels, scale): (u32, f32) = (self.pixels(size), self.m_scale);
         let font: &mut Font = self.font(face);
         (font.lineHeight(pixels) / scale, font.ascent(pixels) / scale)
+    }
+
+    // top of line with capitals centred on window height
+    pub(crate) fn level(&mut self, face: Face, size: f32, middle: f32) -> f32 {
+        let (pixels, scale): (u32, f32) = (self.pixels(size), self.m_scale);
+        let font: &mut Font = self.font(face);
+        let baseline: f32 = grid::roundHalfUp(middle * scale + font.capital(pixels) * 0.5);
+        (baseline - font.ascent(pixels)) / scale
     }
 
     pub fn measure(&mut self, face: Face, size: f32, text: &str) -> Vec2 {

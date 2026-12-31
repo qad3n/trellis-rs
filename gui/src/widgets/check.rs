@@ -1,6 +1,6 @@
 use super::{Item, Look};
 use crate::context::{Id, Ui};
-use crate::layout::{Align, Axis};
+use crate::layout::Axis;
 use crate::motion::Part;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::Face;
@@ -107,10 +107,10 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, text: &str, on: bool) {
 
     let ink: Color = theme.palette.get(if over { Slot::HoverText } else { Slot::Text });
     if wraps {
-        let at: Vec2 = Vec2::new(left, rect.y + skin.check.edge - skin.touch.lift - skin.check.lift);
+        let at: Vec2 = Vec2::new(left, ui.level(square, skin.check.text));
         ui.linesAt(at, (face, size), text, room, ink);
     } else {
-        ui.caption(Rect::new(left, rect.y - skin.check.lift, room, rect.h), text, skin.check.text, Align::Start, ink);
+        ui.captionBeside(square, (left, room), text, skin.check.text, ink);
     }
 
     let lit: f32 = super::ring(ui, state);

@@ -310,7 +310,7 @@ impl<'f> Ui<'f> {
         let skin: Style = self.theme().style;
         let theme: Theme = *self.theme();
         let ink: Color = theme.palette.get(Slot::Text);
-        let square: Rect = parts.check(&skin);
+        let square: Rect = self.painter().fixed(parts.check(&skin));
         let row: Rect = parts.m_rainbow;
         let over: bool = self.interact(id.with("rainbow row"), row, Sense::hover()).m_hovered;
         let state: ItemState = self.interact(id.with("rainbow"), square, Sense::click().focusable());
@@ -321,8 +321,7 @@ impl<'f> Ui<'f> {
         check::mark(self, state.m_id, square, rainbow.m_on, over || state.m_hovered);
 
         let left: f32 = square.right() + skin.picker.gap;
-        let label: Rect = Rect::new(left, row.y, row.right() - left, row.h);
-        self.caption(label, "Rainbow", TextStyle::Strong, Align::Start, ink);
+        self.captionBeside(square, (left, row.right() - left), "Rainbow", TextStyle::Strong, ink);
 
         if !rainbow.m_on {
             return false;

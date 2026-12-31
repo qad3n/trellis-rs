@@ -332,6 +332,28 @@ impl Ui<'_> {
         }
     }
 
+    // top of first text line level with a drawn mark
+    pub(crate) fn level(&mut self, mark: Rect, style: TextStyle) -> f32 {
+        let size: f32 = style.size(&self.theme().fonts);
+        let origin: f32 = self.painter().origin().y;
+        self.fonts().level(style.face(), size, mark.center().y + origin) - origin
+    }
+
+    // caption from left edge on, level with a drawn mark
+    pub(crate) fn captionBeside(
+        &mut self,
+        mark: Rect,
+        (left, width): (f32, f32),
+        text: &str,
+        style: TextStyle,
+        color: Color,
+    ) {
+        let theme: Theme = *self.theme();
+        let top: f32 = self.level(mark, style) + theme.style.touch.lift;
+        let height: f32 = self.fonts().lineHeight(style.face(), style.size(&theme.fonts));
+        self.caption(Rect::new(left, top, width, height), text, style, Align::Start, color);
+    }
+
     // the same over a dark edge
     pub(crate) fn captionEdged(
         &mut self,

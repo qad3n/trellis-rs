@@ -185,7 +185,6 @@ inner = "#ffffff1a"
 [style.check]
 text = "compact"
 gap = 12.0
-lift = 1.0
 edge = 2.5
 below = 0.0
 

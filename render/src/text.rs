@@ -90,6 +90,9 @@ impl Font {
 
     pub fn ascent(&self, size: u32) -> f32 { self.m_face.line(size).0 }
 
+    // whole pixels a capital letter covers
+    pub fn capital(&self, size: u32) -> f32 { self.m_face.capital(size).round() }
+
     // whole pixel baseline of a line whose box starts at a top
     fn baseline(&self, top: f32, size: u32) -> f32 { (top + self.ascent(size)).round() }
 

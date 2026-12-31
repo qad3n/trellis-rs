@@ -1,7 +1,7 @@
 use crate::error::RenderError;
 use ab_glyph_rasterizer::{Point, Rasterizer, point};
 use skrifa::instance::{LocationRef, Size};
-use skrifa::metrics::Metrics;
+use skrifa::metrics::{BoundingBox, Metrics};
 use skrifa::outline::{DrawSettings, HintingInstance, HintingOptions, OutlineGlyph, OutlinePen, Target};
 use skrifa::{FontRef, GlyphId, MetadataProvider};
 use trellis_core::{FxHashMap, Vec2};
@@ -160,6 +160,17 @@ impl Face {
             let metrics: Metrics = font.metrics(Size::new(size), LocationRef::default());
             (metrics.ascent, metrics.ascent - metrics.descent + metrics.leading)
         })
+    }
+
+    // height of capital letter
+    pub(crate) fn capital(&self, size: u32) -> f32 {
+        let top = |font: FontRef<'_>| {
+            let glyph: GlyphId = known(&font, 'H')?;
+            let bounds: BoundingBox =
+                font.glyph_metrics(Size::new(size as f32), LocationRef::default()).bounds(glyph)?;
+            Some(bounds.y_max)
+        };
+        self.font().and_then(top).unwrap_or_else(|| self.line(size).0)
     }
 
     // stems on whole pixels, box of font for unknown character

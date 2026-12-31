@@ -217,8 +217,6 @@ sections! {
         text: TextStyle = TextStyle::Strong,
         // room between box and label in place of the usual one
         gap: Option<f32> = None,
-        // how far label sits above box middle
-        lift: f32 = 0.0,
     }
     chip: ChipStyle {
         height: f32 = 18.0,
@@ -956,7 +954,7 @@ mod tests {
         kept("[style.dropdown]\nmark = \"triangle\"\nmark_ink = \"#a2a2a2\"\nmark_shade = \"#000000\"\n");
         kept("[style.item]\nchosen = \"ink\"\nheight = 14.0\n");
         kept("[style.swatch]\nheight = 8.0\nfade = 0.6\nedge = \"#0a0a0a\"\n");
-        kept("[style.check]\ntext = \"body\"\ngap = 12.0\nlift = 1.0\n");
+        kept("[style.check]\ntext = \"body\"\ngap = 12.0\n");
         kept("[style.popup]\npad = 1.5\nfill = \"#232323\"\nedge = \"border\"\n");
 
         refused("[style.slider]\nplace = \"over\"\n", "over");
