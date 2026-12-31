@@ -130,8 +130,7 @@ mod tests {
     use super::*;
     use crate::theme::{Preset, Slot, Theme};
 
-    const FILE: &str = "base = \"trellis\"\n\
-         [controls.button]\nedge = \"#0a0a0a\"\nnormal = { top = \"#102030\", bottom = \"#304050\" }\n\
+    const FILE: &str = "[controls.button]\nedge = \"#0a0a0a\"\nnormal = { top = \"#102030\", bottom = \"#304050\" }\n\
          hover = { top = \"accent\", edge = \"text\", ink = \"window\" }\n";
 
     #[test]
@@ -144,20 +143,20 @@ mod tests {
     #[test]
     fn aSkinReplacesOnlyWhatItSets() {
         let theme: Theme = Theme::parse(FILE).unwrap();
-        let flat: Theme = Preset::Trellis.theme().unwrap();
-        let (chrome, plain): (Chrome, Chrome) = (theme.chrome(Control::Button), flat.chrome(Control::Button));
+        let skoot: Theme = Theme::default();
+        let (chrome, plain): (Chrome, Chrome) = (theme.chrome(Control::Button), skoot.chrome(Control::Button));
         assert_eq!(chrome.m_normal.m_fill, Color::hex(0x102030));
         assert_eq!(chrome.m_normal.m_foot, Color::hex(0x304050));
         assert_eq!(chrome.m_normal.m_border, Color::hex(0x0A0A0A));
         assert_eq!(chrome.m_normal.m_ink, None);
 
         let accent: Color = theme.palette.get(Slot::Accent);
-        assert_eq!((chrome.m_hover.m_fill, chrome.m_hover.m_foot), (accent, accent));
+        assert_eq!((chrome.m_hover.m_fill, chrome.m_hover.m_foot), (accent, plain.m_hover.m_foot));
         assert_eq!(chrome.m_hover.m_border, theme.palette.get(Slot::Text));
         assert_eq!(chrome.m_hover.m_ink, Some(theme.palette.get(Slot::Window)));
 
         assert_eq!(chrome.m_active.m_fill, plain.m_active.m_fill);
-        assert_eq!(theme.chrome(Control::Field), flat.chrome(Control::Field));
+        assert_eq!(theme.chrome(Control::Field), skoot.chrome(Control::Field));
     }
 
     // text fields stay flat and tabs and items have no fill

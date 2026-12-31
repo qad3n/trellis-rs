@@ -293,7 +293,6 @@ impl Theme {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::theme::Preset;
 
     // values printed by the c# source
     const GOLDEN: &str = include_str!("../../../golden/trellis.txt");
@@ -386,7 +385,7 @@ mod tests {
 
     #[test]
     fn everyColourMatchesTheSource() {
-        let mut theme: Theme = Preset::Trellis.theme().unwrap();
+        let mut theme: Theme = Theme::bare();
         check("default", &theme);
 
         theme.palette.set(Slot::Accent, Color::hex(0xFACADE));
@@ -408,30 +407,26 @@ mod tests {
     }
 
     #[test]
-    fn textOnAnAccentTakesTheOppositeShadeInEveryStyle() {
-        for preset in Preset::all() {
-            let mut theme: Theme = preset.theme().unwrap();
-            assert_eq!(theme.onAccent(), theme.palette.get(Slot::Text), "{}", preset.key());
+    fn textOnAnAccentTakesTheOppositeShade() {
+        let mut theme: Theme = Theme::default();
+        assert_eq!(theme.onAccent(), theme.palette.get(Slot::Text));
 
-            theme.palette.set(Slot::Accent, Color::hex(0xFACADE));
+        theme.palette.set(Slot::Accent, Color::hex(0xFACADE));
 
-            assert_eq!(theme.onAccent(), theme.palette.get(Slot::Window), "{}", preset.key());
-        }
+        assert_eq!(theme.onAccent(), theme.palette.get(Slot::Window));
     }
 
     #[test]
-    fn badgesReadInEveryStyle() {
-        for preset in Preset::all() {
-            let theme: Theme = preset.theme().unwrap();
-            let chip = theme.style.chip;
-            for slot in [Slot::MutedText, Slot::Accent, Slot::Positive, Slot::Warning, Slot::Danger] {
-                let fill: Color = theme.palette.get(slot).scaled(chip.shade);
-                let ink: Color = theme.clearInk(fill);
-                let dim: Color = fill.withAlpha(chip.pulse_low).over(theme.palette.get(Slot::Window));
+    fn badgesRead() {
+        let theme: Theme = Theme::default();
+        let chip = theme.style.chip;
+        for slot in [Slot::MutedText, Slot::Accent, Slot::Positive, Slot::Warning, Slot::Danger] {
+            let fill: Color = theme.palette.get(slot).scaled(chip.shade);
+            let ink: Color = theme.clearInk(fill);
+            let dim: Color = fill.withAlpha(chip.pulse_low).over(theme.palette.get(Slot::Window));
 
-                assert!(ink.contrast(fill) >= READABLE, "{preset:?} {slot:?} {}", ink.contrast(fill));
-                assert!(slot != Slot::Accent || ink.contrast(dim) >= READABLE, "{preset:?} dim {}", ink.contrast(dim));
-            }
+            assert!(ink.contrast(fill) >= READABLE, "{slot:?} {}", ink.contrast(fill));
+            assert!(slot != Slot::Accent || ink.contrast(dim) >= READABLE, "dim {}", ink.contrast(dim));
         }
     }
 }

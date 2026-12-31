@@ -231,7 +231,7 @@ impl Fonts {
 
 // every colour, gap, size and timing a widget reads
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default = "Theme::flat", deny_unknown_fields)]
+#[serde(default = "Theme::bare", deny_unknown_fields)]
 pub struct Theme {
     pub palette: Palette,
     pub look: Look,
@@ -249,7 +249,7 @@ impl Default for Theme {
         static THEME: LazyLock<Theme> = LazyLock::new(|| {
             Preset::default().theme().unwrap_or_else(|error| {
                 tracing::error!(%error, "default style broken");
-                Theme::flat()
+                Theme::bare()
             })
         });
         *THEME
@@ -257,8 +257,8 @@ impl Default for Theme {
 }
 
 impl Theme {
-    // trellis style, every other style lays over it
-    fn flat() -> Self {
+    // values skoot file leaves out
+    fn bare() -> Self {
         Self {
             palette: Palette::new(),
             look: Look::default(),

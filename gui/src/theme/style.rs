@@ -815,25 +815,20 @@ impl TextureStyle {
 #[cfg(test)]
 mod tests {
     use super::RowsStyle;
-    use crate::error::GuiError;
-    use crate::theme::{Preset, Theme};
+    use crate::theme::Theme;
     use trellis_core::Vec2;
     use trellis_core::math::Rect;
 
-    fn flat() -> Theme { Preset::Trellis.theme().unwrap() }
-
-    fn over(text: &str) -> Result<Theme, GuiError> { Theme::parse(&format!("base = \"trellis\"\n{text}")) }
-
     fn refused(text: &str, field: &str) {
-        let error: String = over(text).unwrap_err().to_string();
+        let error: String = Theme::parse(text).unwrap_err().to_string();
         assert!(error.contains(field), "{error}");
     }
 
     fn kept(text: &str) -> Theme {
-        let theme: Theme = over(text).unwrap();
+        let theme: Theme = Theme::parse(text).unwrap();
         assert_eq!(Theme::parse(&theme.toToml().unwrap()).unwrap(), theme);
 
-        assert_ne!(theme, flat());
+        assert_ne!(theme, Theme::default());
         theme
     }
 
@@ -877,7 +872,7 @@ mod tests {
         let theme: Theme = kept(
             "[style.card]\ntitle = \"border\"\nrelief = \"shadow\"\nline = \"#303030\"\ndrop = 1.0\npad_y = 6.0\n",
         );
-        assert_eq!(theme.style.card.pad(12.0), Vec2::new(12.0, 6.0));
+        assert_eq!(theme.style.card.pad(12.0), Vec2::new(22.0, 6.0));
 
         refused("[style.card]\ntitle = \"below\"\n", "below");
         refused("[style.card]\nlift = -1.0\n", "style.card.lift");
@@ -887,13 +882,13 @@ mod tests {
     fn stackedBlocksUseTheirOwnGapWhenSet() {
         assert_eq!(kept("[style.blocks]\ncolumns = \"filled\"\nrow_gap = 4.0\n").style.blocks.below(), 4.0);
 
-        assert_eq!(flat().style.blocks.below(), 12.0);
+        assert_eq!(Theme::default().style.blocks.below(), 12.0);
     }
 
     #[test]
     fn labelsAboveSplitTheirRow() {
         let row: Rect = Rect::new(10.0, 10.0, 300.0, 35.0);
-        let beside: RowsStyle = flat().style.rows;
+        let beside: RowsStyle = RowsStyle::default();
         assert_eq!(beside.split(row), row.splitLeft(125.0));
         assert_eq!(beside.height(21.0), 21.0);
 
@@ -921,7 +916,7 @@ mod tests {
     #[test]
     fn theMenuRailTakesItsLook() {
         kept("[style.side]\nmark = \"join\"\nlabel = \"hidden\"\nrelief = \"shadow\"\nedge = \"#303030\"\n");
-        kept("[style.menu]\nleft = 19.0\nreserve = 16.0\npanel = \"#00000000\"\npanel_edge = \"#00000000\"\n");
+        kept("[style.menu]\nleft = 18.0\nreserve = 16.0\npanel = \"#00000000\"\npanel_edge = \"#00000000\"\n");
 
         refused("[style.side]\nicon = -1.0\n", "style.side.icon");
         refused("[style.menu]\nreserve = -1.0\n", "style.menu.reserve");

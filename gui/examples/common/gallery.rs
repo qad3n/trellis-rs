@@ -7,7 +7,7 @@ use trellis_core::math::{Color, Rect};
 use trellis_gui::host::{App, Commands, Frame, WindowKey, WindowSpec};
 use trellis_gui::{
     Align, Cell, Column, Dock, FilePicker, Fit, FontSet, Gui, GuiError, HeaderShape, Home, Key, Level, List, PickMode,
-    Preset, Rainbow, Response, RowAction, Scale, Scroll, Shortcut, Size, Slot, Sort, Space, Stack, Status, Tab, TabBar,
+    Rainbow, Response, RowAction, Scale, Scroll, Shortcut, Size, Slot, Sort, Space, Stack, Status, Tab, TabBar,
     TabMark, Table, TextStyle, Theme, ThumbShape, Tree, Ui, View,
 };
 use trellis_render::{Gpu, PixelCanvas, Sprite, TextureId};
@@ -295,27 +295,11 @@ fn checker(gpu: &mut Gpu) -> Sprite {
     Sprite { m_texture: texture, m_uv: Rect::new(0.0, 0.0, 1.0, 1.0), m_size: Vec2::splat(side as f32) }
 }
 
-// a whole style to start from and the shapes it draws with
-fn styles(ui: &mut Ui<'_>, theme: &mut Theme) {
-    ui.field("Start from", |ui| {
-        ui.row(|ui| {
-            for preset in Preset::all() {
-                if !ui.button(preset.label()).tip("Replace the whole theme with this style").clicked() {
-                    continue;
-                }
-
-                match preset.theme() {
-                    Ok(fresh) => *theme = fresh,
-                    Err(error) => ui.toast(Level::Error, &error.to_string()),
-                }
-            }
-        });
-    });
-
-    let shapes: &mut trellis_gui::Style = &mut theme.style;
-    shape(ui, "Tabs", &mut shapes.tabs.mark, &TAB_MARKS);
-    shape(ui, "Headers", &mut shapes.section.header, &HEADERS);
-    shape(ui, "Slider thumbs", &mut shapes.slider.thumb, &THUMBS);
+fn shapes(ui: &mut Ui<'_>, theme: &mut Theme) {
+    let look: &mut trellis_gui::Style = &mut theme.style;
+    shape(ui, "Tabs", &mut look.tabs.mark, &TAB_MARKS);
+    shape(ui, "Headers", &mut look.section.header, &HEADERS);
+    shape(ui, "Slider thumbs", &mut look.slider.thumb, &THUMBS);
 }
 
 fn shape<T: Copy + PartialEq>(ui: &mut Ui<'_>, name: &str, value: &mut T, rows: &[(T, &str)]) {
@@ -888,8 +872,8 @@ impl Demo {
             }
         });
 
-        ui.section("Style", true, |ui| {
-            ui.form(|ui| styles(ui, &mut theme));
+        ui.section("Shapes", true, |ui| {
+            ui.form(|ui| shapes(ui, &mut theme));
         });
 
         ui.section("Palette", true, |ui| {

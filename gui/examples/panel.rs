@@ -4,9 +4,6 @@ use trellis_gui::host::{self, App, Commands, Frame, WindowKey, WindowSpec};
 use trellis_gui::{Gui, GuiError, Level, Shell, ShellAction, Slot, Theme, Ui};
 use trellis_render::Gpu;
 
-#[path = "common/style.rs"]
-mod style;
-
 const OUT: &str = "--out";
 const SIZE: (u32, u32) = (400, 300);
 const TITLE: &str = "Trellis panel";
@@ -78,10 +75,10 @@ impl App for Panel {
     }
 }
 
-// panel [--style <name>] <steps> --out <png> draw offscreen
+// panel <steps> --out <png> draw offscreen
 fn main() -> Result<(), GuiError> {
     let mut words: Vec<String> = std::env::args().skip(1).collect();
-    let mut panel: Panel = Panel::new(style::chosen(&mut words)?);
+    let mut panel: Panel = Panel::new(Theme::default());
     let Some(index) = words.iter().position(|word| word == OUT) else {
         return host::run(panel);
     };

@@ -4,7 +4,7 @@ use trellis_core::Vec2;
 use trellis_core::math::Rect;
 use trellis_gui::headless::{self, Capture, Script, Shot, Widget};
 use trellis_gui::host::{App, Commands, Frame, WindowKey};
-use trellis_gui::{Gui, GuiError, Menu, MenuTab, MenuView, Preset, Theme, Ui};
+use trellis_gui::{Gui, GuiError, Menu, MenuTab, MenuView, Theme, Ui};
 use trellis_render::Gpu;
 
 const TABS: [MenuTab<'static>; 3] =
@@ -97,11 +97,8 @@ fn fill(ui: &mut Ui<'_>, view: &mut MenuView<'_>, seen: (&mut bool, &mut usize),
     }
 }
 
-// style the rects are measured in
-fn flat() -> Theme { Preset::Trellis.theme().unwrap() }
-
 // need gpu adapter
-fn drive(live: bool, steps: &[&str]) -> (Seen, Capture) { styled(flat(), live, steps) }
+fn drive(live: bool, steps: &[&str]) -> (Seen, Capture) { styled(Theme::default(), live, steps) }
 
 fn styled(theme: Theme, live: bool, steps: &[&str]) -> (Seen, Capture) {
     let mut seen: Seen = Seen::new(theme, true);
@@ -119,7 +116,7 @@ fn rect(capture: &Capture, label: &str) -> Rect {
 
 #[test]
 fn tabsAndSubTabsOpenTheirPages() {
-    let (seen, capture): (Seen, Capture) = still(&["click:Subs", "click:SECOND"]);
+    let (seen, capture): (Seen, Capture) = still(&["click:Subs", "click:Second"]);
     assert_eq!((seen.m_menu.tab(), seen.m_menu.sub(1)), (1, 1));
 
     assert!(capture.m_tree.find("Other 0", 0).is_some());
@@ -130,21 +127,21 @@ fn tabsAndSubTabsOpenTheirPages() {
 #[test]
 fn theBandMovesTheWindowAndTheEdgesResizeIt() {
     let before: Rect = still(&[]).0.m_menu.rect();
-    assert_eq!(before, Rect::new(50.0, 50.0, 850.0, 750.0));
+    assert_eq!(before, Rect::new(50.0, 50.0, 660.0, 588.0));
 
     let moved: Rect = still(&["drag:400,60>500,90"]).0.m_menu.rect();
-    assert_eq!(moved, Rect::new(150.0, 80.0, 850.0, 750.0));
+    assert_eq!(moved, Rect::new(150.0, 80.0, 660.0, 588.0));
 
     let high: Rect = still(&["drag:400,54>500,84"]).0.m_menu.rect();
     assert_eq!(high, moved);
 
     let tall: Rect = still(&["drag:400,51>400,31"]).0.m_menu.rect();
-    assert_eq!(tall, Rect::new(50.0, 30.0, 850.0, 770.0));
+    assert_eq!(tall, Rect::new(50.0, 30.0, 660.0, 608.0));
 
-    let wide: Rect = still(&["drag:898,400>1100,500"]).0.m_menu.rect();
-    assert_eq!(wide, Rect::new(50.0, 50.0, 1052.0, 750.0));
+    let wide: Rect = still(&["drag:708,400>910,500"]).0.m_menu.rect();
+    assert_eq!(wide, Rect::new(50.0, 50.0, 862.0, 588.0));
 
-    let least: Rect = still(&["drag:898,400>300,400"]).0.m_menu.rect();
+    let least: Rect = still(&["drag:708,400>300,400"]).0.m_menu.rect();
     assert_eq!(least, before);
 }
 
@@ -162,7 +159,7 @@ fn aWiderWindowPacksMoreColumnsOnceTheResizeEnds() {
         lefts.len()
     };
     assert_eq!(columns(&[]), 2);
-    assert_eq!(columns(&["drag:898,400>1260,400"]), 3);
+    assert_eq!(columns(&["drag:708,400>1000,400"]), 3);
 }
 
 #[test]
@@ -179,10 +176,10 @@ fn questionsAnswerOnceAndEscapeCancels() {
 #[test]
 fn theWheelScrollsThePageAndTheThumbDragsIt() {
     let start: f32 = rect(&still(&[]).1, "Block 0").y;
-    let wheeled: f32 = rect(&still(&["at:400,770", "wheel:-100"]).1, "Block 0").y;
+    let wheeled: f32 = rect(&still(&["at:300,560", "wheel:-100"]).1, "Block 0").y;
     assert_eq!(wheeled, start - 100.0);
 
-    let dragged: f32 = rect(&still(&["drag:879,120>879,200"]).1, "Block 0").y;
+    let dragged: f32 = rect(&still(&["drag:699,120>699,200"]).1, "Block 0").y;
     assert!(dragged < start - 80.0);
 }
 
@@ -192,7 +189,7 @@ fn pinnedColumnsFoldWhenTheyDoNotFit() {
     let (left, right): (Rect, Rect) = (rect(&capture, "Left"), rect(&capture, "Right"));
     assert_eq!(rect(&capture, "Under").x, left.x);
 
-    assert!(right.x > left.right());
+    assert!(rect(&capture, "Right 0").x > rect(&capture, "Left 0").right());
 
     let folded: Rect = rect(&capture, "Folded");
     assert!(folded.x == right.x && folded.y > right.y);
@@ -223,7 +220,7 @@ fn quickSwapsLeaveBlocksInPlace() {
     let still: Rect = place(&["click:Subs", "wait:90"]);
     assert_eq!(place(&["wait:90", "click:Subs"]), still);
     assert_eq!(place(&["wait:90", "click:Subs", "click:Main", "click:Subs"]), still);
-    assert_eq!(place(&["wait:90", "click:Subs", "wait:90", "click:SECOND", "click:FIRST"]), still);
+    assert_eq!(place(&["wait:90", "click:Subs", "wait:90", "click:Second", "click:First"]), still);
 }
 
 #[test]
@@ -237,7 +234,7 @@ fn aRowJoinsItsBlockWithMotionAndTheOthersFollow() {
 
 #[test]
 fn aShutMenuDrawsNothing() {
-    let mut seen: Seen = Seen::new(flat(), false);
+    let mut seen: Seen = Seen::new(Theme::default(), false);
     let capture: Capture = headless::run(&mut seen, Shot::new(1400, 900), &Script::default()).unwrap();
     assert!(capture.m_tree.find("Main", 0).is_none());
 }
@@ -245,7 +242,7 @@ fn aShutMenuDrawsNothing() {
 #[test]
 fn aJoinedStripSwitchesOnClosedTabsAndMovesOnTheOpenOne() {
     // no title band over strip
-    let mut theme: Theme = Preset::Skoot.theme().unwrap();
+    let mut theme: Theme = Theme::default();
     theme.style.menu.band = 0.0;
     theme.style.menu.handle = 21.0;
 
@@ -268,37 +265,32 @@ fn aJoinedStripSwitchesOnClosedTabsAndMovesOnTheOpenOne() {
 }
 
 #[test]
-fn everyStyleKeepsTheMenuWorking() {
-    for preset in Preset::all() {
-        let run = |steps: &[&str]| styled(preset.theme().unwrap(), false, steps);
-        let key: &str = preset.key();
+fn theMenuKeepsWorking() {
+    // joined strip keeps case of names
+    let (_, capture): (Seen, Capture) = still(&["click:Subs"]);
+    let second: &Widget =
+        capture.m_tree.m_widgets.iter().find(|item| item.m_label.eq_ignore_ascii_case("second")).unwrap();
+    let (seen, capture): (Seen, Capture) = still(&["click:Subs", &format!("click:{}", second.m_label)]);
+    assert_eq!((seen.m_menu.tab(), seen.m_menu.sub(1)), (1, 1));
 
-        // joined strip keeps case of names
-        let (_, capture): (Seen, Capture) = run(&["click:Subs"]);
-        let second: &Widget =
-            capture.m_tree.m_widgets.iter().find(|item| item.m_label.eq_ignore_ascii_case("second")).unwrap();
-        let (seen, capture): (Seen, Capture) = run(&["click:Subs", &format!("click:{}", second.m_label)]);
-        assert_eq!((seen.m_menu.tab(), seen.m_menu.sub(1)), (1, 1), "{key}");
+    assert!(capture.m_tree.find("Other 0", 0).is_some());
 
-        assert!(capture.m_tree.find("Other 0", 0).is_some(), "{key}");
+    let (_, capture): (Seen, Capture) = still(&["click:Subs"]);
+    let list: Vec2 = capture.m_tree.m_widgets.iter().find(|item| item.m_value == "Calm").unwrap().m_rect.center();
+    let press: String = format!("at:{},{}", list.x, list.y);
+    assert_eq!(still(&["click:Subs", &press, "click:Busy"]).0.m_mode, 1);
 
-        let (_, capture): (Seen, Capture) = run(&["click:Subs"]);
-        let list: Vec2 = capture.m_tree.m_widgets.iter().find(|item| item.m_value == "Calm").unwrap().m_rect.center();
-        let press: String = format!("at:{},{}", list.x, list.y);
-        assert_eq!(run(&["click:Subs", &press, "click:Busy"]).0.m_mode, 1, "{key}");
+    assert!(still(&["click:Wipe", "click:OK"]).0.m_wiped);
+    assert!(!still(&["click:Wipe", "click:Cancel"]).0.m_wiped);
+    assert!(still(&["click:Extra"]).0.m_extra);
 
-        assert!(run(&["click:Wipe", "click:OK"]).0.m_wiped, "{key}");
-        assert!(!run(&["click:Wipe", "click:Cancel"]).0.m_wiped, "{key}");
-        assert!(run(&["click:Extra"]).0.m_extra, "{key}");
+    let (seen, capture): (Seen, Capture) = still(&[]);
+    let (window, start): (Rect, f32) = (seen.m_menu.rect(), rect(&capture, "Block 0").y);
+    let wheeled: f32 = rect(&still(&["at:300,560", "wheel:-100"]).1, "Block 0").y;
+    assert_eq!(wheeled, start - 100.0);
 
-        let (seen, capture): (Seen, Capture) = run(&[]);
-        let (window, start): (Rect, f32) = (seen.m_menu.rect(), rect(&capture, "Block 0").y);
-        let wheeled: f32 = rect(&run(&["at:300,560", "wheel:-100"]).1, "Block 0").y;
-        assert_eq!(wheeled, start - 100.0, "{key}");
-
-        let moved: Rect = run(&["drag:400,60>500,90"]).0.m_menu.rect();
-        assert_eq!(moved, window.translated(Vec2::new(100.0, 30.0)), "{key}");
-    }
+    let moved: Rect = still(&["drag:400,60>500,90"]).0.m_menu.rect();
+    assert_eq!(moved, window.translated(Vec2::new(100.0, 30.0)));
 }
 
 #[test]

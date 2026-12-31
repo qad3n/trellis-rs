@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use trellis_core::math::{Color, Rect};
 use trellis_gui::headless::{Capture, Script, Shot, run, runUi};
 use trellis_gui::host::{App, Commands, Frame, WindowKey};
-use trellis_gui::{Backdrop, Backing, Gui, GuiError, Menu, MenuTab, MenuView, Preset, Theme, Ui};
+use trellis_gui::{Backdrop, Backing, Gui, GuiError, Menu, MenuTab, MenuView, Theme, Ui};
 use trellis_render::Gpu;
 
 const SCALES: [f32; 4] = [1.0, 1.1, 1.25, 1.5];
@@ -70,9 +70,9 @@ fn reddish([red, green, _, _]: [u8; 4]) -> bool { red > green.saturating_add(SHO
 fn aPictureFillsAWindowUpToItsFrameAndLeavesTheTitleBand() {
     let picture: Red = Red::new("window");
     let back: Backdrop = Backdrop::new(picture.0.as_path()).withDim(0.0);
-    for (preset, scale) in Preset::all().flat_map(|preset| SCALES.map(|scale| (preset, scale))) {
+    for scale in SCALES {
         // page fill lets picture through
-        let mut theme: Theme = preset.theme().unwrap();
+        let mut theme: Theme = Theme::default();
         theme.look.panel_opacity = 0.6;
 
         let mut room: (Rect, Rect) = (Rect::default(), Rect::default());
@@ -82,7 +82,6 @@ fn aPictureFillsAWindowUpToItsFrameAndLeavesTheTitleBand() {
             ui.paneAt(PANE, BAND, Some(&back));
         });
 
-        let key: &str = preset.key();
         let (band, body): (Rect, Rect) = room;
         // border pixels over body
         let edge: i32 = if theme.style.frame.rings.is_empty() {
@@ -94,10 +93,10 @@ fn aPictureFillsAWindowUpToItsFrameAndLeavesTheTitleBand() {
         let left: i32 = (body.x * scale).round() as i32 + edge;
         let right: i32 = (body.right() * scale).round() as i32 - edge;
         let gap: Option<i32> = (left..right).find(|column| !reddish(capture.m_image.get(*column, row)));
-        assert_eq!(gap, None, "{key} {scale}");
+        assert_eq!(gap, None, "{scale}");
 
         let title: [u8; 4] = capture.m_image.get(left + 1, (band.center().y * scale) as i32);
-        assert_ne!(title, capture.m_image.get(left + 1, row), "{key} {scale}");
+        assert_ne!(title, capture.m_image.get(left + 1, row), "{scale}");
     }
 }
 
@@ -106,7 +105,7 @@ fn statusLinesKeepOneThickness() {
     const ROWS: i32 = 6;
     const HEIGHT: f32 = 26.0;
 
-    let theme: Theme = Preset::Skoot.theme().unwrap();
+    let theme: Theme = Theme::default();
     for scale in SCALES {
         let capture: Capture = themed(theme, small(scale), |ui| {
             for row in 0..ROWS {
@@ -145,7 +144,7 @@ fn aScrolledPageFadesToItsPictureBetweenBlocks() {
     menu.setOpen(true);
     menu.setBackdrop(Some(Backdrop::new(picture.0.as_path())));
 
-    let theme: Theme = Preset::Skoot.theme().unwrap();
+    let theme: Theme = Theme::default();
     for scale in SCALES {
         let capture: Capture = tall(&mut menu, theme, scale);
         let button = |label: &str| -> Rect { capture.m_tree.find(label, 0).unwrap().m_rect };
@@ -177,7 +176,7 @@ fn aPageStillFadesWhileItsPictureIsMissing() {
         menu.setOpen(true);
         menu.setBackdrop(backdrop);
 
-        let capture: Capture = tall(&mut menu, Preset::Skoot.theme().unwrap(), 1.0);
+        let capture: Capture = tall(&mut menu, Theme::default(), 1.0);
         let button: Rect = capture.m_tree.find("0 0", 0).unwrap().m_rect;
         let [middle, foot]: [i32; 2] = [menu.rect().center().y, menu.rect().bottom()].map(|y| y as i32);
         let shade = |y: i32| capture.m_image.get(button.right() as i32 + 4, y);

@@ -2,8 +2,8 @@ use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 use trellis_gui::headless::{Capture, Role, Script, Shot, Widget, runUi};
 use trellis_gui::{
-    Action, Bind, Choices, GuiError, Key, KeyChord, KeyMode, List, Picked, Preset, Rolled, SelectItem, SelectStyle,
-    Size, Slot, Theme, Ui, Unit,
+    Action, Bind, Choices, GuiError, Key, KeyChord, KeyMode, List, Picked, Rolled, SelectItem, SelectStyle, Size, Slot,
+    Theme, Ui, Unit,
 };
 
 const PASSWORD: &str = "hunter2";
@@ -148,15 +148,13 @@ fn inlineControlsLeaveWithTheirToggle() {
     let mut on: bool = true;
     let mut color: Color = Color::WHITE;
     let mut draw = |ui: &mut Ui<'_>| {
-        ui.setTheme(Preset::Trellis.theme().unwrap()).unwrap();
-
         ui.toggleWith(&mut on, "Tint", |ui| {
             ui.tint(&mut color);
         });
     };
     let capture: Capture = drive(&["wait:5"], &mut draw).unwrap();
     let swatch: &Widget = role(&capture, Role::Swatch).unwrap();
-    assert_eq!((swatch.m_rect.w, swatch.m_rect.right(), swatch.m_enabled), (22.0, 500.0, true));
+    assert_eq!((swatch.m_rect.w, swatch.m_rect.right(), swatch.m_enabled), (17.0, 500.0, true));
 
     let capture: Capture = drive(&["click:Tint", "wait:120"], &mut draw).unwrap();
     assert!(role(&capture, Role::Swatch).is_none());
@@ -164,7 +162,7 @@ fn inlineControlsLeaveWithTheirToggle() {
 
 #[test]
 fn rowsOfABlockShareTheirEdges() {
-    let theme: Theme = Preset::Skoot.theme().unwrap();
+    let theme: Theme = Theme::default();
     let mut on: bool = true;
     let mut text: String = String::new();
     let mut chord: KeyChord = KeyChord::default();
@@ -215,7 +213,7 @@ fn rowsOfABlockShareTheirEdges() {
 fn checkBoxesHangInEveryColumn() {
     let mut on: [bool; 2] = [true; 2];
     let capture: Capture = drive(&["wait:3"], |ui| {
-        ui.setTheme(Preset::Skoot.theme().unwrap()).unwrap();
+        ui.setTheme(Theme::default()).unwrap();
 
         ui.card("Box", |ui| {
             ui.columns(&[Size::Fill, Size::Fill], |ui, index| {
@@ -244,7 +242,7 @@ fn aLongSliderStepsByItsMarks() {
     let mut value: i32 = 300;
     let mut short: i32 = 3;
     let mut draw = |ui: &mut Ui<'_>| {
-        ui.setTheme(Preset::Skoot.theme().unwrap()).unwrap();
+        ui.setTheme(Theme::default()).unwrap();
 
         ui.card("Box", |ui| {
             ui.sliderRow("Range", &mut value, 0..=LONG, Unit::Plain);
@@ -270,7 +268,7 @@ fn aLongSliderStepsByItsMarks() {
 
 #[test]
 fn aSwatchKeepsItsEdgeInsideItsRow() {
-    let theme: Theme = Preset::Skoot.theme().unwrap();
+    let theme: Theme = Theme::default();
     let mut color: Color = Color::WHITE;
     let mut back: [u8; 4] = [0; 4];
     let capture: Capture = drive(&["wait:3"], |ui| {
@@ -294,7 +292,7 @@ fn aSwatchKeepsItsEdgeInsideItsRow() {
 
 #[test]
 fn aDisabledButtonKeepsItsBox() {
-    let theme: Theme = Preset::Skoot.theme().unwrap();
+    let theme: Theme = Theme::default();
     let capture: Capture = drive(&["wait:60"], |ui| {
         ui.setTheme(theme).unwrap();
 
@@ -318,7 +316,7 @@ fn aDisabledButtonKeepsItsBox() {
 
 #[test]
 fn aListJoinsItsSearchField() {
-    let theme: Theme = Preset::Skoot.theme().unwrap();
+    let theme: Theme = Theme::default();
     let mut list: List = List::new();
     let mut search: String = String::new();
     let capture: Capture = drive(&["wait:3"], |ui| {
@@ -361,11 +359,15 @@ fn colourRowsLineUpWithTheirToggle() {
 
 #[test]
 fn aSeeThroughColourShowsEvenSquares() {
+    let mut theme: Theme = Theme::default();
+    theme.style.swatch.checker = true;
+    theme.style.swatch.height = None;
+
     let mut clear: Color = Color::CLEAR;
     for scale in [1.0, 1.5, 2.0] {
         let shot: Shot = Shot::new(200, 100).withScale(scale);
         let capture: Capture = runUi(shot, &Script::parse(["wait:3"]).unwrap(), |ui| {
-            ui.setTheme(Preset::Trellis.theme().unwrap()).unwrap();
+            ui.setTheme(theme).unwrap();
 
             ui.colorPicker(&mut clear);
         })
@@ -486,7 +488,7 @@ fn enterInAFieldRowSubmitsIt() {
 
 #[test]
 fn aKeyMenuOpensBesideItsKey() {
-    let theme: Theme = Preset::Skoot.theme().unwrap();
+    let theme: Theme = Theme::default();
     let mut chord: KeyChord = KeyChord::default();
     let mut mode: KeyMode = KeyMode::Always;
     let capture: Capture = drive(&["wait:3", "rclick:Menu key", "wait:60"], |ui| {

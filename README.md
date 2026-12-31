@@ -1,6 +1,6 @@
 # Trellis
 
-Immediate mode GUI framework for Rust desktop apps, drawn with wgpu. It has widgets, docking, menus, motion and themes in TOML. It started as a port of my C# Trellis menu framework, which is archived in [`unity/`](unity/README.md).
+Immediate mode GUI framework for Rust desktop apps, drawn with wgpu. It has widgets, docking, menus and motion. It started as a port of my C# Trellis menu framework, which is archived in [`unity/`](unity/README.md).
 
 Runs on Linux (Wayland and X11). It builds for Windows but has not been tested there.
 
@@ -60,38 +60,16 @@ fn main() -> Result<(), GuiError> { host::run(Hello::default()) }
 The examples show the rest:
 
 ```sh
-cargo run --example gallery   # every widget, with a live theme editor
+cargo run --example gallery   # every widget in docked panels
 cargo run --example menu      # tabbed settings menu
 cargo run --example panel     # small window with its own title band
 ```
 
-All three take `--style <name>` or `--style my-theme.toml`. `menu` and `panel` also take `--out picture.png` to draw to a file without a window.
+`menu` and `panel` take `--out picture.png` to draw to a file without a window.
 
-## Themes
+## Style
 
-Pick a style to start from and list only what changes. A file without `base` starts from the default style. Unknown keys and values out of range are errors.
-
-```toml
-base = "trellis"
-
-[palette]
-accent = "#7cc4ff"
-
-[style.tabs]
-mark = "hidden"
-
-[controls.button]
-hover = { top = "accent", bottom = "accent 50%" }
-```
-
-| Style | Look |
-| --- | --- |
-| `skoot` | Default, near black with a blue accent, woven background, gradient controls |
-| `trellis` | Flat dark, same as the C# version's `Trellis` style |
-
-A colour is `#rrggbb`, `#rrggbbaa` or a palette name with an optional strength. `gui/styles/skoot.toml` shows the other sections, and the Theme page of the gallery saves a complete theme to copy keys from.
-
-`Theme::load(path)` reads a theme and `gui.setTheme(theme)` applies it live. A theme for one project belongs in that project, not here.
+There is one style, `skoot`: near black with a blue accent, a woven background and gradient controls. `Theme::default()` is all an app needs. Its values are in [`gui/styles/skoot.toml`](gui/styles/skoot.toml).
 
 ## Development
 
