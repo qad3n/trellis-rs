@@ -172,13 +172,13 @@ impl<'f> Ui<'f> {
 fn paintMark(painter: &mut Painter, theme: &Theme, rect: Rect) {
     let look: DropdownStyle = theme.style.dropdown;
     let right: f32 = rect.right() - look.mark_right;
-    // shade line counts as part of triangle
+    // shade line lifts triangle
     let above: f32 = if look.mark_shade.is_some() {
         layout::SHADE
     } else {
         0.0
     };
-    let top: f32 = rect.y + (rect.h - look.mark_height + above) * 0.5;
+    let top: f32 = rect.y + (rect.h - look.mark_height - above) * 0.5;
     let area: Rect = painter.snap(Rect::new(right - look.mark_width, top, look.mark_width, look.mark_height));
     let ink: Color = theme.tinted(look.mark_ink, Slot::MutedText);
     if look.mark == ListMark::Chevron {

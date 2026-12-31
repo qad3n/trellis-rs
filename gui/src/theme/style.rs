@@ -160,6 +160,8 @@ sections! {
         primary: f32 = 12.0,
         gap: f32 = 8.0,
         text: TextStyle = TextStyle::Body,
+        // how far label sits above middle
+        lift: f32 = 0.0,
         relief: Relief = Relief::None,
         // only text dims while disabled
         solid: bool = false,
@@ -180,6 +182,8 @@ sections! {
         lift: f32 = 7.0,
         // how far title sits below middle
         drop: f32 = 0.0,
+        // and above it
+        rise: f32 = 0.0,
         // title bar
         height: f32 = 30.0,
         bar: Option<Tint> = Some(Tint::Slot(Slot::Widget, u8::MAX)),
@@ -237,6 +241,8 @@ sections! {
         back: Option<Tint> = None,
         // rows at strip foot under a second colour
         foot: f32 = 0.0,
+        // rows past strip under same colour
+        under: f32 = 0.0,
         foot_color: Tint = Tint::default(),
     }
     divider: DividerStyle {
@@ -553,6 +559,12 @@ sections! {
         place: LabelPlace = LabelPlace::Beside,
         // height of a label above its control
         above: f32 = 14.0,
+        // how far that label sits above middle
+        lift: f32 = 0.0,
+        // spare room below that control
+        below: f32 = 0.0,
+        // height of a label with only a bare key or swatch
+        bare: Option<f32> = None,
         // room left of rows for check boxes
         indent: f32 = 0.0,
         // widest size of rows with labels above
@@ -661,6 +673,8 @@ sections! {
         relief: Relief = Relief::None,
         // how far a value on the fill hangs below the track middle
         drop: f32 = 0.0,
+        // value hangs past track ends
+        loose: bool = false,
         // step marks past track ends, zero hides
         ticks: f32 = 0.0,
         tick_gap: f32 = 0.0,
@@ -791,14 +805,14 @@ impl RowsStyle {
     pub(crate) fn split(&self, row: Rect) -> (Rect, Rect) {
         match self.place {
             LabelPlace::Beside => row.splitLeft(self.label),
-            LabelPlace::Above => self.body(row).splitTop(self.above),
+            LabelPlace::Above => self.body(row).splitBottom(self.below).0.splitTop(self.above),
         }
     }
 
     pub(crate) fn height(&self, control: f32) -> f32 {
         match self.place {
             LabelPlace::Beside => control,
-            LabelPlace::Above => control + self.above,
+            LabelPlace::Above => control + self.above + self.below,
         }
     }
 }

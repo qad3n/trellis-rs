@@ -19,7 +19,7 @@ fn crownHeight(crown: &CrownStyle) -> f32 {
     if crown.colors.is_empty() {
         0.0
     } else {
-        crown.inset + crown.height
+        crown.inset + crown.height + crown.under
     }
 }
 
@@ -120,7 +120,7 @@ fn crown(painter: &mut Painter, theme: &Theme, rect: Rect) {
     painter.sweep(strip, &colors);
 
     let foot: Rect = strip.splitBottom(look.foot).1;
-    painter.rect(foot, look.foot_color.color(&theme.palette));
+    painter.rect(Rect::new(foot.x, foot.y, foot.w, foot.h + look.under), look.foot_color.color(&theme.palette));
 }
 
 #[cfg(test)]

@@ -3,7 +3,7 @@ use crate::headless::Role;
 use crate::host::PointerButton;
 use crate::layout::Align;
 use crate::motion::Part;
-use crate::paint::Painter;
+use crate::paint::{Painter, grid};
 use crate::response::{ItemState, Response, Sense};
 use crate::text::{Face as Font, TextStyle};
 use crate::theme::shape::{RailLabel, RailText};
@@ -122,7 +122,13 @@ fn icon(ui: &mut Ui<'_>, mark: Mark<'_>, rect: Rect, ink: Color) -> Rect {
     };
     let side: Vec2 = Vec2::splat(size.min(rect.h));
     let (slot, rest): (Rect, Rect) = match look.label {
-        RailLabel::Hidden => (Rect::centered(rect.center(), side), rect.splitLeft(0.0).0),
+        RailLabel::Hidden => {
+            // spare half pixel goes right and down
+            let scale: f32 = ui.painter().scale();
+            let spare: Vec2 = (rect.size() - side) * 0.5;
+            let from: Vec2 = Vec2::new(grid::snapDown(spare.x, scale), grid::snapDown(spare.y, scale));
+            (Rect::fromPosSize(rect.pos() + from, side), rect.splitLeft(0.0).0)
+        }
 
         RailLabel::Beside => {
             let slot: Rect = Rect::new(rect.x, rect.center().y - side.y * 0.5, side.x, side.y);

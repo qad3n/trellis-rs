@@ -181,7 +181,13 @@ impl<'f> Ui<'f> {
         let skin: Style = self.theme().style;
         let over: bool = row.m_hovered && row.m_enabled;
         let ink: Color = self.color(if over { Slot::HoverText } else { Slot::Text });
-        self.dimmed(row, |ui| ui.caption(rect, text, skin.rows.name, Align::Start, ink));
+        // bare rows hold it like ones above a control
+        let room: Rect = if skin.rows.place == LabelPlace::Above {
+            Rect::new(rect.x, rect.y - skin.rows.lift, rect.w, rect.h.max(skin.rows.above))
+        } else {
+            rect
+        };
+        self.dimmed(row, |ui| ui.caption(room, text, skin.rows.name, Align::Start, ink));
     }
 
     // applies a pending enabled call to every widget of the closure

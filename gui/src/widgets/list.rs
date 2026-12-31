@@ -104,6 +104,8 @@ pub struct List {
     pub m_multi: bool,
     pub m_bar: bool,
     m_headed: bool,
+    // shares top edge with search field
+    m_joined: bool,
     m_actions: Vec<RowAction>,
     m_find: String,
     m_found: f64,
@@ -177,6 +179,15 @@ fn findRow(count: usize, label: impl Fn(usize) -> String, start: usize, prefix: 
 pub(crate) struct OpenWell {
     m_mark: Mark,
     m_ground: Option<Color>,
+    // no top edge
+    m_joined: bool,
+}
+
+impl OpenWell {
+    fn joined(mut self, joined: bool) -> Self {
+        self.m_joined = joined;
+        self
+    }
 }
 
 impl Ui<'_> {
@@ -185,7 +196,7 @@ impl Ui<'_> {
         let fill: Option<Color> = theme.style.list.fill.map(|tint| tint.color(&theme.palette));
         let mark: Mark = self.painter().reserve();
         let ground: Option<Color> = fill.or(self.m_gui.m_ground);
-        OpenWell { m_mark: mark, m_ground: self.ground(ground) }
+        OpenWell { m_mark: mark, m_ground: self.ground(ground), m_joined: false }
     }
 
     // edge goes over the rows
@@ -203,6 +214,12 @@ impl Ui<'_> {
 
         if let Some(edge) = look.edge {
             painter.border(rect, theme.sizes.border, edge.color(&theme.palette));
+        }
+
+        if let Some(fill) = look.fill.filter(|_| open.m_joined) {
+            let top: Rect = painter.metrics(rect, theme.sizes.border).inner();
+            let line: f32 = painter.whole(theme.sizes.border);
+            painter.rect(Rect::new(top.x, rect.y, top.w, line), fill.color(&theme.palette));
         }
     }
 }
@@ -304,7 +321,8 @@ impl<'f> Ui<'f> {
         let reveal: Option<usize> = list.m_reveal.take();
         let mods: Modifiers = self.events().mods();
         let secondary: bool = self.events().button(PointerButton::Secondary).m_pressed;
-        let well: OpenWell = self.beginWell();
+        let joined: bool = std::mem::take(&mut list.m_joined);
+        let well: OpenWell = self.beginWell().joined(joined);
         let view: ItemState = self
             .rows(
                 count,
@@ -406,6 +424,8 @@ impl<'f> Ui<'f> {
                 // both boxes share one edge
                 let lap: f32 = self.region().gap() + self.theme().sizes.border;
                 self.region().advance(-lap);
+
+                list.m_joined = true;
             }
             return;
         }

@@ -18,6 +18,15 @@ pub fn snap(value: f32, scale: f32, phase: f32) -> f32 {
     roundHalfUp((value + phase) * scale) / scale - phase
 }
 
+// whole device pixels that fit into a length
+pub fn snapDown(size: f32, scale: f32) -> f32 {
+    if scale <= 0.0 {
+        return size;
+    }
+
+    (size * scale + TIE).floor() / scale
+}
+
 // a thickness in whole device pixels and never less than one
 pub fn snapSize(size: f32, scale: f32) -> f32 {
     if scale <= 0.0 {

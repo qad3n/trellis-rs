@@ -179,7 +179,7 @@ pub(crate) fn gauge(
     if filled.w > 0.0 {
         painter.pushClip(filled);
         // blend spans whole track
-        painter.blended(outer, 0.0, [fill.m_fill, fill.m_foot], Color::CLEAR);
+        painter.blended(inner, 0.0, [fill.m_fill, fill.m_foot], Color::CLEAR);
         painter.popClip();
     }
     filled.right()
@@ -212,7 +212,8 @@ fn paintValue(ui: &mut Ui<'_>, bar: Rect, at: f32, text: &str) {
     let ink: Color = theme.tinted(look.ink, Slot::Text);
     let size: Vec2 = Vec2::new(ui.measure(look.text, text).x + layout::SLACK, theme.sizes.header);
     let center: Vec2 = Vec2::new(at, bar.center().y + look.drop);
-    let room: Rect = held(Rect::centered(center, size), bar);
+    let free: Rect = Rect::centered(center, size);
+    let room: Rect = if look.loose { free } else { held(free, bar) };
     ui.captionEdged(room, text, look.text, Align::Center, ink, look.relief);
 }
 

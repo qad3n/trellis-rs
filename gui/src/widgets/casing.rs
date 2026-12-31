@@ -61,7 +61,7 @@ pub(crate) fn paintTitle(ui: &mut Ui<'_>, item: &Item, text: &str, trailing: &st
 
     // text taller than its rect shrinks
     let tall: f32 = rect.h.max(theme.sizes.header);
-    let top: f32 = rect.center().y - tall * 0.5 + look.drop;
+    let top: f32 = rect.center().y - tall * 0.5 + look.drop - look.rise;
     let line: f32 = rect.center().y - theme.sizes.border * 0.5;
     let room: Rect = Rect::new(rect.x + look.left, top, (rect.w - look.left * 2.0).max(0.0), tall);
     for (text, align, ink) in [

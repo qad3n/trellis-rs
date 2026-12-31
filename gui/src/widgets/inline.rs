@@ -79,12 +79,11 @@ impl<'f> Ui<'f> {
     pub fn labelWith<R>(&mut self, label: &str, add: impl FnOnce(&mut Self) -> R) -> R {
         let id: Id = self.makeId(("label", label));
         let Span(span, asked): Span = *self.state::<Span>(id);
-        let height: f32 = self.lineHeight(asked);
-        let row: ItemState = self.openTall("label", label, height);
         let skin: Style = self.theme().style;
-        // level with check box labels
-        let name: Rect = row.m_rect.translated(Vec2::new(0.0, -skin.check.lift));
-        let (name, _): (Rect, Rect) = name.splitLeft((name.w - span - skin.inline.gap).max(0.0));
+        let usual: f32 = self.lineHeight(asked);
+        let height: f32 = skin.rows.bare.filter(|bare| asked <= *bare).unwrap_or(usual);
+        let row: ItemState = self.openTall("label", label, height);
+        let (name, _): (Rect, Rect) = row.m_rect.splitLeft((row.m_rect.w - span - skin.inline.gap).max(0.0));
         self.rowLabel(&row, name, label);
 
         let side: Side = Side { m_live: true, m_light: 1.0 };

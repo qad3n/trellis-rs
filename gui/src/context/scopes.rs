@@ -345,8 +345,15 @@ impl Ui<'_> {
                         if let Some(tip) = tip {
                             shown.tip(tip);
                         }
+
+                        if let Some(item) = ui.item() {
+                            item.m_state.m_rect = item.m_state.m_rect.translated(Vec2::new(0.0, -rows.lift));
+                        }
                     });
-                    ui.vertical(add)
+                    let result: R = ui.vertical(add);
+
+                    ui.region().advance(rows.below);
+                    result
                 })
             })
         })

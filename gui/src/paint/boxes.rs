@@ -38,7 +38,13 @@ impl Painter {
             return;
         }
 
-        self.gradient(rect, [top, top, foot, foot]);
+        // solid edge hides fill below
+        let area: Rect = if edge.m_a >= 1.0 && self.snapping() {
+            self.metrics(rect, thickness).inner()
+        } else {
+            rect
+        };
+        self.gradient(area, [top, top, foot, foot]);
 
         self.border(rect, thickness, edge);
     }

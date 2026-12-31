@@ -111,7 +111,7 @@ impl<'f> Ui<'f> {
         let skin: Style = self.theme().style;
         let bare: bool = skin.keybind.shape == KeyShape::Brackets;
         let row: ItemState = if bare {
-            let height: f32 = self.keyHeight();
+            let height: f32 = skin.rows.bare.unwrap_or_else(|| self.keyHeight());
             self.openTall("keybind", label, height)
         } else {
             self.openRow("keybind", label)

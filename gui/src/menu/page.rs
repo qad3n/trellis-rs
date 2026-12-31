@@ -3,7 +3,7 @@ use super::switch::Move;
 use crate::context::{Id, Ui};
 use crate::layout::Stack;
 use crate::motion::{Clock, Part};
-use crate::paint::Painter;
+use crate::paint::{Painter, grid};
 use crate::theme::shape::Columns;
 use crate::theme::{Style, Theme};
 use crate::widgets::{block, casing};
@@ -180,6 +180,7 @@ impl MenuView<'_> {
         self.m_pages.change(ids, planned.m_change);
 
         let plan: Rc<Plan> = Rc::clone(&planned.m_plan);
+        let scale: f32 = ui.painter().scale();
         let width: f32 = columnWidth(room.w, plan.m_columns, &skin);
         let mut tops: Vec<f32> = vec![0.0; plan.m_columns];
         let page: Id = Id::new(("page grids", self.m_tab, self.m_sub));
@@ -192,9 +193,9 @@ impl MenuView<'_> {
         let mut draw = |ui: &mut Ui<'_>| {
             for index in &plan.m_order {
                 let column: usize = plan.m_assigned[*index];
-                let x: f32 = room.x + column as f32 * (width + skin.blocks.gap);
+                let (from, width): (f32, f32) = lane(column, plan.m_columns, width, skin.blocks.gap, scale);
                 let height: f32 = self.m_pages.m_planner.live(ids[*index], &skin);
-                let target: Rect = Rect::new(x, room.y + tops[column], width.min(room.w), height);
+                let target: Rect = Rect::new(room.x + from, room.y + tops[column], width.min(room.w), height);
                 let last: bool = plan.tail(column) == Some(*index);
                 let slotted: Slotted = Slotted {
                     m_id: ids[*index],
@@ -280,6 +281,17 @@ impl Stage {
             m_settle: self.m_settle,
             m_anchor: pages.anchor(blocks, self.m_frozen, ui.time()),
         }
+    }
+}
+
+// start and width of a column, last one takes spare pixel
+fn lane(column: usize, columns: usize, width: f32, gap: f32, scale: f32) -> (f32, f32) {
+    let ideal: f32 = column as f32 * (width + gap);
+    let from: f32 = grid::snapDown(ideal, scale);
+    if column + 1 == columns {
+        (from, ideal + width - from)
+    } else {
+        (from, grid::snapDown(width, scale))
     }
 }
 

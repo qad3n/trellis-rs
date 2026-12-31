@@ -1,4 +1,4 @@
-use crate::paint::Painter;
+use crate::paint::{Painter, grid};
 use crate::theme::Style;
 use crate::theme::shape::ArrowShape;
 use trellis_core::Vec2;
@@ -85,20 +85,36 @@ pub(crate) fn caret(painter: &mut Painter, rect: Rect, open: f32, color: Color, 
 }
 
 // a solid triangle that fills a rect and points down
-pub(crate) fn wedge(painter: &mut Painter, rect: Rect, color: Color) {
-    let tip: Vec2 = Vec2::new(rect.center().x, rect.bottom());
-    painter.triangle([rect.pos(), Vec2::new(rect.right(), rect.y), tip], color);
-}
+pub(crate) fn wedge(painter: &mut Painter, rect: Rect, color: Color) { pointer(painter, rect, false, color); }
 
 // a solid triangle that fills a rect and points up or down
 pub(crate) fn pointer(painter: &mut Painter, rect: Rect, up: bool, color: Color) {
-    if !up {
-        wedge(painter, rect, color);
+    if painter.snapping() {
+        steps(painter, painter.snap(rect), up, color);
         return;
     }
 
-    let tip: Vec2 = Vec2::new(rect.center().x, rect.y);
-    painter.triangle([Vec2::new(rect.x, rect.bottom()), tip, Vec2::new(rect.right(), rect.bottom())], color);
+    let (base, tip): (f32, f32) = if up {
+        (rect.bottom(), rect.y)
+    } else {
+        (rect.y, rect.bottom())
+    };
+    let corners: [Vec2; 3] = [Vec2::new(rect.x, base), Vec2::new(rect.center().x, tip), Vec2::new(rect.right(), base)];
+    painter.triangle(corners, color);
+}
+
+// triangle of whole device pixel rows
+fn steps(painter: &mut Painter, rect: Rect, up: bool, color: Color) {
+    let scale: f32 = painter.scale();
+    let pixel: f32 = scale.recip();
+    let rows: f32 = (rect.h * scale).round();
+    let slope: f32 = rect.w * scale * 0.5 / rows;
+    for row in 0..rows as u32 {
+        let from: f32 = row as f32;
+        let cut: f32 = grid::roundHalfUp(from * slope) * pixel;
+        let down: f32 = if up { rows - 1.0 - from } else { from };
+        painter.rect(Rect::new(rect.x + cut, rect.y + down * pixel, rect.w - cut * 2.0, pixel), color);
+    }
 }
 
 // an open arrow head that fills a rect and points down
