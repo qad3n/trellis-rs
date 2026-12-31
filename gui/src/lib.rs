@@ -15,6 +15,7 @@ mod pictures;
 mod response;
 mod text;
 mod theme;
+mod tracks;
 mod widgets;
 
 pub use context::{
@@ -37,6 +38,7 @@ pub use theme::{
     Chrome, Coat, Control, Controls, Dress, Dwell, Few, Fonts, Load, Look, Paint, Palette, Pattern, Preset, Shade,
     Sizes, Skin, Slot, Solver, Space, Spacing, Style, Theme, Tint, Tokens, shade, style,
 };
+pub use tracks::{Track, fit};
 pub use trellis_render::{Icons, PixelCanvas, Sprite};
 pub use widgets::{
     Action, Backing, Board, BoardView, Cell, Choice, Choices, CodeCaret, CodeFocus, CodeLook, Column, FilePicker,

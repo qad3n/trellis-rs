@@ -1,6 +1,7 @@
 #![allow(unsafe_code, clippy::unwrap_used, clippy::panic)]
 
 use std::cell::{Cell, RefCell};
+use trellis_gui::Track;
 use uicore::*;
 
 const NONE: Text = Text { m_data: std::ptr::null(), m_length: 0 };
@@ -31,6 +32,7 @@ struct Seen {
     m_after: [f32; 4],
     m_head: [f32; 4],
     m_body: [f32; 4],
+    m_cells: [[f32; 4]; 3],
 }
 
 thread_local! {
@@ -91,6 +93,13 @@ extern "C" fn page(_: i32, _: i32) {
         ui_pane_room(&line(1.0), 10.0, &mut seen.m_head, &mut seen.m_body);
 
         ui_edges(&line(1.0), 5, 1.0);
+
+        let tracks: [Track; 3] = [
+            Track { m_least: 40.0, m_want: 40.0, m_grow: 1.0, m_rank: 0 },
+            Track { m_least: 50.0, m_want: 50.0, m_grow: 0.0, m_rank: 1 },
+            Track { m_least: 30.0, m_want: 30.0, m_grow: 0.0, m_rank: 0 },
+        ];
+        ui_fit(&[x, y, 100.0, 20.0], 0, 10.0, tracks.as_ptr(), 3, seen.m_cells.as_mut_ptr());
 
         ui_notice(&line(1.0), &INK, 1.0);
 
@@ -281,6 +290,9 @@ fn aHostPlacesAndReadsItsOwnPage() {
 
         assert!(seen.m_head[3] > 0.0 && seen.m_body[1] >= seen.m_head[1] + seen.m_head[3]);
         assert!(seen.m_plain > seen.m_width * 2.0);
+
+        let [left, top, _, _]: [f32; 4] = seen.m_room;
+        assert_eq!(seen.m_cells, [[left, top, 60.0, 20.0], [0.0; 4], [left + 70.0, top, 30.0, 20.0]]);
 
         // half of the label lies left of its point
         let [left, _, width, height]: [f32; 4] = seen.m_label;

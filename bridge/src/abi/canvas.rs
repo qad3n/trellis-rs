@@ -77,7 +77,7 @@ pub(super) fn area(rect: *const [f32; 4]) -> Rect {
 
 fn tint(color: *const [f32; 4]) -> Color { read(color).unwrap_or(Color::WHITE) }
 
-fn give(out: *mut [f32; 4], rect: Rect) {
+pub(super) fn give(out: *mut [f32; 4], rect: Rect) {
     // SAFETY: host passes room for four floats
     if let Some(out) = unsafe { out.as_mut() } {
         *out = [rect.x, rect.y, rect.w, rect.h];
