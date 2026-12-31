@@ -69,7 +69,7 @@ pub struct Pointer {
 
 fn pick<T: Copy>(rows: &[T], index: i32) -> T { array::row(rows, index).unwrap_or(rows[0]) }
 
-fn area(rect: *const [f32; 4]) -> Rect {
+pub(super) fn area(rect: *const [f32; 4]) -> Rect {
     // SAFETY: host passes four floats it pins for the call
     let [x, y, w, h]: [f32; 4] = unsafe { rect.as_ref() }.copied().unwrap_or_default();
     Rect::new(x, y, w, h)
@@ -709,7 +709,7 @@ fn typed(key: Text, rect: Rect, value: Text, limit: i32, caret: *mut Caret, look
 }
 
 // a control that fills a rect
-fn placed(name: &str, key: Text, rect: *const [f32; 4], add: impl FnOnce(&mut Ui<'_>) -> i32) -> i32 {
+pub(super) fn placed(name: &str, key: Text, rect: *const [f32; 4], add: impl FnOnce(&mut Ui<'_>) -> i32) -> i32 {
     guard(name, || {
         live::with(|ui| {
             let open: OpenPlace = ui.beginPlace(&key.read(), area(rect));

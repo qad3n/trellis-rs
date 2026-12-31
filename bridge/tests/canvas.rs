@@ -94,6 +94,21 @@ extern "C" fn page(_: i32, _: i32) {
 
         ui_notice(&line(1.0), &INK, 1.0);
 
+        let values: [f32; 6] = [1.0, 4.0, 2.0, 3.0, 0.0, 5.0];
+        text("chart", |key| {
+            text("one\u{1f}two", |names| {
+                ui_plot_at(key, &[x, y, width, 90.0], names, values.as_ptr(), 3, 0);
+
+                ui_plot_at(key, &[x, y, width, 90.0], names, values.as_ptr(), 0, 1);
+
+                ui_bars_at(key, &[x, y, width, 90.0], names, values.as_ptr(), 2);
+
+                ui_shares_at(key, &line(1.0), names, values.as_ptr(), 2);
+
+                ui_bars_at(key, &[x, y, width, 90.0], names, std::ptr::null(), 2);
+            });
+        });
+
         let mut size: [f32; 2] = [0.0; 2];
         text("<b>Some</b> <color=#ff0000>words</color> in a row", |words| {
             ui_measure(words, 0, 0.0, &mut size);

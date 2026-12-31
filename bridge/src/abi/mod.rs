@@ -1,4 +1,5 @@
 mod canvas;
+mod charts;
 mod dress;
 mod input;
 mod menu;
@@ -10,6 +11,7 @@ mod session;
 use crate::guard::guard;
 use crate::session::Session;
 pub use canvas::*;
+pub use charts::*;
 pub use dress::*;
 pub use input::*;
 pub use menu::*;
