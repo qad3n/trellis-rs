@@ -89,16 +89,23 @@ pub(crate) fn paintTitle(ui: &mut Ui<'_>, item: &Item, text: &str, trailing: &st
     let top: f32 = rect.center().y - tall * 0.5 + look.drop - look.rise;
     let line: f32 = rect.center().y - theme.sizes.border * 0.5;
     let room: Rect = Rect::new(rect.x + look.left, top, (rect.w - look.left * 2.0).max(0.0), tall);
-    for (text, align, ink) in [
-        (text, Align::Start, theme.tinted(look.ink, Slot::HeaderTitle)),
-        (trailing, Align::End, theme.palette.get(Slot::MutedText)),
+    let past: f32 = if text.is_empty() {
+        0.0
+    } else {
+        ui.measure(look.text, text).x + look.gap * 2.0
+    };
+    let rest: Rect = room.splitLeft(past).1;
+    for (room, text, align, ink) in [
+        (room, text, Align::Start, theme.tinted(look.ink, Slot::HeaderTitle)),
+        (rest, trailing, Align::End, theme.palette.get(Slot::MutedText)),
     ] {
-        if text.is_empty() {
+        if text.is_empty() || room.w <= 0.0 {
             continue;
         }
 
+        let shown: String = ui.fit(look.text.face(), look.text.size(&theme.fonts), text, room.w);
         if look.title == TitlePlace::Border {
-            let wide: f32 = ui.measure(look.text, text).x.min(room.w);
+            let wide: f32 = ui.measure(look.text, &shown).x.min(room.w);
             let x: f32 = if align == Align::Start {
                 room.x
             } else {
@@ -107,7 +114,7 @@ pub(crate) fn paintTitle(ui: &mut Ui<'_>, item: &Item, text: &str, trailing: &st
             cut(ui.painter(), &theme, Rect::new(x - look.gap, line, wide + look.gap * 2.0, 0.0));
         }
 
-        ui.captionEdged(room, text, look.text, align, ink, look.relief);
+        ui.captionEdged(room, &shown, look.text, align, ink, look.relief);
     }
 }
 
