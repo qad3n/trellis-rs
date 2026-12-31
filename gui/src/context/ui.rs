@@ -13,6 +13,7 @@ use crate::pictures::Picture;
 use crate::response::{ItemState, Response, Sense};
 use crate::text::{Face, FontSet, TextStyle};
 use crate::theme::{Slot, Style, Theme};
+use crate::widgets::casing::Split;
 use crate::widgets::{self, Item, Look, Note, Tone};
 use std::any::Any;
 use std::cell::RefMut;
@@ -55,6 +56,8 @@ pub struct Ui<'f> {
     pub(crate) m_unsettled: f32,
     // box whose content just began
     pub(crate) m_frame: Option<Rect>,
+    // menu block whose rows are running
+    pub(crate) m_split: Option<Split>,
     pub(crate) m_popups: Popups,
     m_item: Option<Item>,
     // flows whose rows are running, innermost last
@@ -102,6 +105,7 @@ impl<'f> Ui<'f> {
             m_muted: 0,
             m_unsettled: 0.0,
             m_frame: None,
+            m_split: None,
             m_popups: Popups::default(),
             m_item: None,
             m_flows: Vec::new(),

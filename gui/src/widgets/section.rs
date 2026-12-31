@@ -138,7 +138,9 @@ impl<'f> Ui<'f> {
         let id: Id = self.makeId(("header", text));
         let theme: Theme = *self.theme();
         let boxed: bool = !theme.look.tactical_headers;
-        if let Some(frame) = self.m_frame.take().filter(|_| boxed) {
+        let first: Option<Rect> = self.m_frame.take().filter(|_| boxed);
+        let frame: Option<Rect> = first.or_else(|| if boxed { self.splitBox() } else { None });
+        if let Some(frame) = frame {
             return self.boxTitle(id, frame, text, trailing);
         }
 

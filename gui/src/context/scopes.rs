@@ -9,6 +9,7 @@ use crate::text::TextStyle;
 use crate::theme::shape::LabelPlace;
 use crate::theme::style::RowsStyle;
 use crate::theme::{Slot, Space, Theme};
+use crate::widgets::casing;
 use trellis_core::Vec2;
 use trellis_core::math::{Color, Rect};
 
@@ -378,6 +379,24 @@ impl Ui<'_> {
         self.flushItem();
 
         self.region().abut();
+    }
+
+    // ends box of a menu block and returns frame of next one below it
+    pub(crate) fn splitBox(&mut self) -> Option<Rect> {
+        let depth: usize = self.m_regions.len();
+        if self.m_split.as_ref().is_none_or(|split| split.m_depth != depth) {
+            return None;
+        }
+
+        self.abut();
+
+        let theme: Theme = *self.theme();
+        let pad: f32 = theme.style.card.pad(theme.style.blocks.pad).y;
+        let end: f32 = self.available().y + pad;
+        let gap: f32 = theme.style.blocks.below() + casing::lift(&theme);
+        self.region().advance(pad * 2.0 + gap);
+
+        self.m_split.as_mut().map(|split| split.cut(end, end + gap))
     }
 
     // a thin line across the stack

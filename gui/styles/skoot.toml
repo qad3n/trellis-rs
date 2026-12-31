@@ -286,6 +286,7 @@ factor = 1.0
 
 [style.section]
 header = "line"
+rule = 0.0
 reach = 10.0
 line = "#282828"
 box_edge = "#0c0c0c"

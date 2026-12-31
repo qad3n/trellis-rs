@@ -17,6 +17,32 @@ pub(crate) fn lift(theme: &Theme) -> f32 {
     }
 }
 
+// boxes of one menu block from top to bottom
+#[derive(Debug)]
+pub(crate) struct Split {
+    // region that holds rows
+    pub(crate) m_depth: usize,
+    m_boxes: Vec<Rect>,
+}
+
+impl Split {
+    pub(crate) fn new(depth: usize, frame: Rect) -> Self { Self { m_depth: depth, m_boxes: vec![frame] } }
+
+    pub(crate) fn boxes(&self) -> &[Rect] { &self.m_boxes }
+
+    // last box ends and next one takes rest
+    pub(crate) fn cut(&mut self, end: f32, start: f32) -> Rect {
+        let last: Rect = self.m_boxes.last().copied().unwrap_or_default();
+        if let Some(open) = self.m_boxes.last_mut() {
+            open.h = end - last.y;
+        }
+
+        let next: Rect = Rect::new(last.x, start, last.w, (last.bottom() - start).max(0.0));
+        self.m_boxes.push(next);
+        next
+    }
+}
+
 // content box with inner line
 pub(crate) fn casing(painter: &mut Painter, theme: &Theme, rect: Rect, fill: Color, edge: Color) {
     let border: f32 = theme.sizes.border;
@@ -40,12 +66,11 @@ impl<'f> Ui<'f> {
             (frame.y + theme.sizes.border * 0.5 - look.lift, look.lift * 2.0)
         };
         let width: f32 = self.available().w;
-        let taken: Rect = self.place(Vec2::new(width, if bar { height } else { 0.0 }));
-        let side: f32 = taken.x - frame.x;
+        self.place(Vec2::new(width, if bar { height } else { 0.0 }));
 
         self.region().abut();
 
-        let rect: Rect = Rect::new(frame.x, top, taken.w + side * 2.0, height);
+        let rect: Rect = Rect::new(frame.x, top, frame.w, height);
         let state: ItemState = self.interact(id, rect, Sense::hover());
         self.add(state, Look::BoxTitle { text: text.to_string(), trailing: trailing.to_string() })
     }

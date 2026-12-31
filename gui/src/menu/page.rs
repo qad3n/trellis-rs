@@ -3,9 +3,10 @@ use super::switch::Move;
 use crate::context::{Id, Ui};
 use crate::layout::Stack;
 use crate::motion::{Clock, Part};
-use crate::paint::{Painter, grid};
+use crate::paint::{Mark, Painter, grid};
 use crate::theme::shape::Columns;
 use crate::theme::{Style, Theme};
+use crate::widgets::casing::Split;
 use crate::widgets::{block, casing};
 use std::hash::Hash;
 use std::rc::Rc;
@@ -234,9 +235,15 @@ impl MenuView<'_> {
         ui.flushItem();
 
         let (_, frame): (Rect, Rect) = rect.splitTop(casing::lift(ui.theme()));
-        drawBox(ui, frame, glow);
+        let mark: Mark = ui.painter().reserve();
+        let (measure, boxes): (Measure, Split) = content(ui, id, frame, add);
 
-        let measure: Measure = content(ui, id, frame, add);
+        let theme: Theme = *ui.theme();
+        ui.painter().fillMark(mark, |painter| {
+            for frame in boxes.boxes() {
+                drawBox(painter, &theme, *frame, glow);
+            }
+        });
 
         self.note(ui, id, measure);
         measure.m_live.max(slotted.m_least)
@@ -304,33 +311,35 @@ fn measured(ui: &mut Ui<'_>, room: Rect, draw: impl FnOnce(&mut Ui<'_>)) {
     ui.painter().popClip();
 }
 
-fn drawBox(ui: &mut Ui<'_>, rect: Rect, glow: f32) {
-    let theme: Theme = *ui.theme();
+fn drawBox(painter: &mut Painter, theme: &Theme, rect: Rect, glow: f32) {
     let border: f32 = theme.sizes.border;
-    let painter: &mut Painter = ui.painter();
-    block(painter, &theme, rect);
+
+    block(painter, theme, rect);
 
     if glow > 0.0 {
         painter.border(rect.inset(-border), border, theme.glow().faded(glow));
     }
 }
 
-fn content(ui: &mut Ui<'_>, id: Id, rect: Rect, add: impl FnOnce(&mut Ui<'_>)) -> Measure {
+fn content(ui: &mut Ui<'_>, id: Id, rect: Rect, add: impl FnOnce(&mut Ui<'_>)) -> (Measure, Split) {
     let skin: Style = ui.theme().style;
     let pad: Vec2 = skin.card.pad(skin.blocks.pad);
     let outer: f32 = std::mem::take(&mut ui.m_unsettled);
-    let (_, content): ((), Vec2) = ui.id(id, |ui| {
+    let (boxes, content): (Split, Vec2) = ui.id(id, |ui| {
         ui.stackAt("block", rect.insetBy(pad), Stack::vertical(), |ui| {
             ui.region().indent(skin.rows.indent);
 
+            let split: Split = Split::new(ui.m_regions.len(), rect);
+            let above: Option<Split> = ui.m_split.replace(split);
             ui.flowRows("rows", true, |ui| {
                 ui.m_frame = Some(rect);
 
                 add(ui);
             });
+            std::mem::replace(&mut ui.m_split, above).unwrap_or_else(|| Split::new(0, rect))
         })
     });
     let drift: f32 = std::mem::replace(&mut ui.m_unsettled, outer);
     let live: f32 = content.y + pad.y * 2.0 + casing::lift(ui.theme());
-    Measure { m_live: live, m_settled: live + drift }
+    (Measure { m_live: live, m_settled: live + drift }, boxes)
 }
