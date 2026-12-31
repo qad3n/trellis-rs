@@ -24,6 +24,8 @@ pub enum Layer {
     Popups,
     Tooltips,
     Modals,
+    // cursor drawn by host
+    Pointer,
 }
 
 // a layer and the stacking depth inside it, floating windows and popups sort by depth within their layer
@@ -33,8 +35,8 @@ pub struct Plane {
     pub m_depth: u32,
 }
 
-const LAYERS: [Layer; 6] =
-    [Layer::Background, Layer::Panels, Layer::Windows, Layer::Popups, Layer::Tooltips, Layer::Modals];
+const LAYERS: [Layer; 7] =
+    [Layer::Background, Layer::Panels, Layer::Windows, Layer::Popups, Layer::Tooltips, Layer::Modals, Layer::Pointer];
 
 // furthest an arc chord strays from the true curve in device pixels, the imgui default
 const ARC_ERROR: f32 = 0.3;

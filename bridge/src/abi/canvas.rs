@@ -26,7 +26,8 @@ const OVERLAY_BODY: f32 = 10.0;
 // bit of a style whose text shows its tags
 const PLAIN: i32 = 1 << 8;
 
-const LAYERS: [Layer; 5] = [Layer::Panels, Layer::Windows, Layer::Popups, Layer::Tooltips, Layer::Modals];
+const LAYERS: [Layer; 6] =
+    [Layer::Panels, Layer::Windows, Layer::Popups, Layer::Tooltips, Layer::Modals, Layer::Pointer];
 
 const BACKINGS: [Backing; 11] = [
     Backing::Block,
