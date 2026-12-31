@@ -303,12 +303,14 @@ impl<'f> Ui<'f> {
             Side::BelowEnd
         };
         popup::show(self, id, key, side, look.menu.max(key.w), |ui| {
-            for known in KeyMode::all() {
-                let mut chosen: bool = known == before;
-                if ui.menuCheck(&mut chosen, known.label(), "").clicked() {
-                    *mode = known;
+            popup::rows(ui, |ui| {
+                for known in KeyMode::all() {
+                    let mut chosen: bool = known == before;
+                    if ui.menuCheck(&mut chosen, known.label(), "").clicked() {
+                        *mode = known;
+                    }
                 }
-            }
+            });
         });
         *mode != before
     }

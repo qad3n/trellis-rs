@@ -129,23 +129,25 @@ impl<'f> Ui<'f> {
         let column: f32 = names.iter().map(|name| self.measure(skin.multi.noted, name).x).fold(0.0, f32::max);
         let side: Side = self.nearSide(rect);
         popup::show(self, id, rect, side, rect.w, |ui| {
-            for (index, (option, at)) in options.iter().zip(states.iter_mut()).enumerate() {
-                let row: ItemState =
-                    ui.entryRow(index, option, skin.multi.pad, skin.multi.state + column + skin.multi.pad, 0.0);
-                if row.m_clicked && !names.is_empty() {
-                    *at = (*at + 1) % names.len();
-                    state.m_changed = true;
-                }
+            popup::rows(ui, |ui| {
+                for (index, (option, at)) in options.iter().zip(states.iter_mut()).enumerate() {
+                    let row: ItemState =
+                        ui.entryRow(index, option, skin.multi.pad, skin.multi.state + column + skin.multi.pad, 0.0);
+                    if row.m_clicked && !names.is_empty() {
+                        *at = (*at + 1) % names.len();
+                        state.m_changed = true;
+                    }
 
-                let look: Entry = Entry {
-                    m_text: option.to_string(),
-                    m_note: names.get(*at).map_or(String::new(), |name| name.to_string()),
-                    m_tick: None,
-                    m_dim: *at == 0,
-                    m_column: column,
-                };
-                ui.add(row, Look::Entry(look));
-            }
+                    let look: Entry = Entry {
+                        m_text: option.to_string(),
+                        m_note: names.get(*at).map_or(String::new(), |name| name.to_string()),
+                        m_tick: None,
+                        m_dim: *at == 0,
+                        m_column: column,
+                    };
+                    ui.add(row, Look::Entry(look));
+                }
+            });
         });
 
         let text: String = self.chosenText(rect, options, states.iter().map(|at| *at != 0));
@@ -185,32 +187,34 @@ impl<'f> Ui<'f> {
         let mut state: ItemState = self.opener(id, rect);
         let side: Side = self.nearSide(rect);
         popup::show(self, id, rect, side, rect.w, |ui| {
-            for (index, option) in choices.m_options.iter().enumerate().take(chosen.len()) {
-                let hint: Hint<'_> = choices.hint(index);
-                let column: f32 = ui.measure(skin.multi.noted, hint.m_note).x;
-                let noted: f32 = if hint.m_note.is_empty() {
-                    0.0
-                } else {
-                    skin.multi.note + column + skin.multi.pad
-                };
-                let row: ItemState =
-                    ui.entryRow(index, option, skin.multi.tick + skin.multi.gap * 2.0, noted, skin.multi.spare);
-                if row.m_clicked {
-                    state.m_changed |= flip(chosen, index, choices.m_pinned);
-                }
+            popup::rows(ui, |ui| {
+                for (index, option) in choices.m_options.iter().enumerate().take(chosen.len()) {
+                    let hint: Hint<'_> = choices.hint(index);
+                    let column: f32 = ui.measure(skin.multi.noted, hint.m_note).x;
+                    let noted: f32 = if hint.m_note.is_empty() {
+                        0.0
+                    } else {
+                        skin.multi.note + column + skin.multi.pad
+                    };
+                    let row: ItemState =
+                        ui.entryRow(index, option, skin.multi.tick + skin.multi.gap * 2.0, noted, skin.multi.spare);
+                    if row.m_clicked {
+                        state.m_changed |= flip(chosen, index, choices.m_pinned);
+                    }
 
-                let look: Entry = Entry {
-                    m_text: option.to_string(),
-                    m_note: hint.m_note.to_string(),
-                    m_tick: Some(chosen[index]),
-                    m_dim: hint.m_inactive,
-                    m_column: column,
-                };
-                let response: Response<'_, '_> = ui.add(row, Look::Entry(look));
-                if !hint.m_tip.is_empty() {
-                    response.tip(hint.m_tip);
+                    let look: Entry = Entry {
+                        m_text: option.to_string(),
+                        m_note: hint.m_note.to_string(),
+                        m_tick: Some(chosen[index]),
+                        m_dim: hint.m_inactive,
+                        m_column: column,
+                    };
+                    let response: Response<'_, '_> = ui.add(row, Look::Entry(look));
+                    if !hint.m_tip.is_empty() {
+                        response.tip(hint.m_tip);
+                    }
                 }
-            }
+            });
         });
 
         let text: String = self.chosenText(rect, choices.m_options, chosen.iter().copied());
@@ -289,7 +293,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, entry: &Entry) {
     let rect: Rect = state.m_rect;
     let lit: f32 = super::hovered(ui, state);
     let hover: Paint = theme.chrome(Control::Item).paint(lit, false);
-    super::body(ui.painter(), &theme, rect, &hover);
+    super::body(ui.painter(), &theme, super::menu::light(rect, &skin), &hover);
 
     let mut left: f32 = rect.x + skin.multi.pad;
     let mut style: TextStyle = skin.multi.text;
@@ -307,11 +311,14 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, entry: &Entry) {
 
     let (ink, muted): (Color, Color) = (hover.ink(theme.palette.get(Slot::Text)), theme.palette.get(Slot::MutedText));
     let ink: Color = if inked && entry.m_tick == Some(true) {
-        style = TextStyle::CompactStrong;
         theme.palette.get(Slot::Accent)
     } else {
         ink
     };
+    if inked && (entry.m_tick == Some(true) || (state.m_hovered && state.m_enabled)) {
+        style = TextStyle::CompactStrong;
+    }
+
     let previous: f32 = ui.painter().alpha();
     let share: f32 = if entry.m_dim { skin.multi.dim } else { 1.0 };
     ui.painter().setAlpha(previous * share);

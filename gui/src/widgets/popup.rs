@@ -102,6 +102,22 @@ pub(crate) fn holds(ui: &Ui<'_>, anchor: Rect) -> bool {
     })
 }
 
+// rows of a popup, end ones may reach over its edge
+pub(crate) fn rows(ui: &mut Ui<'_>, add: impl FnOnce(&mut Ui<'_>)) {
+    let theme: Theme = *ui.theme();
+    let lap: f32 = if theme.style.popup.lap {
+        theme.sizes.border
+    } else {
+        0.0
+    };
+    ui.region().advance(-lap);
+
+    add(ui);
+
+    ui.flushItem();
+    ui.region().advance(-lap);
+}
+
 // draws an open popup by its anchor, closing it on escape, a press outside every popup or a menu action
 pub(crate) fn show<'f>(
     ui: &mut Ui<'f>,

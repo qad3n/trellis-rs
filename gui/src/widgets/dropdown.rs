@@ -67,7 +67,8 @@ impl<'f> Ui<'f> {
         let above: f32 = edge + theme.style.popup.pad;
         let ends: f32 = (look.pad - above).max(0.0);
         let mut picked: Option<usize> = None;
-        popup::show(self, id, rect, Side::Below, rect.w, |ui| {
+        let anchor: Rect = Rect::new(rect.x, rect.y, rect.w, rect.h + look.spare);
+        popup::show(self, id, anchor, Side::Below, rect.w, |ui| {
             ui.region().advance(ends);
 
             let mut query: Query = std::mem::take(ui.state::<Query>(id));
@@ -108,25 +109,27 @@ impl<'f> Ui<'f> {
             let row: f32 = ui.pitch(super::menu::rowHeight(ui.theme()));
             let height: f32 = (rows.len() as f32 * row).min(ui.theme().sizes.popup);
             let show: Option<usize> = reveal.then_some(query.m_row);
-            ui.size(Size::Fixed(height)).rows(rows.len(), row, show, Id::new, |ui, index| {
-                let option: usize = rows[index];
-                let rect: Rect = ui.rowRect(options[option], "", false);
-                let rowId: Id = ui.makeId(option);
-                let mut choice: ItemState = ui.interact(rowId, rect, Sense::click());
-                if choice.m_clicked {
-                    picked = Some(option);
-                }
+            popup::rows(ui, |ui| {
+                ui.size(Size::Fixed(height)).rows(rows.len(), row, show, Id::new, |ui, index| {
+                    let option: usize = rows[index];
+                    let rect: Rect = ui.rowRect(options[option], "", false);
+                    let rowId: Id = ui.makeId(option);
+                    let mut choice: ItemState = ui.interact(rowId, rect, Sense::click());
+                    if choice.m_clicked {
+                        picked = Some(option);
+                    }
 
-                if choice.m_hovered && ui.events().delta() != Vec2::ZERO {
-                    query.m_row = index;
-                    query.m_keyed = false;
-                }
-                choice.m_hovered |= query.m_keyed && query.m_row == index;
+                    if choice.m_hovered && ui.events().delta() != Vec2::ZERO {
+                        query.m_row = index;
+                        query.m_keyed = false;
+                    }
+                    choice.m_hovered |= query.m_keyed && query.m_row == index;
 
-                let mut row: Row = Row::item(options[option], "", Some(option == shown));
-                row.m_left = Some((look.row_left - edge).max(0.0));
+                    let mut row: Row = Row::item(options[option], "", Some(option == shown));
+                    row.m_left = Some((look.row_left - edge).max(0.0));
 
-                ui.add(choice, Look::Row(row));
+                    ui.add(choice, Look::Row(row));
+                });
             });
             ui.region().advance(ends);
 

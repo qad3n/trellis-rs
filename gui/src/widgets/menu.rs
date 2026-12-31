@@ -257,6 +257,11 @@ fn indent(ui: &mut Ui<'_>) -> f32 {
     skin.item.left + ui.measure(TextStyle::Compact, row::INDENT).x
 }
 
+// hover fill of a popup row
+pub(crate) fn light(rect: Rect, skin: &Style) -> Rect {
+    Rect::new(rect.x, rect.y + skin.item.inset, rect.w, rect.h - skin.item.inset * 2.0)
+}
+
 pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, row: &Row) {
     let skin: Style = ui.theme().style;
     let theme: Theme = *ui.theme();
@@ -268,11 +273,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, row: &Row) {
     let hover: Paint = theme.chrome(Control::Item).paint(lit, false);
     let inked: bool = skin.item.chosen == Chosen::Ink;
     let ink: Color = hover.ink(theme.palette.get(Slot::Text)).lerp(theme.palette.get(Slot::Accent), chosen);
-    let bold: bool = if inked {
-        hovered
-    } else {
-        row.m_check == Some(true)
-    };
+    let bold: bool = row.m_check == Some(true) || (inked && hovered);
     let style: TextStyle = if bold {
         TextStyle::CompactStrong
     } else {
@@ -280,7 +281,7 @@ pub(crate) fn paint(ui: &mut Ui<'_>, item: &Item, row: &Row) {
     };
 
     let painter: &mut Painter = ui.painter();
-    super::body(painter, &theme, rect, &hover);
+    super::body(painter, &theme, light(rect, &skin), &hover);
 
     if row.m_kind == RowKind::Bar {
         ui.caption(rect, &row.m_text, TextStyle::Compact, Align::Center, ink);

@@ -258,6 +258,8 @@ sections! {
         pad: f32 = 4.0,
         mark: ListMark = ListMark::Chevron,
         // mark size and its room from right edge
+        // room above open list beside usual popup gap
+        spare: f32 = 0.0,
         mark_width: f32 = 8.0,
         mark_height: f32 = 4.0,
         mark_right: f32 = 10.0,
@@ -354,6 +356,8 @@ sections! {
         // row height override
         height: Option<f32> = None,
         chosen: Chosen = Chosen::Tick,
+        // room above and below hover fill
+        inset: f32 = 0.0,
         // fill of a picked row in place of the open sub tab
         plate: Option<Tint> = None,
     }
@@ -529,6 +533,8 @@ sections! {
         beside: f32 = 6.0,
         // room above first row and below last
         pad: f32 = 0.0,
+        // first and last row reach over edge
+        lap: bool = false,
         fill: Option<Tint> = None,
         edge: Option<Tint> = None,
     }
