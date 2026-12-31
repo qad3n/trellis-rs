@@ -386,6 +386,8 @@ sections! {
         menu: f32 = 0.0,
         // mode menu opens left of key
         aside: bool = false,
+        // three letter key names in brackets
+        short: bool = false,
         // text in brackets at rest and under pointer
         ink: Option<Tint> = None,
         lit: Option<Tint> = None,

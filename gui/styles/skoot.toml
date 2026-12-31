@@ -326,6 +326,7 @@ action_width = 90.0
 shape = "brackets"
 menu = 100.0
 aside = true
+short = true
 text = "small"
 boxed = "compact"
 ink = "#727272"

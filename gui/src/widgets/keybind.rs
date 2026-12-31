@@ -219,8 +219,14 @@ impl<'f> Ui<'f> {
 
     fn brackets(&mut self, id: Id, chord: &KeyChord) -> Option<String> {
         let capture: Capture = *self.state::<Capture>(id);
-        let shape: KeyShape = self.theme().style.keybind.shape;
-        (shape == KeyShape::Brackets).then(|| bracketed(chord, capture))
+        let look: KeybindStyle = self.theme().style.keybind;
+        (look.shape == KeyShape::Brackets).then(|| {
+            if look.short {
+                abbreviated(chord, capture)
+            } else {
+                bracketed(chord, capture)
+            }
+        })
     }
 
     fn keyWidth(&mut self, id: Id, chord: &KeyChord, room: f32) -> f32 {
@@ -327,6 +333,20 @@ fn bracketed(chord: &KeyChord, capture: Capture) -> String {
         (false, false) => UNBOUND.to_string(),
     };
     format!("[{text}]")
+}
+
+// key before stays in sight until another one is held
+fn abbreviated(chord: &KeyChord, capture: Capture) -> String {
+    let shown: KeyChord = if capture.m_held.bound() {
+        capture.m_held
+    } else {
+        *chord
+    };
+    if shown.bound() {
+        format!("[{}]", shown.short())
+    } else {
+        format!("[{UNBOUND}]")
+    }
 }
 
 fn paintBare(ui: &mut Ui<'_>, state: &ItemState, wash: Wash, text: &str) {

@@ -7,26 +7,44 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 const MOST: usize = 4;
 const UNBOUND: &str = "None";
 const JOIN: &str = " + ";
+// between short names
+const CLOSE: &str = "+";
 // first number of the buttons after the named ones
 const FIRST_MOUSE: u16 = 2;
 
-const NAMES: [(Key, &str); 15] = [
-    (Key::Tab, "Tab"),
-    (Key::Enter, "Enter"),
-    (Key::Escape, "Escape"),
-    (Key::Space, "Space"),
-    (Key::Backspace, "Backspace"),
-    (Key::Delete, "Delete"),
-    (Key::Insert, "Insert"),
-    (Key::Left, "Left"),
-    (Key::Right, "Right"),
-    (Key::Up, "Up"),
-    (Key::Down, "Down"),
-    (Key::Home, "Home"),
-    (Key::End, "End"),
-    (Key::PageUp, "Page Up"),
-    (Key::PageDown, "Page Down"),
+struct Named {
+    m_bind: Bind,
+    m_text: &'static str,
+    m_short: &'static str,
+}
+
+const fn named(bind: Bind, text: &'static str, short: &'static str) -> Named {
+    Named { m_bind: bind, m_text: text, m_short: short }
+}
+
+const NAMES: [Named; 19] = [
+    named(Bind::Key(Key::Tab), "Tab", "TAB"),
+    named(Bind::Key(Key::Enter), "Enter", "ENT"),
+    named(Bind::Key(Key::Escape), "Escape", "ESC"),
+    named(Bind::Key(Key::Space), "Space", "SPC"),
+    named(Bind::Key(Key::Backspace), "Backspace", "BCK"),
+    named(Bind::Key(Key::Delete), "Delete", "DEL"),
+    named(Bind::Key(Key::Insert), "Insert", "INS"),
+    named(Bind::Key(Key::Left), "Left", "LEF"),
+    named(Bind::Key(Key::Right), "Right", "RIG"),
+    named(Bind::Key(Key::Up), "Up", "UP"),
+    named(Bind::Key(Key::Down), "Down", "DOW"),
+    named(Bind::Key(Key::Home), "Home", "HOM"),
+    named(Bind::Key(Key::End), "End", "END"),
+    named(Bind::Key(Key::PageUp), "Page Up", "PGU"),
+    named(Bind::Key(Key::PageDown), "Page Down", "PGD"),
+    named(Bind::Shift, "Shift", "SHF"),
+    named(Bind::Ctrl, "Ctrl", "CTR"),
+    named(Bind::Alt, "Alt", "ALT"),
+    named(Bind::Logo, "Super", "WIN"),
 ];
+
+fn name(bind: Bind) -> Option<&'static Named> { NAMES.iter().find(|row| row.m_bind == bind) }
 
 impl Display for Bind {
     fn fmt(&self, out: &mut Formatter<'_>) -> fmt::Result {
@@ -35,17 +53,22 @@ impl Display for Bind {
             Self::Key(Key::Char(letter)) => write!(out, "{}", letter.to_uppercase()),
             Self::Key(Key::Keypad(sign)) => write!(out, "Keypad {sign}"),
             Self::Key(Key::Code(code)) => write!(out, "Key {code}"),
-            Self::Key(key) => {
-                let name: &str = NAMES.iter().find(|(known, _)| known == key).map_or("", |(_, name)| name);
-                out.write_str(name)
-            }
-
-            Self::Shift => out.write_str("Shift"),
-            Self::Ctrl => out.write_str("Ctrl"),
-            Self::Alt => out.write_str("Alt"),
-            Self::Logo => out.write_str("Super"),
             Self::Button(button) => write!(out, "Mouse{}", mouse(*button)),
+            _ => out.write_str(name(*self).map_or("", |row| row.m_text)),
         }
+    }
+}
+
+// three letters at most for named keys
+fn short(bind: Bind) -> String {
+    match bind {
+        Bind::Key(Key::Function(number)) => format!("F{number}"),
+        Bind::Key(Key::Char(letter)) => letter.to_uppercase().to_string(),
+        Bind::Key(Key::Keypad(sign)) => format!("KP{sign}"),
+        Bind::Key(Key::Code(code)) => format!("{code:02X}"),
+        // counted from one
+        Bind::Button(button) => format!("M{}", mouse(button) + 1),
+        _ => name(bind).map_or("", |row| row.m_short).to_string(),
     }
 }
 
@@ -81,6 +104,8 @@ impl KeyChord {
     pub fn count(&self) -> usize { self.binds().count() }
 
     pub fn bound(&self) -> bool { self.m_binds[0].is_some() }
+
+    pub(crate) fn short(&self) -> String { self.binds().map(short).collect::<Vec<String>>().join(CLOSE) }
 
     pub fn contains(&self, bind: Bind) -> bool { self.binds().any(|held| held == bind) }
 
